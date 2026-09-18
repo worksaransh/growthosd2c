@@ -33,6 +33,22 @@ same unified model first.
 - **2026-09-18** — Business group answered (see below). Still zero data files uploaded. Sent a
   short second round (Operations: warehouse count, courier, payment gateway) so import-mapping
   templates can be pre-named — not gating file upload on it.
+- **2026-09-18** — Operations round answered: fulfillment (warehousing + shipping/courier) both
+  run through **Prozo**; payment gateway is **PayU**. Still zero files uploaded. Pausing further
+  question rounds here — remaining groups (Revenue/Orders/Products/Marketing/Inventory/RTO/
+  Customers/Profitability/Attribution/Forecasting/Dashboard prefs/Future integrations) are better
+  answered by real exports than by more abstract Q&A; user's answer pattern (deferring to data
+  twice, terse one-word answers on round 2) reads as a preference to move to real files now.
+  Explicitly requested first uploads (Shopify orders export priority #1).
+
+## Confirmed Systems in Use
+
+| Function | System | Notes |
+|---|---|---|
+| Commerce/storefront | Shopify | Primary order/product data source |
+| Paid marketing | Meta Ads, Google Ads | Per original brief |
+| Fulfillment (warehousing + shipping/courier) | **Prozo** | Single 3PL for both — expect overlapping/shared export data |
+| Payment gateway | **PayU** | |
 
 ## Data Sources Catalog
 
@@ -57,10 +73,20 @@ moot (a real Shopify export answers half the "Orders" group on its own, for inst
 - COD vs Prepaid order mix
 - Approximate monthly order volume
 
-### 2–15. Revenue, Orders, Products, Marketing, Shipping, Payments, Inventory, Returns/RTO,
-Customers, Profitability, Attribution, Forecasting, Dashboard preferences, Future integrations
-— **NOT YET ASKED.** Queued for after Business group + first file batch, since real exports will
-answer most schema-level questions directly rather than by asking.
+### 2. Operations (fulfillment/payment systems) — ASKED + ANSWERED 2026-09-18
+- Warehouse/fulfillment: **Prozo** (3PL — handles both warehousing and shipping/courier).
+  Inventory and shipping exports likely come from the same platform.
+- Payment gateway: **PayU**.
+- Import mapping templates to prepare once real files arrive: `PROZO_INVENTORY_EXPORT_V1`,
+  `PROZO_SHIPMENT_EXPORT_V1`, `PAYU_TRANSACTION_EXPORT_V1` (exact column layout unknown until a
+  real export is seen — not assumed).
+
+### 3–15. Revenue, Orders, Products, Marketing, Shipping-detail, Returns/RTO, Customers,
+Profitability, Attribution, Forecasting, Dashboard preferences, Future integrations
+— **DEFERRED to real files rather than asked abstractly.** These are schema/behavior questions
+that a real Shopify/Prozo/PayU/Meta/Google export answers more reliably than a multiple-choice
+question would. Will ask a targeted follow-up only for whatever a real file leaves genuinely
+ambiguous (e.g. "this column is empty for 40% of rows — is that expected or a partial export?").
 
 ## Guardrails (carried from the project brief — apply to every future session, not just this one)
 
