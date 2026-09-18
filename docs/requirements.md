@@ -1,0 +1,105 @@
+# D2C Growth Command Center — Requirements & Discovery Log
+
+This file is the living record of what we know, what we've assumed, and what's still open.
+It gets updated every session per the project's working rule: every new file or answer updates this log.
+
+## Vision
+
+A unified D2C "business control tower" that replaces checking Shopify, Meta, Google, courier
+panels, payment gateway dashboards, and inventory sheets separately. Single source of truth,
+traceable to raw source data, with explicit confidence labeling on every number (no invented data).
+
+## Scope
+
+**Phase 1 (current):** Manual CSV/XLSX upload → detect source/schema → preview → map columns →
+validate → dedupe → import into a normalized data model → dashboards.
+
+**Phase 2 (future):** Same normalized data model, fed instead by API/OAuth/webhook connectors
+(Shopify, Meta Marketing API, Google Ads API, shipping/payment/warehouse APIs) and optionally MCP
+tool wrappers around those connectors. Phase 1's schema must not need to change shape for this —
+only the ingestion adapter changes.
+
+**Non-negotiable architecture rule:** `Source → Import/Connector Adapter → Raw Layer →
+Normalization → Validation → Unified Data Model → Metrics Layer → Dashboard`. Dashboards never
+read raw files directly, and never read Phase 2 API responses directly — everything lands in the
+same unified model first.
+
+## Status Log
+
+- **2026-09-18** — Session start. Working directory (`D:\D2C Growth`) confirmed empty via
+  recursive listing — zero files, zero subfolders. No business data has been inspected yet;
+  nothing in this project is based on real data so far. Docs scaffold created. First-round
+  "Business" discovery questions sent to user. Git repo initialized.
+
+## Data Sources Catalog
+
+None received yet. This table will be filled in as files arrive — one row per file, not per
+source type (the same source will produce many files over time).
+
+| # | Source | File Name | Uploaded | Date Range | Rows | Key Columns | Data Quality Notes | Status |
+|---|--------|-----------|----------|------------|------|--------------|---------------------|--------|
+| — | — | — | — | — | — | — | — | Awaiting first upload |
+
+## Open Questions Log
+
+Grouped per the project's own discovery-question grouping. Only the highest-priority group is
+asked first; later groups get asked once earlier ones are answered and/or real files make them
+moot (a real Shopify export answers half the "Orders" group on its own, for instance).
+
+### 1. Business — ASKED 2026-09-18
+- Brand / product category confirmation (working guess from account email domain
+  `luxoroffice.com`: **Luxor Office** — stationery / writing instruments / office supplies,
+  India — needs explicit confirmation, not to be treated as fact until confirmed)
+- Market(s) served / currency (working assumption: India, INR — prompt uses ₹ throughout)
+- COD vs Prepaid order mix
+- Approximate monthly order volume
+
+### 2–15. Revenue, Orders, Products, Marketing, Shipping, Payments, Inventory, Returns/RTO,
+Customers, Profitability, Attribution, Forecasting, Dashboard preferences, Future integrations
+— **NOT YET ASKED.** Queued for after Business group + first file batch, since real exports will
+answer most schema-level questions directly rather than by asking.
+
+## Guardrails (carried from the project brief — apply to every future session, not just this one)
+
+- Never present mock/sample data as real. If real data is missing, show "No data available," not
+  an invented number.
+- Every important metric carries a data-confidence tag: `ACTUAL / CALCULATED / ESTIMATED /
+  PARTIAL / MISSING`. State which costs are included vs missing whenever contribution
+  margin/profit is shown.
+- Never silently reconcile discrepancies between Shopify orders, payment transactions, shipping
+  records, and marketing-reported conversions. Surface the gap explicitly (e.g. Shopify 10,000
+  orders vs Shipping 9,700 shipments vs Payment 9,850 successful — show all three, don't force
+  them to match).
+- Use stable IDs for all joins — Shopify Order ID, SKU/Variant ID, Transaction ID, AWB/Shipment
+  ID, Campaign/Ad Set/Ad ID. Never join on product name or customer name.
+- Raw imported files/rows are preserved untouched in a raw layer, separate from normalized
+  tables. Every import is traceable to an Import ID and reversible (rollback) without touching
+  unrelated data.
+- No automatic business actions — no pausing ads, changing prices, placing POs, or cancelling
+  campaigns. The system surfaces alerts/trends/anomalies only; a human decides.
+- Insight language stays factual ("Revenue decreased 12% vs previous period"), never causal
+  speculation ("Meta caused the decline") unless the data actually demonstrates it.
+- CAC (unique customers acquired) and Cost-per-Purchase (orders, including repeat) are tracked as
+  distinct metrics — never conflated.
+
+## Proposed Core Entities (draft — full ERD comes after discovery, see roadmap.md)
+
+`customers, orders, order_items, products, product_variants, transactions, refunds, payments,
+shipments, delivery_events, returns, rto, ndr, inventory, inventory_movements, warehouses,
+marketing_channels, campaigns, ad_sets, ads, ad_metrics, daily_business_metrics, cost_master,
+expenses, attribution, exchange_rates, data_imports, data_sources, data_mappings, alerts,
+users, roles, settings, audit_log`
+
+Additions beyond the brief's own list, pending confirmation they're needed: `exchange_rates`
+(multi-currency support per architecture requirement), `cost_master` as its own configurable
+table rather than folded into products (COGS/shipping/gateway/COD fee assumptions change by
+date, SKU, and channel independently — see brief section 36), `roles` + `audit_log` as first-class
+tables for the role-based access + audit-log requirements (sections 48–49).
+
+## Tech Stack (proposed, Phase 1)
+
+React + TypeScript + Tailwind (frontend), Node.js/TypeScript (backend), PostgreSQL + Prisma
+(data layer), a React charting library (candidate: Recharts or Tremor) for charts. This matches
+the brief's own preference (section 55) and there's no reason yet to deviate. Will be formally
+confirmed at the database-architecture step (roadmap STEP 6) once data volume/shape is known from
+real files.
