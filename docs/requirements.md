@@ -30,6 +30,9 @@ same unified model first.
   recursive listing — zero files, zero subfolders. No business data has been inspected yet;
   nothing in this project is based on real data so far. Docs scaffold created. First-round
   "Business" discovery questions sent to user. Git repo initialized.
+- **2026-09-18** — Business group answered (see below). Still zero data files uploaded. Sent a
+  short second round (Operations: warehouse count, courier, payment gateway) so import-mapping
+  templates can be pre-named — not gating file upload on it.
 
 ## Data Sources Catalog
 
