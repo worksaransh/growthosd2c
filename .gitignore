@@ -10,10 +10,24 @@ node_modules/
 dist/
 build/
 .next/
+/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Deployment
+.vercel
+*.pem
 
 # Raw uploaded source files (may contain real customer/business data — not committed)
 /uploads/
 /data/raw/
+
+# Generated Prisma client
+/generated/prisma
+
+# One-time local bootstrap script — contains this machine's real generated password.
+# scripts/create-local-db.example.sql (committed) has the redacted template.
+/scripts/create-local-db.sql
 
 # OS/editor
 .DS_Store

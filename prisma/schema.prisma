@@ -1,0 +1,12 @@
+// D2C Growth Command Center — data model.
+// Milestone 1 scope: connectivity only, no models yet (those land at Milestone 3
+// per docs/roadmap.md, following the entity list in docs/requirements.md).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
