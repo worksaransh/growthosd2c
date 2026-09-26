@@ -1,6 +1,12 @@
 // D2C Growth Command Center — data model.
-// Milestone 1 scope: connectivity only, no models yet (those land at Milestone 3
-// per docs/roadmap.md, following the entity list in docs/requirements.md).
+// See docs/requirements.md for the entity rationale and the approved plan's "Design notes on
+// the tricky parts" for why a few things here aren't the most obvious shape.
+//
+// Naming convention: PascalCase models / camelCase fields on the Prisma side (idiomatic, reads
+// well through the generated client); @@map/@map keep the actual Postgres names snake_case
+// (conventional for SQL-side tooling, raw queries, and any future BI tool that reads the DB
+// directly). Money fields are Decimal, never Float, to avoid floating-point drift in financial
+// calculations.
 
 generator client {
   provider = "prisma-client"
@@ -9,4 +15,687 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ── Platform / Auth ─────────────────────────────────────────────────────────
+
+model Business {
+  id                 String   @id @default(cuid())
+  name               String
+  currency           String   @default("INR")
+  timezone           String   @default("Asia/Kolkata")
+  financialYearStart Int      @default(4) @map("financial_year_start") // month number, 1-12
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  users             User[]
+  dataSources       DataSource[]
+  customers         Customer[]
+  products          Product[]
+  orders            Order[]
+  marketingChannels MarketingChannel[]
+  warehouses        Warehouse[]
+  costRules         CostRule[]
+  expenses          Expense[]
+  dailyMetrics      DailyMetric[]
+  alerts            Alert[]
+  businessRules     BusinessRule[]
+  imports           Import[]
+
+  @@map("businesses")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  businessId   String   @map("business_id")
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  business  Business   @relation(fields: [businessId], references: [id])
+  roles     UserRole[]
+  auditLogs AuditLog[]
+  imports   Import[]
+
+  @@index([businessId])
+  @@map("users")
+}
+
+model Role {
+  id   String @id @default(cuid())
+  name String @unique // Owner, Admin, Marketing, Operations, Warehouse, Finance, Analyst
+
+  users UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId String @map("user_id")
+  roleId String @map("role_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String
+  entity     String
+  entityId   String   @map("entity_id")
+  beforeJson Json?    @map("before_json")
+  afterJson  Json?    @map("after_json")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([userId])
+  @@map("audit_log")
+}
+
+// ── Import Infrastructure ───────────────────────────────────────────────────
+
+enum DataSourceType {
+  shopify
+  meta_ads
+  google_ads
+  prozo
+  payu
+  custom
+}
+
+enum DataSourceStatus {
+  not_connected // Phase 1: no successful import yet
+  manual // Phase 1: at least one successful manual import
+  api_connected // Phase 2
+  error
+}
+
+model DataSource {
+  id           String           @id @default(cuid())
+  businessId   String           @map("business_id")
+  type         DataSourceType
+  displayName  String           @map("display_name")
+  status       DataSourceStatus @default(not_connected)
+  lastImportAt DateTime?        @map("last_import_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  business Business        @relation(fields: [businessId], references: [id])
+  mappings ImportMapping[]
+  imports  Import[]
+
+  @@index([businessId])
+  @@map("data_sources")
+}
+
+model ImportMapping {
+  id           String   @id @default(cuid())
+  dataSourceId String   @map("data_source_id")
+  reportType   String   @map("report_type")
+  name         String
+  version      Int      @default(1)
+  columnMap    Json     @map("column_map_json")
+  isDefault    Boolean  @default(true) @map("is_default")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  dataSource DataSource @relation(fields: [dataSourceId], references: [id])
+  imports    Import[]
+
+  @@index([dataSourceId, reportType])
+  @@map("import_mappings")
+}
+
+enum ImportStatus {
+  pending
+  validating
+  normalizing
+  importing
+  complete
+  failed
+  rolled_back
+}
+
+model Import {
+  id             String       @id @default(cuid())
+  businessId     String       @map("business_id")
+  dataSourceId   String       @map("data_source_id")
+  mappingId      String?      @map("mapping_id")
+  reportType     String       @map("report_type")
+  fileName       String       @map("file_name")
+  fileSize       Int          @map("file_size")
+  uploadedById   String       @map("uploaded_by")
+  status         ImportStatus @default(pending)
+  rowCount       Int          @default(0) @map("row_count")
+  newCount       Int          @default(0) @map("new_count")
+  updatedCount   Int          @default(0) @map("updated_count")
+  skippedCount   Int          @default(0) @map("skipped_count")
+  errorCount     Int          @default(0) @map("error_count")
+  dateRangeStart DateTime?    @map("date_range_start") @db.Date
+  dateRangeEnd   DateTime?    @map("date_range_end") @db.Date
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  business   Business       @relation(fields: [businessId], references: [id])
+  dataSource DataSource     @relation(fields: [dataSourceId], references: [id])
+  mapping    ImportMapping? @relation(fields: [mappingId], references: [id])
+  uploadedBy User           @relation(fields: [uploadedById], references: [id])
+  files      ImportFile[]
+  rawRecords RawRecord[]
+
+  @@index([businessId, dataSourceId])
+  @@index([status])
+  @@map("imports")
+}
+
+model ImportFile {
+  id          String @id @default(cuid())
+  importId    String @map("import_id")
+  storagePath String @map("storage_path")
+  checksum    String
+
+  import Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@index([importId])
+  @@map("import_files")
+}
+
+enum RawRecordStatus {
+  valid
+  invalid
+  duplicate
+}
+
+model RawRecord {
+  id          String          @id @default(cuid())
+  importId    String          @map("import_id")
+  rowNumber   Int             @map("row_number")
+  rawJson     Json            @map("raw_json")
+  status      RawRecordStatus
+  errorReason String?         @map("error_reason")
+
+  import Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@unique([importId, rowNumber])
+  @@map("raw_records")
+}
+
+// ── Commerce ─────────────────────────────────────────────────────────────────
+
+model Customer {
+  id                String    @id @default(cuid())
+  businessId        String    @map("business_id")
+  shopifyCustomerId String    @map("shopify_customer_id")
+  email             String?
+  firstOrderAt      DateTime? @map("first_order_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+  orders   Order[]
+
+  @@unique([businessId, shopifyCustomerId])
+  @@index([businessId, email])
+  @@map("customers")
+}
+
+model Product {
+  id               String  @id @default(cuid())
+  businessId       String  @map("business_id")
+  shopifyProductId String  @map("shopify_product_id")
+  title            String
+  category         String?
+  subcategory      String?
+  vendor           String?
+
+  business Business  @relation(fields: [businessId], references: [id])
+  variants Variant[]
+
+  @@unique([businessId, shopifyProductId])
+  @@index([businessId, category])
+  @@map("products")
+}
+
+model Variant {
+  id               String  @id @default(cuid())
+  productId        String  @map("product_id")
+  shopifyVariantId String  @map("shopify_variant_id")
+  sku              String? // display/cross-system key — NOT unique, see design notes
+  price            Decimal @db.Decimal(14, 2)
+
+  product           Product             @relation(fields: [productId], references: [id])
+  orderItems        OrderItem[]
+  inventory         Inventory[]
+  inventoryMovement InventoryMovement[]
+
+  @@unique([productId, shopifyVariantId])
+  @@index([sku])
+  @@map("variants")
+}
+
+model Order {
+  id                String   @id @default(cuid())
+  businessId        String   @map("business_id")
+  shopifyOrderId    String   @map("shopify_order_id")
+  orderNumber       String   @map("order_number")
+  customerId        String?  @map("customer_id")
+  orderDate         DateTime @map("order_date")
+  financialStatus   String   @map("financial_status") // Shopify's own vocabulary — kept as String, see design notes
+  fulfillmentStatus String   @map("fulfillment_status") // ditto
+  currency          String
+  subtotal          Decimal  @db.Decimal(14, 2)
+  discountTotal     Decimal  @default(0) @map("discount_total") @db.Decimal(14, 2)
+  shippingTotal     Decimal  @default(0) @map("shipping_total") @db.Decimal(14, 2)
+  taxTotal          Decimal  @default(0) @map("tax_total") @db.Decimal(14, 2)
+  total             Decimal  @db.Decimal(14, 2)
+  sourceChannel     String?  @map("source_channel")
+
+  // Rollback traceability — see "Rollback isn't always a plain delete" design note.
+  createdByImportId String? @map("created_by_import_id")
+  updatedByImportId String? @map("updated_by_import_id")
+
+  business     Business      @relation(fields: [businessId], references: [id])
+  customer     Customer?     @relation(fields: [customerId], references: [id])
+  items        OrderItem[]
+  refunds      Refund[]
+  shipments    Shipment[]
+  returns      Return[]
+  transactions Transaction[]
+
+  @@unique([businessId, shopifyOrderId])
+  @@index([businessId, orderDate])
+  @@index([customerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String  @map("order_id")
+  variantId      String? @map("variant_id")
+  sku            String?
+  quantity       Int
+  unitPrice      Decimal @map("unit_price") @db.Decimal(14, 2)
+  discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  total          Decimal @db.Decimal(14, 2)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant Variant? @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+model Refund {
+  id         String   @id @default(cuid())
+  orderId    String   @map("order_id")
+  amount     Decimal  @db.Decimal(14, 2)
+  reason     String?
+  refundedAt DateTime @map("refunded_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("refunds")
+}
+
+// ── Marketing ────────────────────────────────────────────────────────────────
+
+model MarketingChannel {
+  id         String @id @default(cuid())
+  businessId String @map("business_id")
+  name       String // meta, google, organic, direct, email, whatsapp, affiliate, influencer, other
+
+  business  Business   @relation(fields: [businessId], references: [id])
+  campaigns Campaign[]
+
+  @@unique([businessId, name])
+  @@map("marketing_channels")
+}
+
+model Campaign {
+  id                 String @id @default(cuid())
+  channelId          String @map("channel_id")
+  externalCampaignId String @map("external_campaign_id")
+  name               String
+
+  channel   MarketingChannel @relation(fields: [channelId], references: [id])
+  adSets    AdSet[]
+  adMetrics AdMetric[]
+
+  @@unique([channelId, externalCampaignId])
+  @@map("campaigns")
+}
+
+model AdSet {
+  id              String @id @default(cuid())
+  campaignId      String @map("campaign_id")
+  externalAdSetId String @map("external_ad_set_id")
+  name            String
+
+  campaign  Campaign   @relation(fields: [campaignId], references: [id])
+  ads       Ad[]
+  adMetrics AdMetric[]
+
+  @@unique([campaignId, externalAdSetId])
+  @@map("ad_sets")
+}
+
+model Ad {
+  id           String @id @default(cuid())
+  adSetId      String @map("ad_set_id")
+  externalAdId String @map("external_ad_id")
+  name         String
+
+  adSet     AdSet      @relation(fields: [adSetId], references: [id])
+  adMetrics AdMetric[]
+
+  @@unique([adSetId, externalAdId])
+  @@map("ads")
+}
+
+enum AdMetricLevel {
+  campaign
+  ad_set
+  ad
+}
+
+model AdMetric {
+  id              String        @id @default(cuid())
+  level           AdMetricLevel
+  campaignId      String?       @map("campaign_id")
+  adSetId         String?       @map("ad_set_id")
+  adId            String?       @map("ad_id")
+  date            DateTime      @db.Date
+  spend           Decimal       @default(0) @db.Decimal(14, 2)
+  impressions     Int           @default(0)
+  reach           Int           @default(0)
+  clicks          Int           @default(0)
+  ctr             Decimal?      @db.Decimal(7, 4)
+  cpc             Decimal?      @db.Decimal(14, 2)
+  cpm             Decimal?      @db.Decimal(14, 2)
+  conversions     Int           @default(0)
+  conversionValue Decimal       @default(0) @map("conversion_value") @db.Decimal(14, 2)
+
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+  adSet    AdSet?    @relation(fields: [adSetId], references: [id])
+  ad       Ad?       @relation(fields: [adId], references: [id])
+
+  // NOTE: true per-level uniqueness needs a Postgres partial unique index
+  // (WHERE level = 'campaign' etc.) which Prisma's schema language can't express
+  // directly — added by hand in the generated migration SQL at milestone 6-8
+  // when the first ad_metrics importer lands. Enforced at the application/upsert
+  // layer until then (see docs/roadmap.md's Duplicate/Re-upload Handling table).
+  @@index([level, campaignId, adSetId, adId, date])
+  @@map("ad_metrics")
+}
+
+// ── Fulfillment ──────────────────────────────────────────────────────────────
+
+model Warehouse {
+  id         String  @id @default(cuid())
+  businessId String  @map("business_id")
+  name       String
+  address    String?
+
+  business  Business            @relation(fields: [businessId], references: [id])
+  inventory Inventory[]
+  movements InventoryMovement[]
+  shipments Shipment[]
+
+  @@unique([businessId, name])
+  @@map("warehouses")
+}
+
+enum ShipmentStatus {
+  shipped
+  in_transit
+  ndr
+  delivered
+  rto
+  cancelled
+}
+
+model Shipment {
+  id                  String         @id @default(cuid())
+  orderId             String         @map("order_id")
+  awb                 String
+  courier             String
+  warehouseId         String?        @map("warehouse_id")
+  shippedAt           DateTime?      @map("shipped_at")
+  status              ShipmentStatus
+  forwardShippingCost Decimal?       @map("forward_shipping_cost") @db.Decimal(14, 2)
+  createdByImportId   String?        @map("created_by_import_id")
+
+  order          Order           @relation(fields: [orderId], references: [id])
+  warehouse      Warehouse?      @relation(fields: [warehouseId], references: [id])
+  deliveryEvents DeliveryEvent[]
+  ndr            Ndr[]
+  rto            Rto?
+
+  @@unique([courier, awb])
+  @@index([orderId])
+  @@map("shipments")
+}
+
+model DeliveryEvent {
+  id         String   @id @default(cuid())
+  shipmentId String   @map("shipment_id")
+  eventType  String   @map("event_type") // shipped/in_transit/ndr/delivered/rto/...
+  eventAt    DateTime @map("event_at")
+  rawStatus  String?  @map("raw_status") // courier's own status text, unmodified
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId])
+  @@map("delivery_events")
+}
+
+model Ndr {
+  id            String    @id @default(cuid())
+  shipmentId    String    @map("shipment_id")
+  attemptNumber Int       @map("attempt_number")
+  reason        String?
+  resolved      Boolean   @default(false)
+  resolvedAt    DateTime? @map("resolved_at")
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, attemptNumber])
+  @@map("ndr")
+}
+
+model Rto {
+  id                  String    @id @default(cuid())
+  shipmentId          String    @unique @map("shipment_id")
+  rtoInitiatedAt      DateTime  @map("rto_initiated_at")
+  reverseShippingCost Decimal?  @map("reverse_shipping_cost") @db.Decimal(14, 2)
+  receivedBackAt      DateTime? @map("received_back_at")
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@map("rto")
+}
+
+model Return {
+  id         String  @id @default(cuid())
+  orderId    String  @map("order_id")
+  sku        String?
+  quantity   Int
+  reason     String?
+  returnType String  @map("return_type") // return / exchange
+  refundId   String? @map("refund_id")
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@map("returns")
+}
+
+// ── Payments ─────────────────────────────────────────────────────────────────
+
+enum TransactionStatus {
+  success
+  failed
+  refunded
+}
+
+model Transaction {
+  id                   String            @id @default(cuid())
+  orderId              String            @map("order_id")
+  gateway              String // payu, razorpay, ...
+  gatewayTransactionId String            @map("gateway_transaction_id")
+  amount               Decimal           @db.Decimal(14, 2)
+  status               TransactionStatus
+  paymentMethod        String?           @map("payment_method")
+  gatewayFee           Decimal?          @map("gateway_fee") @db.Decimal(14, 2)
+  transactedAt         DateTime          @map("transacted_at")
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@unique([gateway, gatewayTransactionId])
+  @@index([orderId])
+  @@map("transactions")
+}
+
+// ── Inventory ────────────────────────────────────────────────────────────────
+
+model Inventory {
+  id          String   @id @default(cuid())
+  warehouseId String   @map("warehouse_id")
+  variantId   String   @map("variant_id")
+  available   Int
+  reserved    Int      @default(0)
+  inTransit   Int      @default(0) @map("in_transit")
+  asOfDate    DateTime @map("as_of_date") @db.Date
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  variant   Variant   @relation(fields: [variantId], references: [id])
+
+  @@unique([warehouseId, variantId, asOfDate])
+  @@map("inventory")
+}
+
+model InventoryMovement {
+  id           String   @id @default(cuid())
+  warehouseId  String   @map("warehouse_id")
+  variantId    String   @map("variant_id")
+  movementType String   @map("movement_type") // purchase/sale/return/damage/adjustment
+  quantity     Int
+  reference    String?
+  movedAt      DateTime @map("moved_at")
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  variant   Variant   @relation(fields: [variantId], references: [id])
+
+  @@index([warehouseId, variantId, movedAt])
+  @@map("inventory_movements")
+}
+
+// ── Cost / Finance ───────────────────────────────────────────────────────────
+
+enum CostScope {
+  global
+  sku
+  channel
+}
+
+enum CostAmountType {
+  fixed
+  percentage
+}
+
+model CostRule {
+  id            String         @id @default(cuid())
+  businessId    String         @map("business_id")
+  costType      String         @map("cost_type") // cogs/packaging/shipping/reverse_shipping/payment_fee/cod_fee/warehouse/other
+  scope         CostScope
+  scopeRef      String?        @map("scope_ref") // SKU or channel name, null when scope = global
+  amountType    CostAmountType @map("amount_type")
+  value         Decimal        @db.Decimal(14, 4)
+  effectiveFrom DateTime       @map("effective_from") @db.Date
+  effectiveTo   DateTime?      @map("effective_to") @db.Date
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  // Resolution order when multiple rules match the same SKU + date is
+  // sku-specific -> channel-specific -> global (see design notes) — enforced
+  // in the metrics engine, not the DB.
+  @@index([businessId, costType, scope, scopeRef])
+  @@map("cost_rules")
+}
+
+model Expense {
+  id         String   @id @default(cuid())
+  businessId String   @map("business_id")
+  category   String
+  amount     Decimal  @db.Decimal(14, 2)
+  date       DateTime @db.Date
+  isFixed    Boolean  @map("is_fixed")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, date])
+  @@map("expenses")
+}
+
+// ── Analytics / Alerts ───────────────────────────────────────────────────────
+
+model DailyMetric {
+  id            String   @id @default(cuid())
+  businessId    String   @map("business_id")
+  date          DateTime @db.Date
+  dimensionType String   @map("dimension_type") // overall/channel/product/sku/...
+  dimensionRef  String?  @map("dimension_ref")
+  revenue       Decimal  @default(0) @db.Decimal(14, 2)
+  netRevenue    Decimal  @default(0) @map("net_revenue") @db.Decimal(14, 2)
+  orders        Int      @default(0)
+  units         Int      @default(0)
+  spend         Decimal  @default(0) @db.Decimal(14, 2)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  // Populated by the metrics engine after each import — an app-managed rollup,
+  // not a Postgres materialized view (see design notes).
+  @@unique([businessId, date, dimensionType, dimensionRef])
+  @@map("daily_metrics")
+}
+
+enum AlertSeverity {
+  info
+  warning
+  critical
+}
+
+model Alert {
+  id          String        @id @default(cuid())
+  businessId  String        @map("business_id")
+  type        String
+  severity    AlertSeverity
+  message     String
+  entityRef   String?       @map("entity_ref")
+  ruleId      String?       @map("rule_id")
+  triggeredAt DateTime      @default(now()) @map("triggered_at")
+  resolvedAt  DateTime?     @map("resolved_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, resolvedAt])
+  @@map("alerts")
+}
+
+model BusinessRule {
+  id         String  @id @default(cuid())
+  businessId String  @map("business_id")
+  ruleKey    String  @map("rule_key") // target_roas/target_cac/max_rto/low_stock_days/...
+  value      Decimal @db.Decimal(14, 4)
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, ruleKey])
+  @@map("business_rules")
 }

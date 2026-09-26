@@ -28,7 +28,7 @@ milestone at a time, each as its own clean commit.
 |---|---|---|
 | 1 | Project foundation | DONE for what doesn't need a live DB — Next.js 16 (App Router, TS, Tailwind) scaffolded and verified running in browser; typecheck + lint clean. Prisma 7 wired (schema + `prisma7.config.ts`, connectivity-only, no models yet). Final DB connectivity check still blocked — see below. |
 | 2 | Authentication | DONE — Auth.js v5 (beta.32, pinned) + Credentials provider, single env-configured admin login (`AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD_HASH`), JWT session, route protection via `proxy.ts` (Next 16's renamed `middleware.ts`). Full login → protected page → logout loop verified in-browser. Replaced by a real `users` table lookup at Milestone 3 with no change to session/proxy/UI code. |
-| 3 | Database (full schema + migrations) | NOT STARTED |
+| 3 | Database (full schema + migrations) | SCHEMA DONE — all ~30 models written in `prisma/schema.prisma` per the approved plan's entity list (plus the design-notes refinements: rollback traceability fields, ad_metrics mixed-depth handling, cost_rules resolution order, SKU-vs-variant identity). Validated and Prisma Client generated successfully. **Migration itself still blocked** on the same DB connectivity issue as Milestone 1 — nothing to apply it against yet. `lib/db.ts` (shared client, using Prisma 7's new mandatory driver-adapter pattern via `@prisma/adapter-pg`) is written and typechecks clean. |
 | 4 | Dashboard shell | NOT STARTED |
 | 5 | Import Center UI (generic) | NOT STARTED |
 | 6–10 | Shopify / Meta / Google / Prozo / PayU importers | NOT STARTED — gated on real sample files |
