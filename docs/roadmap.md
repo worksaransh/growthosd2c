@@ -26,8 +26,8 @@ milestone at a time, each as its own clean commit.
 
 | # | Milestone | Status |
 |---|---|---|
-| 1 | Project foundation | **IN PROGRESS** — Next.js 16 (App Router, TS, Tailwind) scaffolded and verified running in browser; typecheck + lint clean. Prisma 7 wired (schema + `prisma7.config.ts`, connectivity-only, no models yet). Blocked on final DB connectivity check — see below. |
-| 2 | Authentication | NOT STARTED |
+| 1 | Project foundation | DONE for what doesn't need a live DB — Next.js 16 (App Router, TS, Tailwind) scaffolded and verified running in browser; typecheck + lint clean. Prisma 7 wired (schema + `prisma7.config.ts`, connectivity-only, no models yet). Final DB connectivity check still blocked — see below. |
+| 2 | Authentication | DONE — Auth.js v5 (beta.32, pinned) + Credentials provider, single env-configured admin login (`AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD_HASH`), JWT session, route protection via `proxy.ts` (Next 16's renamed `middleware.ts`). Full login → protected page → logout loop verified in-browser. Replaced by a real `users` table lookup at Milestone 3 with no change to session/proxy/UI code. |
 | 3 | Database (full schema + migrations) | NOT STARTED |
 | 4 | Dashboard shell | NOT STARTED |
 | 5 | Import Center UI (generic) | NOT STARTED |
