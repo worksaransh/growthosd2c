@@ -26,9 +26,9 @@ milestone at a time, each as its own clean commit.
 
 | # | Milestone | Status |
 |---|---|---|
-| 1 | Project foundation | DONE for what doesn't need a live DB — Next.js 16 (App Router, TS, Tailwind) scaffolded and verified running in browser; typecheck + lint clean. Prisma 7 wired (schema + `prisma7.config.ts`, connectivity-only, no models yet). Final DB connectivity check still blocked — see below. |
-| 2 | Authentication | DONE — Auth.js v5 (beta.32, pinned) + Credentials provider, single env-configured admin login (`AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD_HASH`), JWT session, route protection via `proxy.ts` (Next 16's renamed `middleware.ts`). Full login → protected page → logout loop verified in-browser. Replaced by a real `users` table lookup at Milestone 3 with no change to session/proxy/UI code. |
-| 3 | Database (full schema + migrations) | SCHEMA DONE — all ~30 models written in `prisma/schema.prisma` per the approved plan's entity list (plus the design-notes refinements: rollback traceability fields, ad_metrics mixed-depth handling, cost_rules resolution order, SKU-vs-variant identity). Validated and Prisma Client generated successfully. **Migration itself still blocked** on the same DB connectivity issue as Milestone 1 — nothing to apply it against yet. `lib/db.ts` (shared client, using Prisma 7's new mandatory driver-adapter pattern via `@prisma/adapter-pg`) is written and typechecks clean. |
+| 1 | Project foundation | DONE — Next.js 16 (App Router, TS, Tailwind), Prisma 7 wired, local Postgres running via `npm run db:start`; `next build` passes. |
+| 2 | Authentication | DONE — Auth.js v5 (beta.32, pinned) + Credentials provider, JWT session, route protection via `proxy.ts` (Next 16's renamed `middleware.ts`). Login now checks the real `users` table (bcrypt, timing-equalized for unknown emails); session carries `id` + `businessId`. Verified in-browser: wrong password rejected, right one accepted, sign-out works. |
+| 3 | Database (full schema + migrations) | DONE — 35 tables / 10 enums in the `init` migration, applied. Includes the design-notes refinements (rollback traceability fields, ad_metrics mixed-depth handling with hand-written per-level partial unique indexes, cost_rules resolution order, SKU-vs-variant identity) — double-count protection on ad_metrics verified by a rolled-back duplicate insert. `daily_metrics.dimension_ref` is NOT NULL (`''` = overall row) because NULLs are distinct in a Postgres unique index and Prisma can't upsert on a nullable compound key member. Idempotent seed (`npm run db:seed`): business, 7 roles, admin user, 5 data-source rows. |
 | 4 | Dashboard shell | NOT STARTED |
 | 5 | Import Center UI (generic) | NOT STARTED |
 | 6–10 | Shopify / Meta / Google / Prozo / PayU importers | NOT STARTED — gated on real sample files |
@@ -43,13 +43,23 @@ milestone at a time, each as its own clean commit.
 
 - Docker Desktop is installed but its engine can't start: this machine doesn't have WSL2
   installed, and enabling it requires a restart. Not done without the user's explicit go-ahead.
-- PostgreSQL 18 is already installed natively on this machine (Windows service, already
-  running) — using that instead of Docker for local dev. `docker-compose.yml` is kept in the
-  repo as a working alternative for whenever WSL2 is available.
-- A dedicated `d2c_app` role + `d2c_growth` database (isolated from anything else on the
-  instance) needs to be created via `scripts/create-local-db.sql`, run by the user against
-  their own `postgres` superuser access — the superuser password was deliberately never shared
-  into this session.
+  `docker-compose.yml` is kept in the repo as a working alternative for whenever WSL2 exists.
+- A native PostgreSQL 18 service already exists on this machine (port 5432) but its `postgres`
+  password isn't known and wasn't shared, so it is deliberately left untouched. The project
+  instead runs its **own isolated cluster** (port 5433, data under
+  `%LOCALAPPDATA%\d2c-growth\postgres\data`) created from the installed binaries by
+  `scripts/local-db.mjs` (`npm run db:start|db:stop|db:status`). It does not auto-start after a
+  reboot.
+
+### Dependency advisories (reviewed 2026-10-12)
+
+- Next.js was bumped 16.3.5 → 16.3.8 (patch, same minor) to clear seven advisories including a
+  critical RCE in `next/og` (unused here). 0 critical remain.
+- 11 "high" advisories remain, all transitive and none reachable by this app at runtime: ESLint's
+  glob matching (`braces`/`micromatch`/`fast-glob`), the Prisma CLI's unused MySQL driver and
+  `deepmerge-ts`, PostCSS's `source-map-js`, and `sharp` (SVG rendering in `next/image`, which
+  isn't used). Revisit when upstream ships fixes; don't `npm audit fix --force` — it would
+  downgrade Prisma to 6.x.
 
 ## Suggested commit/milestone sequence (once implementation starts)
 

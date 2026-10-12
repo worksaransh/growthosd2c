@@ -425,11 +425,10 @@ model AdMetric {
   adSet    AdSet?    @relation(fields: [adSetId], references: [id])
   ad       Ad?       @relation(fields: [adId], references: [id])
 
-  // NOTE: true per-level uniqueness needs a Postgres partial unique index
-  // (WHERE level = 'campaign' etc.) which Prisma's schema language can't express
-  // directly — added by hand in the generated migration SQL at milestone 6-8
-  // when the first ad_metrics importer lands. Enforced at the application/upsert
-  // layer until then (see docs/roadmap.md's Duplicate/Re-upload Handling table).
+  // Per-level uniqueness (one row per campaign/ad set/ad per day) needs Postgres partial
+  // unique indexes (WHERE level = ...), which Prisma's schema language can't express. They are
+  // added by hand to the init migration's SQL and Prisma leaves them alone. Importers must
+  // upsert on (level-appropriate id, date).
   @@index([level, campaignId, adSetId, adId, date])
   @@map("ad_metrics")
 }
@@ -650,7 +649,10 @@ model DailyMetric {
   businessId    String   @map("business_id")
   date          DateTime @db.Date
   dimensionType String   @map("dimension_type") // overall/channel/product/sku/...
-  dimensionRef  String?  @map("dimension_ref")
+  // Empty string (not NULL) for the undimensioned "overall" row: NULLs are distinct in a
+  // Postgres unique index, which would allow duplicate overall rows, and Prisma can't upsert
+  // on a compound unique key with a nullable member.
+  dimensionRef  String   @default("") @map("dimension_ref")
   revenue       Decimal  @default(0) @db.Decimal(14, 2)
   netRevenue    Decimal  @default(0) @map("net_revenue") @db.Decimal(14, 2)
   orders        Int      @default(0)

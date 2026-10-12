@@ -25,10 +25,6 @@ next-env.d.ts
 # Generated Prisma client
 /generated/prisma
 
-# One-time local bootstrap script — contains this machine's real generated password.
-# scripts/create-local-db.example.sql (committed) has the redacted template.
-/scripts/create-local-db.sql
-
 # OS/editor
 .DS_Store
 Thumbs.db
