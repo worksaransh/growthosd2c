@@ -46,16 +46,21 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
 
 ## Project structure
 
-- `app/` — Next.js App Router pages, layouts, and API routes.
+- `app/` — Next.js App Router. `(app)/` holds every authenticated screen under the shell
+  layout; `[...slug]/` is a catch-all that renders an honest empty state for any screen in
+  `lib/nav.ts` that doesn't have its own route yet (a real route file takes precedence).
 - `auth.ts`, `proxy.ts` — Auth.js config and route protection (`proxy.ts` is Next.js 16's
   renamed `middleware.ts`).
+- `components/` — `ui/` (tiles, badges, empty states, popover) and `shell/` (sidebar, header,
+  filter bar). `features/` — screen-specific pieces (overview, module empty state).
 - `prisma/` — `schema.prisma` (the data model), `migrations/`, and `seed.ts`.
-- `lib/` — shared business logic (db client, and later the metrics engine), kept separate from
-  UI per the project's architecture rule: the same calculation code must be reusable when
-  Phase 2 replaces manual upload with API sync.
+- `lib/` — logic with no UI in it, so it can be reused unchanged when Phase 2 replaces manual
+  upload with API sync: `date-range.ts` (global filters), `format.ts` (INR formatting, deltas),
+  `nav.ts` (navigation plus each screen's data prerequisites), `requirements.ts`, `kpis.ts`,
+  `coverage.ts`, `db.ts`. Unit-tested with `npm test`.
 - `scripts/local-db.mjs` — the `db:start`/`db:stop`/`db:status` helper.
 - `docs/` — requirements, metric definitions, and milestone roadmap. Kept up to date as the
   project progresses.
 
-Other folders (`components/`, `services/`, `connectors/`, etc.) are added as their milestones
-reach them rather than scaffolded empty upfront.
+Other folders (`services/`, `connectors/`, etc.) are added as their milestones reach them
+rather than scaffolded empty upfront.

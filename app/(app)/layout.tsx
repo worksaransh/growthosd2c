@@ -1,0 +1,39 @@
+import { FilterNavigationProvider, MainRegion } from "@/components/shell/FilterNavigation";
+import { Header } from "@/components/shell/Header";
+import { SidebarContent } from "@/components/shell/Sidebar";
+import { getBusiness } from "@/lib/business";
+import { requireUser } from "@/lib/session";
+import { signOutAction } from "./actions";
+
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const user = await requireUser();
+  const business = await getBusiness(user.businessId);
+
+  return (
+    <FilterNavigationProvider>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-sm focus:text-page"
+      >
+        Skip to content
+      </a>
+      <div className="flex min-h-screen">
+        <aside className="hidden w-64 shrink-0 border-r border-line bg-surface lg:block">
+          <div className="sticky top-0 h-screen overflow-y-auto">
+            <SidebarContent businessName={business.name} />
+          </div>
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header
+            businessName={business.name}
+            timezone={business.timezone}
+            fyStartMonth={business.financialYearStart}
+            email={user.email ?? ""}
+            signOutAction={signOutAction}
+          />
+          <MainRegion>{children}</MainRegion>
+        </div>
+      </div>
+    </FilterNavigationProvider>
+  );
+}
