@@ -13,7 +13,8 @@
     "db:stop": "node --env-file=.env scripts/local-db.mjs stop",
     "db:status": "node --env-file=.env scripts/local-db.mjs status",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:reset-password": "node --env-file=.env scripts/reset-admin-password.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

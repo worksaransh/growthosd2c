@@ -37,7 +37,9 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
    npm run db:migrate
    SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD=choose-one npm run db:seed
    ```
-   The seed is idempotent and never overwrites an existing user's password.
+   The seed is idempotent and never overwrites an existing user's password. Forgot it? There is
+   no change-password screen yet; `npm run db:reset-password -- you@example.com` sets a new one
+   at a hidden prompt (add `--generate` for a random one, shown once on screen).
 5. **Run the app:**
    ```bash
    npm run dev
@@ -59,6 +61,7 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
   `nav.ts` (navigation plus each screen's data prerequisites), `requirements.ts`, `kpis.ts`,
   `coverage.ts`, `db.ts`. Unit-tested with `npm test`.
 - `scripts/local-db.mjs` — the `db:start`/`db:stop`/`db:status` helper.
+  `scripts/reset-admin-password.mjs` — `db:reset-password`.
 - `docs/` — requirements, metric definitions, and milestone roadmap. Kept up to date as the
   project progresses.
 
