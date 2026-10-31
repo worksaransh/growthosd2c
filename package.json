@@ -17,15 +17,17 @@
     "db:reset-password": "node --env-file=.env scripts/reset-admin-password.mjs"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "7.10.0",
-    "@prisma/client": "7.10.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "bcryptjs": "^3.0.3",
+    "csv-parse": "7.0.3",
     "lucide-react": "1.55.0",
-    "next": "16.3.8",
+    "next": "16.4.3",
     "next-auth": "5.0.0-beta.32",
     "pg": "8.23.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "read-excel-file": "9.3.14"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -36,11 +38,12 @@
     "@types/react-dom": "^19",
     "dotenv": "^18.0.4",
     "eslint": "^9",
-    "eslint-config-next": "16.3.8",
-    "prisma": "7.10.0",
+    "eslint-config-next": "16.4.3",
+    "prisma": "7.10.1",
     "tailwindcss": "^4",
     "tsx": "4.23.15",
     "typescript": "^5",
-    "vitest": "5.0.3"
+    "vitest": "5.0.3",
+    "write-excel-file": "4.1.1"
   }
 }
