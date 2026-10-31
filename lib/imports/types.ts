@@ -1,0 +1,160 @@
+import type { Prisma } from "@/generated/prisma/client";
+import type { SourceKey } from "@/lib/nav";
+
+export type ImportSource = SourceKey | "custom";
+
+/** The types a target field can have. */
+export type FieldType =
+  | "string"
+  | "id"
+  | "integer"
+  | "decimal"
+  | "currency"
+  | "percent"
+  | "boolean"
+  | "date"
+  | "datetime";
+
+/** What column inference can conclude about a column of raw text. */
+export type InferredType = FieldType | "empty";
+
+/** Day/month/year order of numeric dates such as 01/09/2026. */
+export type DateOrder = "DMY" | "MDY" | "YMD";
+
+export type FieldDef = {
+  key: string;
+  label: string;
+  type: FieldType;
+  required?: boolean;
+  /** Column names this field commonly arrives as. Compared after normalization. */
+  aliases: string[];
+  /** Flag negative values as a warning (quantities, prices). */
+  nonNegative?: boolean;
+};
+
+export type ColumnProfile = {
+  /** Unique display name (duplicates and blanks in the file are made distinct). */
+  header: string;
+  /** 0-based position in the file. */
+  index: number;
+  type: InferredType;
+  /** Blank cells in the sampled rows. */
+  blanks: number;
+  /** Up to five distinct example values. */
+  samples: string[];
+  dateOrder?: DateOrder;
+  /** True when a numeric date could equally be day-first or month-first. */
+  dateAmbiguous?: boolean;
+};
+
+export type Preview = {
+  sheetNames?: string[];
+  sheetName?: string;
+  /** 1-based physical row number of the header row. */
+  headerRow: number;
+  columns: ColumnProfile[];
+  /** The first rows after the header, aligned with `columns`. */
+  rows: string[][];
+  /** Non-blank data rows in the file. */
+  rowCount: number;
+  /** Range of the most date-like column, so the upload step can show what period the file covers. */
+  dateGuess?: { column: string; from: string; to: string };
+};
+
+/** How a re-import treats records that already exist. */
+export type ImportStrategy = "update_existing" | "skip_existing";
+
+export type ImportOptions = {
+  /** 1-based physical row number of the header row. */
+  headerRow: number;
+  sheetName?: string;
+  /** Day/month order to use for each date field, by field key. */
+  dateOrders: Record<string, DateOrder>;
+  strategy: ImportStrategy;
+};
+
+/** Field key -> the source column mapped to it (null when unmapped). */
+export type ColumnMap = Record<string, string | null>;
+
+/** A date as written, plus the exact instant when it carried a time. */
+export type ParsedDate = {
+  /** Calendar day (YYYY-MM-DD) in the business timezone. */
+  date: string;
+  instant?: Date;
+};
+
+export type MappedValue = string | number | boolean | ParsedDate | null;
+export type MappedRecord = Record<string, MappedValue>;
+
+export type NormalizeContext = {
+  tx: Prisma.TransactionClient;
+  businessId: string;
+  importId: string;
+  timeZone: string;
+  strategy: ImportStrategy;
+};
+
+export type NormalizeResult = { created: number; updated: number; skipped: number };
+
+export type NormalizeRow = { rowNumber: number; record: MappedRecord };
+
+/**
+ * Everything the import engine needs to know about one kind of file. The engine is generic; each
+ * source's importer is one of these. Without `normalize`, an import stops at the raw layer.
+ */
+export type ImportDefinition = {
+  source: ImportSource;
+  reportType: string;
+  label: string;
+  fields: FieldDef[];
+  /** Field holding each record's date: drives the date range and overlap checks. */
+  dateField?: string;
+  /** Fields that identify a row for in-file duplicate detection. Default: the whole row. */
+  rowKey?: string[];
+  /** Rows sharing these values are normalized together (e.g. an order's line items). */
+  groupKey?: string[];
+  normalize?: (ctx: NormalizeContext, rows: NormalizeRow[]) => Promise<NormalizeResult>;
+  /** Undo `normalize` for one import. Without it only raw rows are removed. */
+  rollback?: (ctx: { tx: Prisma.TransactionClient; businessId: string; importId: string }) => Promise<void>;
+};
+
+export type IssueSeverity = "error" | "warning";
+
+export type RowIssue = {
+  code: string;
+  severity: IssueSeverity;
+  field?: string;
+  message: string;
+  value?: string;
+};
+
+export type SummaryIssue = {
+  code: string;
+  severity: IssueSeverity;
+  field?: string;
+  count: number;
+  /** A few concrete rows, so the problem can be found in the file. */
+  examples: { row: number; message: string; value?: string }[];
+};
+
+/** What the review screen shows after validation, and what an import leaves behind. */
+export type ImportSummary = {
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  duplicateRows: number;
+  /** Totals/summary rows skipped. */
+  summaryRows: number;
+  warningRows: number;
+  /** Records that would be created / already exist. null when there is nothing to check against yet. */
+  newRecords: number | null;
+  existingRecords: number | null;
+  dateRange: { from: string; to: string } | null;
+  issues: SummaryIssue[];
+  /** The same file (by content) was imported before. */
+  duplicateFileOf: { importId: string; fileName: string; at: string } | null;
+  /** Earlier imports of this report type covering some of the same dates. */
+  overlaps: { importId: string; fileName: string; from: string; to: string }[];
+  /** Set by the import step. */
+  imported?: { created: number; updated: number; skipped: number };
+};

@@ -131,6 +131,7 @@ model DataSource {
   mappings ImportMapping[]
   imports  Import[]
 
+  @@unique([businessId, type, displayName])
   @@index([businessId])
   @@map("data_sources")
 }
@@ -145,20 +146,29 @@ model ImportMapping {
   isDefault    Boolean  @default(true) @map("is_default")
   createdAt    DateTime @default(now()) @map("created_at")
 
+  // Hash of the file's normalized column names, so a re-export in the same shape finds this mapping.
+  headerFingerprint String @map("header_fingerprint")
+
   dataSource DataSource @relation(fields: [dataSourceId], references: [id])
   imports    Import[]
 
-  @@index([dataSourceId, reportType])
+  @@unique([dataSourceId, reportType, headerFingerprint, version])
+  @@index([dataSourceId, reportType, headerFingerprint])
   @@map("import_mappings")
 }
 
+// uploaded -> (user maps columns) -> queued_validation -> validating -> ready -> (user confirms)
+// -> queued_import -> importing -> complete. The queued_* states are what the worker claims.
 enum ImportStatus {
-  pending
+  uploaded
+  queued_validation
   validating
-  normalizing
+  ready
+  queued_import
   importing
   complete
   failed
+  cancelled
   rolled_back
 }
 
@@ -171,7 +181,7 @@ model Import {
   fileName       String       @map("file_name")
   fileSize       Int          @map("file_size")
   uploadedById   String       @map("uploaded_by")
-  status         ImportStatus @default(pending)
+  status         ImportStatus @default(uploaded)
   rowCount       Int          @default(0) @map("row_count")
   newCount       Int          @default(0) @map("new_count")
   updatedCount   Int          @default(0) @map("updated_count")
@@ -181,6 +191,19 @@ model Import {
   dateRangeEnd   DateTime?    @map("date_range_end") @db.Date
   createdAt      DateTime     @default(now()) @map("created_at")
 
+  // Wizard state. options: header row, sheet, date orders, strategy. columnMap: the mapping
+  // snapshot this import used (kept for audit and reprocessing). preview: detected columns, types
+  // and sample rows. summary: validation / import results shown on the review screen.
+  options      Json?
+  columnMap    Json?     @map("column_map")
+  preview      Json?
+  summary      Json?
+  progress     Int       @default(0)
+  stage        String?
+  errorMessage String?   @map("error_message")
+  startedAt    DateTime? @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+
   business   Business       @relation(fields: [businessId], references: [id])
   dataSource DataSource     @relation(fields: [dataSourceId], references: [id])
   mapping    ImportMapping? @relation(fields: [mappingId], references: [id])
@@ -189,6 +212,7 @@ model Import {
   rawRecords RawRecord[]
 
   @@index([businessId, dataSourceId])
+  @@index([businessId, createdAt])
   @@index([status])
   @@map("imports")
 }
@@ -222,6 +246,7 @@ model RawRecord {
   import Import @relation(fields: [importId], references: [id], onDelete: Cascade)
 
   @@unique([importId, rowNumber])
+  @@index([importId, status])
   @@map("raw_records")
 }
 
