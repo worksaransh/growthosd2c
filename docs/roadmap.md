@@ -30,7 +30,7 @@ milestone at a time, each as its own clean commit.
 | 2 | Authentication | DONE — Auth.js v5 (beta.32, pinned) + Credentials provider, JWT session, route protection via `proxy.ts` (Next 16's renamed `middleware.ts`). Login now checks the real `users` table (bcrypt, timing-equalized for unknown emails); session carries `id` + `businessId`. Verified in-browser: wrong password rejected, right one accepted, sign-out works. |
 | 3 | Database (full schema + migrations) | DONE — 35 tables / 10 enums in the `init` migration, applied. Includes the design-notes refinements (rollback traceability fields, ad_metrics mixed-depth handling with hand-written per-level partial unique indexes, cost_rules resolution order, SKU-vs-variant identity) — double-count protection on ad_metrics verified by a rolled-back duplicate insert. `daily_metrics.dimension_ref` is NOT NULL (`''` = overall row) because NULLs are distinct in a Postgres unique index and Prisma can't upsert on a nullable compound key member. Idempotent seed (`npm run db:seed`): business, 7 roles, admin user, 5 data-source rows. |
 | 4 | Dashboard shell | DONE — authenticated shell (sidebar nav per the approved structure with collapsible groups, sticky header, mobile drawer, account menu with sign-out); global date-range + comparison filters with URL-held state that persists across screens and shows the exact resolved dates (fiscal year starts April, per the business setting); Overview with first-run setup checklist and 14 KPI tiles; a reusable `ModuleEmptyState` ("needs X / will show Y / upload Z") and a catch-all route so every nav screen has an honest empty state until it is built. Theme tokens from the data-viz reference palette (dark mode selected, not inverted; light-mode muted text darkened to pass 4.5:1). Pure logic is unit-tested (39 tests: date ranges, comparisons, formatting, deltas, filter links). Verified in-browser: desktop, mobile drawer, light/dark, filters, redirects, 404, sign-out. KPI tiles show no value (never a placeholder number) until the metrics engine (M11) exists; the data-present tile states were checked once with a temporary, clearly-labelled demo page that was deleted. |
-| 5 | Import Center UI (generic) | NOT STARTED — next |
+| 5 | Import Center (generic engine + UI) | DONE — **engine** (`lib/imports/`): CSV/TSV (streamed; encoding and delimiter sniffed, preamble rows above the header skipped) and XLSX (sheet picker) parsing; column type inference; name-and-type based column mapping with confidence; per-row validation (required, number, date with day/month-order handling, negatives), in-file duplicate detection, totals-row skipping; every row kept in `raw_records` with its verdict; re-uploading the same file or overlapping dates is flagged; saved mappings are re-applied by header fingerprint (versioned). A generic `ImportDefinition` (fields, row key, normalizer, rollback) is all a source importer has to supply. **Pipeline**: `uploaded → queued → validating → ready → queued → importing → complete` (+ failed / cancelled / rolled back), run by a separate DB-polling **worker** (`scripts/worker.ts`, `FOR UPDATE SKIP LOCKED`, interrupted jobs re-queued on restart); validation stops at "ready" for the user to confirm; imports load in chunks and roll back by Import ID. **UI**: Import Center wizard (source → upload with progress → column check → review → import) with resume of unfinished imports, rejected-rows CSV download, and Import History with rollback. **API** (`app/api/imports`): authenticated, same-origin-checked, files streamed to disk (size cap, extension whitelist, content sniff). `npm run dev` now starts the database check, worker and web app together. **No source importer exists yet**, so for now every upload stops at the raw layer and the UI says so ("No importer for this report yet"); nothing reaches a dashboard until M6–10. Verified: 138 unit tests; an end-to-end HTTP smoke test (upload → validate → import → rollback); in-browser on desktop, mobile, light and dark, including an XLSX with two sheets and a title preamble, the upload error paths, and a throwaway importer definition used to exercise the mapping screens (removed afterwards). |
 | 6–10 | Shopify / Meta / Google / Prozo / PayU importers | NOT STARTED — gated on real sample files |
 | 11 | Unified analytics / metrics engine | NOT STARTED |
 | 12–16 | Executive / Marketing / Operations / Profitability / Inventory dashboards | NOT STARTED |
@@ -49,17 +49,20 @@ milestone at a time, each as its own clean commit.
   instead runs its **own isolated cluster** (port 5433, data under
   `%LOCALAPPDATA%\d2c-growth\postgres\data`) created from the installed binaries by
   `scripts/local-db.mjs` (`npm run db:start|db:stop|db:status`). It does not auto-start after a
-  reboot.
+  reboot, but `npm run dev` starts it if it isn't running.
+- The import worker is a separate process. On Windows, stopping a worker started through `npx` can
+  leave its `node` child running, so `npm run dev` launches the worker directly and takes the whole
+  process tree down on Ctrl+C.
 
-### Dependency advisories (reviewed 2026-10-12)
+### Dependency advisories (reviewed 2026-10-31)
 
-- Next.js was bumped 16.3.5 → 16.3.8 (patch, same minor) to clear seven advisories including a
-  critical RCE in `next/og` (unused here). 0 critical remain.
-- 11 "high" advisories remain, all transitive and none reachable by this app at runtime: ESLint's
-  glob matching (`braces`/`micromatch`/`fast-glob`), the Prisma CLI's unused MySQL driver and
-  `deepmerge-ts`, PostCSS's `source-map-js`, and `sharp` (SVG rendering in `next/image`, which
-  isn't used). Revisit when upstream ships fixes; don't `npm audit fix --force` — it would
-  downgrade Prisma to 6.x.
+- Next.js is on 16.4.3: a critical RCE advisory was published against 16.3.x with no backport, so
+  the minor was bumped (`eslint-config-next` with it). Prisma, `@prisma/client` and
+  `@prisma/adapter-pg` are pinned to the same version (7.10.1) because the CLI and client must match.
+- `npm audit` reports 0 critical and 0 high. 16 moderate remain, all inside the ESLint toolchain
+  (dev-only, not shipped or run in production). Don't `npm audit fix --force`: it would downgrade
+  Prisma and ESLint.
+- Spreadsheet reading uses `read-excel-file` (not `exceljs`, which pulled in eight moderate advisories).
 
 ## Suggested commit/milestone sequence (once implementation starts)
 

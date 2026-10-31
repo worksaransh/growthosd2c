@@ -1,5 +1,8 @@
+import { typeCompatible } from "./compat";
 import { normalizeHeader } from "./headers";
-import type { ColumnMap, ColumnProfile, DateOrder, FieldDef, FieldType, ImportDefinition, InferredType } from "./types";
+import type { ColumnMap, ColumnProfile, DateOrder, FieldDef, ImportDefinition } from "./types";
+
+export { typeCompatible };
 
 export type MappingMatch = {
   field: string;
@@ -7,29 +10,6 @@ export type MappingMatch = {
   score: number;
   confidence: "high" | "medium" | "low";
 };
-
-/** Can a column whose values look like `column` feed a field of type `field`? */
-export function typeCompatible(field: FieldType, column: InferredType): boolean {
-  if (column === "empty") return true; // nothing in the column contradicts it
-  switch (field) {
-    case "string":
-      return true;
-    case "id":
-      return column === "id" || column === "string" || column === "integer";
-    case "integer":
-      return column === "integer" || column === "id";
-    case "decimal":
-    case "currency":
-      return column === "integer" || column === "decimal" || column === "currency";
-    case "percent":
-      return column === "percent" || column === "decimal" || column === "integer";
-    case "boolean":
-      return column === "boolean" || column === "integer";
-    case "date":
-    case "datetime":
-      return column === "date" || column === "datetime";
-  }
-}
 
 const MIN_SCORE = 0.5;
 

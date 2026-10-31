@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --env-file=.env scripts/dev.mjs",
+    "dev:web": "next dev",
+    "worker": "tsx scripts/worker.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

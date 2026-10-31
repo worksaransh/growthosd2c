@@ -7,7 +7,7 @@ upload. See [`docs/requirements.md`](docs/requirements.md) for the full brief an
 
 ## Stack
 
-Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS + Tremor · Auth.js.
+Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS · Auth.js.
 See the approved plan in this repo's Claude Code session history for the full architecture
 rationale (tech stack table, schema, import pipeline design).
 
@@ -44,7 +44,31 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
    ```bash
    npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000) and sign in.
+   This one command checks the database (starting it if needed), then runs the **import worker**
+   and the web app together, with their output labelled `[worker]` and `[web]`. Ctrl+C stops
+   both; the database keeps running. Open [http://localhost:3000](http://localhost:3000) and sign in.
+
+   Uploaded files are validated and imported by the worker, so without it they wait in the queue
+   (the screen says so after a few seconds). To run the pieces separately: `npm run dev:web`
+   (web app only) and `npm run worker` (worker only).
+
+## Importing data
+
+Data → **Import Center** takes a CSV, TSV or Excel (.xlsx) export and walks it through: pick the
+source and report → upload → check the columns → review what was found → import. Nothing is loaded
+until you confirm, and every import can be rolled back from **Import History** (which also keeps
+the rejected rows as a downloadable CSV).
+
+- Files are checked row by row. Bad rows are set aside with the reason; duplicates within the file,
+  totals rows, and a file or period that was imported before are flagged rather than silently
+  accepted. Every row of every file is kept in the raw layer (`raw_records`) and traceable to its import.
+- A column mapping you confirm can be remembered: the next file with the same headers uses it.
+- Originals are stored under `uploads/` (gitignored; override with `UPLOAD_DIR`). Limits: 200 MB
+  for CSV/TSV/TXT (`MAX_UPLOAD_MB`), 50 MB for .xlsx. Old `.xls` files must be re-saved as .xlsx or .csv.
+- Which reports can be *interpreted* (mapped to fields and loaded into the dashboards) depends on
+  the source importers, which are written against real exports. **None exist yet**, so for now an
+  upload is checked and stored but the screen says "No importer for this report yet" and no
+  dashboard uses it.
 
 ## Project structure
 
@@ -53,15 +77,21 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
   `lib/nav.ts` that doesn't have its own route yet (a real route file takes precedence).
 - `auth.ts`, `proxy.ts` — Auth.js config and route protection (`proxy.ts` is Next.js 16's
   renamed `middleware.ts`).
-- `components/` — `ui/` (tiles, badges, empty states, popover) and `shell/` (sidebar, header,
-  filter bar). `features/` — screen-specific pieces (overview, module empty state).
+- `components/` — `ui/` (tiles, badges, buttons, notices, empty states, popover) and `shell/`
+  (sidebar, header, filter bar). `features/` — screen-specific pieces (overview, module empty
+  state, `imports/` for the Import Center wizard and history table).
+- `app/api/imports/` — the import API (upload, mapping, validate, confirm, cancel, rollback,
+  rejected-rows download). Routes aren't covered by `proxy.ts`, so each one checks the session itself.
 - `prisma/` — `schema.prisma` (the data model), `migrations/`, and `seed.ts`.
 - `lib/` — logic with no UI in it, so it can be reused unchanged when Phase 2 replaces manual
   upload with API sync: `date-range.ts` (global filters), `format.ts` (INR formatting, deltas),
   `nav.ts` (navigation plus each screen's data prerequisites), `requirements.ts`, `kpis.ts`,
-  `coverage.ts`, `db.ts`. Unit-tested with `npm test`.
-- `scripts/local-db.mjs` — the `db:start`/`db:stop`/`db:status` helper.
-  `scripts/reset-admin-password.mjs` — `db:reset-password`.
+  `coverage.ts`, `db.ts`. Unit-tested with `npm test`. `lib/imports/` is the import engine
+  (parsing, type inference, mapping, validation, the job runner and service layer); a source
+  importer is an `ImportDefinition` registered in `lib/imports/registry.ts`.
+- `scripts/dev.mjs` — what `npm run dev` runs (database check, worker, web app).
+  `scripts/worker.ts` — the import worker. `scripts/local-db.mjs` — the
+  `db:start`/`db:stop`/`db:status` helper. `scripts/reset-admin-password.mjs` — `db:reset-password`.
 - `docs/` — requirements, metric definitions, and milestone roadmap. Kept up to date as the
   project progresses.
 

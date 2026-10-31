@@ -123,7 +123,8 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
   };
 }
 
-function textOf(value: MappedValue | undefined): string {
+/** A mapped value as text, e.g. to group rows by it. */
+export function valueText(value: MappedValue | undefined): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "object") return value.instant?.toISOString() ?? value.date;
   return String(value);
@@ -132,7 +133,7 @@ function textOf(value: MappedValue | undefined): string {
 /** What makes two rows "the same row": the definition's row key, or every cell. */
 export function duplicateKey(def: ImportDefinition | null, record: MappedRecord, cells: string[]): string {
   const material = def?.rowKey?.length
-    ? def.rowKey.map((key) => textOf(record[key])).join("\u0001")
+    ? def.rowKey.map((key) => valueText(record[key])).join("\u0001")
     : cells.map((cell) => cell.trim()).join("\u0001");
   return createHash("sha1").update(material).digest("hex").slice(0, 16);
 }

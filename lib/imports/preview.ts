@@ -2,11 +2,11 @@ import { parseDateTimeCell } from "./date-time";
 import { uniqueHeaders } from "./headers";
 import { inferColumns } from "./infer";
 import { detectHeaderRow, iterateRows, listSheets, type RowRecord, type SourceFile } from "./readers";
+import { HEADER_SCAN_ROWS } from "./state";
 import type { ColumnProfile, Preview } from "./types";
 import { isBlank } from "./values";
 
-/** The header is searched for within this many rows from the top. */
-export const HEADER_SCAN_ROWS = 50;
+export { HEADER_SCAN_ROWS };
 const INFER_ROWS = 2000;
 const PREVIEW_ROWS = 50;
 const DATE_HEADER_HINT = /(date|created|time|day|paid|placed|ordered)/i;

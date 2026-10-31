@@ -40,6 +40,12 @@ same unified model first.
   answered by real exports than by more abstract Q&A; user's answer pattern (deferring to data
   twice, terse one-word answers on round 2) reads as a preference to move to real files now.
   Explicitly requested first uploads (Shopify orders export priority #1).
+- **2026-10-31** — The generic Import Center is built and works end to end (upload, preview, column
+  mapping, validation, review, import, rollback, history). It has only been exercised with
+  synthetic files made for testing (labelled as sample data, since removed): no real export has
+  been received, so **no source importer exists and no real data has been loaded**. Until real
+  files arrive (Shopify orders first, then Prozo, Meta, Google, PayU) each upload stops at the raw
+  layer. The first real file of each kind is what will define that source's column mapping.
 
 ## Confirmed Systems in Use
 
