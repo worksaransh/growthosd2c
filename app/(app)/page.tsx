@@ -1,5 +1,8 @@
 import { KpiCard } from "@/components/ui/KpiCard";
+import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { can, permissionSet } from "@/lib/access/current-user";
+import { canOpen } from "@/lib/access/routes";
 import { ScopeSummary } from "@/components/shell/ScopeSummary";
 import { SetupChecklist } from "@/features/overview/SetupChecklist";
 import { getBusiness } from "@/lib/business";
@@ -28,15 +31,28 @@ export default async function OverviewPage(props: PageProps<"/">) {
   const filters = parseFilters(searchParams);
   const scope = resolveFilters(filters, todayInTimezone(business.timezone), business.financialYearStart);
 
+  // Each tile links to a screen, so a role only sees the tiles for screens it can open.
+  const granted = permissionSet(user);
+  const groups = OVERVIEW_KPI_GROUPS.map((group) => ({ ...group, kpis: group.kpis.filter((kpi) => canOpen(granted, kpi.href)) })).filter(
+    (group) => group.kpis.length > 0,
+  );
+
   return (
     <>
       <PageHeader title="Business performance" />
       <ScopeSummary range={scope.range} compare={scope.compare} compareLabel={COMPARE_LABELS[filters.compare.preset]} />
 
-      <SetupChecklist coverage={coverage} business={business} />
+      {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}
+      {can(user, "admin.users") && <SetupChecklist coverage={coverage} business={business} />}
+
+      {groups.length === 0 && (
+        <Notice title="Nothing to show yet">
+          Your account doesn&apos;t include any dashboards. Ask someone who manages accounts to give you a role.
+        </Notice>
+      )}
 
       <div className="flex flex-col gap-8">
-        {OVERVIEW_KPI_GROUPS.map((group) => (
+        {groups.map((group) => (
           <section key={group.title} aria-labelledby={`kpi-${group.title}`}>
             <h2 id={`kpi-${group.title}`} className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
               {group.title}

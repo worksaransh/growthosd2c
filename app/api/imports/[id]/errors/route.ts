@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { apiUser, errorResponse } from "@/lib/imports/api";
+import { apiUser, assertImportAccess, errorResponse } from "@/lib/imports/api";
 import { csvLine } from "@/lib/imports/csv-out";
 import { findImport } from "@/lib/imports/service";
 import type { Preview } from "@/lib/imports/types";
@@ -18,6 +18,7 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/imports
   try {
     const user = await apiUser();
     const { id } = await ctx.params;
+    await assertImportAccess(user, id);
     const row = await findImport(user.businessId, id);
     const headers = ((row.preview as unknown as Preview | null)?.columns ?? []).map((column) => column.header);
 

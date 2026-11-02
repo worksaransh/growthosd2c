@@ -1,4 +1,7 @@
 import { PageHeader } from "@/components/ui/PageHeader";
+import { AccessDenied } from "@/features/access/AccessDenied";
+import { permissionSet } from "@/lib/access/current-user";
+import { ANY_IMPORT, hasAccess, importableSources } from "@/lib/access/permissions";
 import { ImportWizard } from "@/features/imports/ImportWizard";
 import { selectionQuery, type Selection } from "@/features/imports/selection";
 import { getBusiness } from "@/lib/business";
@@ -28,27 +31,37 @@ function selectionFromQuery(query: Record<string, string | string[] | undefined>
 
 export default async function ImportCenterPage(props: PageProps<"/data/import-center">) {
   const user = await requireUser();
+  const granted = permissionSet(user);
+  if (!hasAccess(granted, ANY_IMPORT)) return <AccessDenied />;
+  // Imports are granted per source: the page only offers, lists and opens what this person may import.
+  const allowed = importableSources(granted);
+
   const query = await props.searchParams;
   const importId = first(query.import);
-  const initialSelection = selectionFromQuery(query);
+  const named = selectionFromQuery(query);
+  const initialSelection: Selection =
+    named.source !== null && !allowed.includes(named.source) ? { source: null, sourceName: "", reportType: null, reportName: "" } : named;
   const appModule = findModule("/data/import-center");
 
   let initialState: ImportState | null = null;
   let notice: string | null = null;
   if (importId) {
     try {
-      initialState = await getImportState(user.businessId, importId);
+      const found = await getImportState(user.businessId, importId);
+      if (allowed.includes(found.source)) initialState = found;
+      else notice = "Your role can't open that import.";
     } catch (error) {
       if (!(error instanceof ImportError)) throw error;
       notice = "That import couldn't be found. It may have been discarded.";
     }
   }
 
-  const [business, cards, unfinished] = await Promise.all([
+  const [business, allCards, unfinished] = await Promise.all([
     getBusiness(user.businessId),
     sourceCards(user.businessId),
-    listUnfinished(user.businessId),
+    listUnfinished(user.businessId, allowed),
   ]);
+  const cards = allCards.filter((card) => allowed.includes(card.key));
 
   return (
     <>

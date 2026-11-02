@@ -47,6 +47,25 @@ same unified model first.
   files arrive (Shopify orders first, then Prozo, Meta, Google, PayU) each upload stops at the raw
   layer. The first real file of each kind is what will define that source's column mapping.
 
+- **2026-11-02** — Multiple accounts and roles added (Settings → Users / Roles), after the request
+  "dev dashboard for multiple accounts with roles". Decisions made without asking, so they are easy to
+  revisit: the default role-to-screen matrix (margins and costs, `view.profitability`, go to Owner,
+  Admin, Finance and Analyst only; payments to Finance, Owner, Admin, Analyst; imports are per source:
+  Marketing imports Meta Ads and Google Ads, Operations and Warehouse import Prozo, Finance imports
+  PayU, Analyst imports nothing); Admin can do everything except touch Owners; accounts are disabled,
+  never deleted; temporary passwords are generated and shown once rather than chosen by the admin;
+  roles are global (one business). To change a built-in role edit `BUILT_IN_ROLES` in
+  `lib/access/permissions.ts`, or create a custom role from the Roles screen. Open for the owner to
+  confirm: whether Finance should also see Marketing spend, and whether Marketing should see margins.
+  An independent review the same day found no critical problems; fixed as a result: access changes now take a
+  per-business lock (two Owners acting at once could have demoted each other and left no Owner), turning an
+  account off ends its sessions (re-enabling used to revive them), Owner is withheld from an account still on
+  its temporary password, a duplicate-file notice no longer names another source's import, and the activity feed
+  is per business. Still open: whoever creates an account (an Admin, say) knows its temporary password until
+  the holder changes it, so check "Last sign-in" before giving Owner, and decide whether giving Owner should
+  always reset the person's password. Roles are global (the table has no business column); a second business
+  would need them scoped first.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

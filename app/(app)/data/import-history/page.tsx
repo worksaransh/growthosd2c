@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { AccessDenied } from "@/features/access/AccessDenied";
+import { permissionSet } from "@/lib/access/current-user";
+import { ANY_IMPORT, hasAccess, importableSources } from "@/lib/access/permissions";
 import { HistoryTable } from "@/features/imports/HistoryTable";
 import { getBusiness } from "@/lib/business";
 import { formatInteger } from "@/lib/format";
@@ -13,11 +16,18 @@ import { requireUser } from "@/lib/session";
 
 export default async function ImportHistoryPage(props: PageProps<"/data/import-history">) {
   const user = await requireUser();
+  const granted = permissionSet(user);
+  if (!hasAccess(granted, ANY_IMPORT)) return <AccessDenied />;
+
   const query = await props.searchParams;
   const requested = Number.parseInt(typeof query.page === "string" ? query.page : "1", 10);
   const page = Number.isInteger(requested) && requested > 0 ? requested : 1;
 
-  const [business, history] = await Promise.all([getBusiness(user.businessId), listImports(user.businessId, page)]);
+  // Only imports from sources this person may import, so file names and counts from other sources stay private.
+  const [business, history] = await Promise.all([
+    getBusiness(user.businessId),
+    listImports(user.businessId, page, importableSources(granted)),
+  ]);
   if (page > history.pages) redirect(`/data/import-history?page=${history.pages}`);
   const appModule = findModule("/data/import-history");
 

@@ -156,7 +156,7 @@ export async function runValidation(importId: string): Promise<void> {
     existingRecords: null,
     dateRange: range,
     issues: run.tally.toArray(),
-    duplicateFileOf: await findDuplicateByChecksum(row.businessId, file.checksum, importId),
+    duplicateFileOf: await findDuplicateByChecksum(row.businessId, row.dataSourceId, file.checksum, importId),
     overlaps: overlaps.map((other) => ({
       importId: other.id,
       fileName: other.fileName,

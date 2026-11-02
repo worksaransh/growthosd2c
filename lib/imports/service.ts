@@ -1,5 +1,5 @@
 import path from "node:path";
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type DataSourceType } from "@/generated/prisma/client";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { SOURCES, getSource, isImportSource, isReportTypeOf, reportTypeLabel } from "./catalog";
@@ -77,15 +77,20 @@ function kindOfStoredPath(storagePath: string): "csv" | "xlsx" {
 
 // ── State ──────────────────────────────────────────────────────────────────────────────────────
 
-/** An earlier completed import of exactly the same file contents, if there is one. */
+/**
+ * An earlier completed import of exactly the same file contents from the same source, if there is one.
+ * It stays within the source on purpose: imports are granted per source, so naming another source's file
+ * would show someone an import they aren't allowed to see.
+ */
 export async function findDuplicateByChecksum(
   businessId: string,
+  dataSourceId: string,
   checksum: string | undefined,
   excludeImportId: string,
 ): Promise<ImportSummary["duplicateFileOf"]> {
   if (!checksum) return null;
   const earlier = await db.importFile.findFirst({
-    where: { checksum, import: { businessId, status: "complete", id: { not: excludeImportId } } },
+    where: { checksum, import: { businessId, dataSourceId, status: "complete", id: { not: excludeImportId } } },
     include: { import: { select: { id: true, fileName: true, finishedAt: true, createdAt: true } } },
     orderBy: { import: { createdAt: "desc" } },
   });
@@ -120,7 +125,7 @@ export async function toState(row: ImportRow): Promise<ImportState> {
     suggestions: def && preview ? suggestMapping(def, preview.columns).matches : [],
     template: row.mapping ? { name: row.mapping.name, version: row.mapping.version } : null,
     detected: preview && showChecks ? detectReport(preview.columns, listDefinitions()) : null,
-    duplicateFileOf: showChecks ? await findDuplicateByChecksum(row.businessId, row.files[0]?.checksum, row.id) : null,
+    duplicateFileOf: showChecks ? await findDuplicateByChecksum(row.businessId, row.dataSourceId, row.files[0]?.checksum, row.id) : null,
     summary: (row.summary ?? null) as ImportSummary | null,
     error: row.errorMessage,
     createdAt: row.createdAt.toISOString(),
@@ -506,8 +511,16 @@ function toHistoryRow(row: Prisma.ImportGetPayload<{ include: typeof HISTORY_INC
   };
 }
 
-export async function listImports(businessId: string, page: number): Promise<{ rows: HistoryRow[]; total: number; pages: number }> {
-  const where = { businessId, status: { not: "cancelled" as const } };
+/** Narrows a listing to the sources a person may see, when they may only import some of them. */
+const onlySources = (sources: readonly string[] | undefined) =>
+  sources === undefined ? {} : { dataSource: { type: { in: [...sources] as DataSourceType[] } } };
+
+export async function listImports(
+  businessId: string,
+  page: number,
+  sources?: readonly string[],
+): Promise<{ rows: HistoryRow[]; total: number; pages: number }> {
+  const where = { businessId, status: { not: "cancelled" as const }, ...onlySources(sources) };
   const [rows, total] = await Promise.all([
     db.import.findMany({
       where,
@@ -522,10 +535,10 @@ export async function listImports(businessId: string, page: number): Promise<{ r
 }
 
 /** Imports that were started but not finished, so the Import Center can offer to pick them back up. */
-export async function listUnfinished(businessId: string): Promise<HistoryRow[]> {
+export async function listUnfinished(businessId: string, sources?: readonly string[]): Promise<HistoryRow[]> {
   const open = IMPORT_STATUSES.filter((status) => !isFinished(status));
   const rows = await db.import.findMany({
-    where: { businessId, status: { in: open } },
+    where: { businessId, status: { in: open }, ...onlySources(sources) },
     orderBy: { createdAt: "desc" },
     take: 20,
     include: HISTORY_INCLUDE,

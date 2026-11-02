@@ -1,9 +1,14 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 import { Popover } from "@/components/ui/Popover";
 
-export function AccountMenu({ email, signOutAction }: { email: string; signOutAction: () => Promise<void> }) {
+type Props = { email: string; roles: string[]; signOutAction: () => Promise<void> };
+
+const ITEM = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-wash";
+
+export function AccountMenu({ email, roles, signOutAction }: Props) {
   return (
     <Popover
       align="right"
@@ -16,13 +21,20 @@ export function AccountMenu({ email, signOutAction }: { email: string; signOutAc
         </>
       }
     >
-      {() => (
+      {(close) => (
         <div>
-          <p className="truncate px-2 py-1.5 text-sm text-ink-2" title={email}>
+          <p className="truncate px-2 pt-1.5 text-sm text-ink-2" title={email}>
             {email}
           </p>
+          <p className="truncate px-2 pb-1.5 text-xs text-muted" title={roles.join(", ")}>
+            {roles.length > 0 ? roles.join(", ") : "No roles yet"}
+          </p>
+          <Link href="/account/password" onClick={close} className={ITEM}>
+            <KeyRound size={16} aria-hidden className="text-ink-2" />
+            Change password
+          </Link>
           <form action={signOutAction}>
-            <button type="submit" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-wash">
+            <button type="submit" className={ITEM}>
               <LogOut size={16} aria-hidden className="text-ink-2" />
               Sign out
             </button>

@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
@@ -24,6 +24,7 @@ const FIELD = "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm
 export default async function LoginPage(props: PageProps<"/login">) {
   const searchParams = await props.searchParams;
   const hasError = searchParams?.error === "invalid";
+  const passwordChanged = searchParams?.notice === "password-changed";
 
   return (
     <div className="flex flex-1 items-center justify-center px-4">
@@ -32,6 +33,12 @@ export default async function LoginPage(props: PageProps<"/login">) {
           <h1 className="text-xl font-semibold tracking-tight">D2C Growth Command Center</h1>
           <p className="mt-1 text-sm text-ink-2">Sign in to continue</p>
         </div>
+        {passwordChanged && !hasError && (
+          <p role="status" className="flex items-center gap-2 text-sm">
+            <CircleCheck size={16} aria-hidden className="shrink-0 text-good" />
+            Password saved. Sign in with your new one.
+          </p>
+        )}
         {hasError && (
           <p role="alert" className="flex items-center gap-2 text-sm">
             <TriangleAlert size={16} aria-hidden className="shrink-0 text-critical" />

@@ -70,6 +70,34 @@ the rejected rows as a downloadable CSV).
   upload is checked and stored but the screen says "No importer for this report yet" and no
   dashboard uses it.
 
+## Accounts and roles
+
+Settings → **Users** (Owner and Admin only) creates accounts. A new account gets a temporary password,
+shown once (copy it then; it can't be looked up later), and its owner must choose their own at first
+sign-in. Accounts are disabled, never deleted. **Roles** are the seven built-in ones (Owner, Admin,
+Marketing, Operations, Warehouse, Finance, Analyst) plus custom roles you create from 19 permissions:
+one per dashboard area, one per import source, and account management. An account can hold several
+roles and gets everything they allow together.
+
+- What each built-in role may do is `lib/access/permissions.ts`. Which permission opens which screen is
+  one table, `lib/access/routes.ts`; a screen added to `lib/nav.ts` without a rule there is admin-only
+  until someone decides, and a test fails until it has one.
+- Enforced on the server, never just in the sidebar: every page, Server Action and `/api/imports`
+  route checks again. Account status, roles and the password-change marker are read from the database
+  on every request, so disabling an account, changing a role or resetting a password takes effect at
+  once, and a password change ends every older session.
+- Guard rails: only an Owner can give, remove or act on the Owner role, and only once the account's holder
+  has chosen their own password (until then whoever set the account up still knows it); there is always at
+  least one active Owner and one active account that can manage accounts, even when two people act at once
+  (changes take a per-business database lock, `lib/access/lock.ts`; use it in any new transaction that
+  changes accounts or roles); nobody can disable their own account. Turning an account off ends its
+  sessions for good: turning it back on needs a fresh sign-in. Every change is in the audit log and shown
+  on Settings → Access overview.
+- Lost the only Owner's password? `npm run db:reset-password -- you@example.com` (above) still works,
+  and ends that account's old sessions.
+- Not built yet: sign-in lockout, two-factor sign-in, and emailing temporary passwords (hand them over
+  yourself). Roles are not per business: this app has one.
+
 ## Project structure
 
 - `app/` — Next.js App Router. `(app)/` holds every authenticated screen under the shell
@@ -89,6 +117,9 @@ the rejected rows as a downloadable CSV).
   `coverage.ts`, `db.ts`. Unit-tested with `npm test`. `lib/imports/` is the import engine
   (parsing, type inference, mapping, validation, the job runner and service layer); a source
   importer is an `ImportDefinition` registered in `lib/imports/registry.ts`.
+- `lib/access/` — accounts and roles: the permission catalog and built-in roles, the rules for who may
+  change whose account, the services behind Settings, and the database lookup that turns a session
+  cookie into a person. Most of it is pure and unit-tested. `features/access/` holds its screens.
 - `scripts/dev.mjs` — what `npm run dev` runs (database check, worker, web app).
   `scripts/worker.ts` — the import worker. `scripts/local-db.mjs` — the
   `db:start`/`db:stop`/`db:status` helper. `scripts/reset-admin-password.mjs` — `db:reset-password`.

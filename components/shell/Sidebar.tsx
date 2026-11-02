@@ -3,9 +3,10 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { PermissionKey } from "@/lib/access/permissions";
 import { hrefWithFilters } from "@/lib/filter-links";
-import { NAV, findGroupForPath, isGroup, type NavGroup, type NavLeaf } from "@/lib/nav";
+import { findGroupForPath, isGroup, visibleNav, type NavGroup, type NavLeaf } from "@/lib/nav";
 
 const ROW = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors";
 const ROW_IDLE = "text-ink-2 hover:bg-wash hover:text-ink";
@@ -91,11 +92,19 @@ function Group({
   );
 }
 
-export function SidebarContent({ businessName, onNavigate }: { businessName: string; onNavigate?: () => void }) {
+type SidebarContentProps = {
+  businessName: string;
+  /** What the signed-in person may open. Screens outside it aren't listed (pages check again on the server). */
+  permissions: readonly PermissionKey[];
+  onNavigate?: () => void;
+};
+
+export function SidebarContent({ businessName, permissions, onNavigate }: SidebarContentProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeGroup = findGroupForPath(pathname);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const nav = useMemo(() => visibleNav(new Set(permissions)), [permissions]);
   // Keep the chosen date range and comparison as you move between screens.
   const linkFor: LinkFor = (path) => hrefWithFilters(path, searchParams);
 
@@ -106,14 +115,14 @@ export function SidebarContent({ businessName, onNavigate }: { businessName: str
         <p className="mt-0.5 text-xs text-muted">Growth Command Center</p>
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5 px-3 pb-6">
-        {NAV.map((item) =>
+        {nav.map((item) =>
           isGroup(item) ? (
             <Group
               key={item.title}
               group={item}
               pathname={pathname}
               // The group holding the current page can't be collapsed out from under you.
-              open={activeGroup === item || (expanded[item.title] ?? false)}
+              open={activeGroup?.title === item.title || (expanded[item.title] ?? false)}
               linkFor={linkFor}
               onToggle={() => setExpanded((value) => ({ ...value, [item.title]: !value[item.title] }))}
               onNavigate={onNavigate}

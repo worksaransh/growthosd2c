@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-h-screen">
         <aside className="hidden w-64 shrink-0 border-r border-line bg-surface lg:block">
           <div className="sticky top-0 h-screen overflow-y-auto">
-            <SidebarContent businessName={business.name} />
+            <SidebarContent businessName={business.name} permissions={user.permissions} />
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -28,7 +28,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             businessName={business.name}
             timezone={business.timezone}
             fyStartMonth={business.financialYearStart}
-            email={user.email ?? ""}
+            email={user.email}
+            roles={user.roles}
+            permissions={user.permissions}
             signOutAction={signOutAction}
           />
           <MainRegion>{children}</MainRegion>

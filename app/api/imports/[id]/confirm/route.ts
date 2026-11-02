@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { apiUser, assertSameOrigin, errorResponse, readJson } from "@/lib/imports/api";
+import { apiUser, assertImportAccess, assertSameOrigin, errorResponse, readJson } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
 import { confirmImport } from "@/lib/imports/service";
 import type { ImportStrategy } from "@/lib/imports/types";
@@ -11,6 +11,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/imports
     assertSameOrigin(request);
     const user = await apiUser();
     const { id } = await ctx.params;
+    await assertImportAccess(user, id);
     const body = await readJson(request);
 
     if (body.strategy !== "update_existing" && body.strategy !== "skip_existing") {

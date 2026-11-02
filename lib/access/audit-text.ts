@@ -1,0 +1,61 @@
+// Plain-language lines for the activity feed, built from the audit log's own rows.
+
+type Json = unknown;
+
+function field(value: Json, key: string): unknown {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
+}
+
+function text(value: Json, key: string, fallback = "someone"): string {
+  const found = field(value, key);
+  return typeof found === "string" && found.length > 0 ? found : fallback;
+}
+
+function list(value: Json, key: string): string {
+  const found = field(value, key);
+  return Array.isArray(found) && found.length > 0 ? found.filter((item) => typeof item === "string").join(", ") : "no roles";
+}
+
+function count(value: Json, key: string): number {
+  const found = field(value, key);
+  return typeof found === "number" ? found : 0;
+}
+
+export type AuditEntry = { action: string; before: Json; after: Json };
+
+/** The actions the activity feed shows. */
+export const ACTIVITY_ACTIONS = {
+  prefixes: ["user.", "role."],
+  exact: ["import.completed", "import.rolled_back"],
+} as const;
+
+export function describeAudit({ action, before, after }: AuditEntry): string {
+  switch (action) {
+    case "user.created":
+      return `Created the account ${text(after, "email")} (${list(after, "roles")})`;
+    case "user.roles_changed":
+      return `Changed the roles of ${text(after, "email")}: ${list(before, "roles")} → ${list(after, "roles")}`;
+    case "user.deactivated":
+      return `Disabled the account ${text(after, "email")}`;
+    case "user.activated":
+      return `Re-enabled the account ${text(after, "email")}`;
+    case "user.password_reset":
+      return `Reset the password of ${text(after, "email")}`;
+    case "user.password_changed":
+      return "Changed their own password";
+    case "role.created":
+      return `Created the role ${text(after, "name", "a role")}`;
+    case "role.updated":
+      return `Updated the role ${text(after, "name", "a role")}`;
+    case "role.deleted":
+      return `Deleted the role ${text(before, "name", "a role")}`;
+    case "import.completed": {
+      const rows = count(after, "created") + count(after, "updated");
+      return `Finished an import (${rows} row${rows === 1 ? "" : "s"} stored)`;
+    }
+    case "import.rolled_back":
+      return `Rolled back ${text(before, "fileName", "an import")}`;
+    default:
+      return action;
+  }
+}

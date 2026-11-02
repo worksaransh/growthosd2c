@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
-import { apiUser, assertSameOrigin, errorResponse } from "@/lib/imports/api";
+import { apiUser, assertCanImport, assertSameOrigin, errorResponse } from "@/lib/imports/api";
+import { isImportSource } from "@/lib/imports/catalog";
 import { ImportError } from "@/lib/imports/errors";
 import { buildPreview } from "@/lib/imports/preview";
 import { businessTimeZone, completeUpload, discardImport, startImport } from "@/lib/imports/service";
@@ -25,6 +26,10 @@ export async function POST(request: NextRequest) {
     assertSameOrigin(request);
     const user = await apiUser();
     const query = request.nextUrl.searchParams;
+
+    // An unknown source is turned away by startImport with a clearer message; a known one needs the role's permission first.
+    const source = query.get("source") ?? "";
+    if (isImportSource(source)) assertCanImport(user, source);
 
     const fileName = (query.get("fileName") ?? "").trim();
     if (!fileName) throw new ImportError(400, "The file has no name.");

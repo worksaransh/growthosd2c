@@ -30,11 +30,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: email.trim().toLowerCase() },
         });
         const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-        if (!user || !valid) {
+        // A disabled account gets the same answer as a wrong password, so the form doesn't say which accounts exist.
+        if (!user || !valid || !user.isActive) {
           return null;
         }
 
-        return { id: user.id, email: user.email, name: user.name, businessId: user.businessId };
+        await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          businessId: user.businessId,
+          sessionVersion: user.sessionVersion,
+        };
       },
     }),
   ],
@@ -43,12 +51,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.businessId = user.businessId;
+        token.sv = user.sessionVersion ?? 0;
       }
       return token;
     },
     session({ session, token }) {
       session.user.id = token.id as string;
       session.user.businessId = token.businessId as string;
+      session.user.sv = typeof token.sv === "number" ? token.sv : 0;
       return session;
     },
   },

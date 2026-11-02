@@ -17,6 +17,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { PermissionKey } from "./access/permissions";
+import { canOpen } from "./access/routes";
 
 export type SourceKey = "shopify" | "meta_ads" | "google_ads" | "prozo" | "payu";
 
@@ -358,14 +360,44 @@ export const NAV: NavItem[] = [
     noFilters: true,
   },
   {
-    path: "/settings",
     title: "Settings",
     icon: Settings,
-    description: "Business details, cost rules, alert thresholds, users and column mappings.",
-    tool: true,
-    noFilters: true,
+    children: [
+      {
+        path: "/settings",
+        title: "Access overview",
+        description: "Who has an account, which roles exist, and the recent changes to both.",
+        tool: true,
+        noFilters: true,
+      },
+      {
+        path: "/settings/users",
+        title: "Users",
+        description: "Accounts that can sign in, and the roles that decide what each person can see and do.",
+        tool: true,
+        noFilters: true,
+      },
+      {
+        path: "/settings/roles",
+        title: "Roles",
+        description: "What each role allows, and custom roles for people who need a different mix.",
+        tool: true,
+        noFilters: true,
+      },
+    ],
   },
 ];
+
+/** The navigation a person with these permissions sees: screens they can't open are left out, and so are groups that end up empty. */
+export function visibleNav(granted: ReadonlySet<PermissionKey>): NavItem[] {
+  return NAV.flatMap((item): NavItem[] => {
+    if (isGroup(item)) {
+      const children = item.children.filter((child) => canOpen(granted, child.path));
+      return children.length > 0 ? [{ ...item, children }] : [];
+    }
+    return canOpen(granted, item.path) ? [item] : [];
+  });
+}
 
 export function allModules(): AppModule[] {
   return NAV.flatMap((item) => (isGroup(item) ? item.children : [item]));

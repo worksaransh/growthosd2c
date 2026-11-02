@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { apiUser, assertSameOrigin, errorResponse } from "@/lib/imports/api";
+import { apiUser, assertImportAccess, assertSameOrigin, errorResponse } from "@/lib/imports/api";
 import { cancelImport } from "@/lib/imports/service";
 
 export const runtime = "nodejs";
@@ -9,6 +9,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/imports
     assertSameOrigin(request);
     const user = await apiUser();
     const { id } = await ctx.params;
+    await assertImportAccess(user, id);
     await cancelImport(user.businessId, id, user.id);
     return Response.json({ ok: true });
   } catch (error) {

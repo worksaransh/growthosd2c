@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { apiUser, assertSameOrigin, errorResponse, readJson } from "@/lib/imports/api";
+import { apiUser, assertImportAccess, assertSameOrigin, errorResponse, readJson } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
 import { saveMapping, type MappingInput } from "@/lib/imports/service";
 import type { DateOrder } from "@/lib/imports/types";
@@ -22,6 +22,7 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/imports/
     assertSameOrigin(request);
     const user = await apiUser();
     const { id } = await ctx.params;
+    await assertImportAccess(user, id);
     const body = await readJson(request);
 
     const input: MappingInput = { fields: stringRecord(body.fields, "fields") ?? undefined };

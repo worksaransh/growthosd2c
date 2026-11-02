@@ -3,10 +3,11 @@
 import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { PermissionKey } from "@/lib/access/permissions";
 import { SidebarContent } from "./Sidebar";
 
 /** Hamburger plus slide-in drawer for screens below the desktop breakpoint. */
-export function MobileNav({ businessName }: { businessName: string }) {
+export function MobileNav({ businessName, permissions }: { businessName: string; permissions: readonly PermissionKey[] }) {
   const pathname = usePathname();
   // Remember which page the drawer was opened on: navigating elsewhere closes it with no effect needed.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function MobileNav({ businessName }: { businessName: string }) {
             >
               <X size={18} aria-hidden />
             </button>
-            <SidebarContent businessName={businessName} onNavigate={() => setOpen(false)} />
+            <SidebarContent businessName={businessName} permissions={permissions} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}
