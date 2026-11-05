@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LogOut } from "lucide-react";
+import { KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { Popover } from "@/components/ui/Popover";
 
@@ -32,6 +32,10 @@ export function AccountMenu({ email, roles, signOutAction }: Props) {
           <Link href="/account/password" onClick={close} className={ITEM}>
             <KeyRound size={16} aria-hidden className="text-ink-2" />
             Change password
+          </Link>
+          <Link href="/account/two-step" onClick={close} className={ITEM}>
+            <ShieldCheck size={16} aria-hidden className="text-ink-2" />
+            Two-step sign-in
           </Link>
           <form action={signOutAction}>
             <button type="submit" className={ITEM}>

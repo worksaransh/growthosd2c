@@ -29,7 +29,9 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
    ```
    Data lives outside the repo (Windows: `%LOCALAPPDATA%\d2c-growth\postgres\data`). Use
    `npm run db:status` / `npm run db:stop`. If the Postgres binaries aren't in the usual
-   location, set `PG_BIN` to their directory. After a reboot, run `npm run db:start` again.
+   location, set `PG_BIN` to their directory. After a reboot, run `npm run db:start` again (or just
+   `npm run dev`, which starts it). On Windows the server is started with no window, so there is nothing
+   to close by accident: closing the console a database runs in is what used to take it down.
    *(Alternative: `docker compose up -d` using `docker-compose.yml`, which needs Docker Desktop
    with WSL2.)*
 4. **Create the tables and the first admin user:**
@@ -95,8 +97,25 @@ roles and gets everything they allow together.
   on Settings → Access overview.
 - Lost the only Owner's password? `npm run db:reset-password -- you@example.com` (above) still works,
   and ends that account's old sessions.
-- Not built yet: sign-in lockout, two-factor sign-in, and emailing temporary passwords (hand them over
-  yourself). Roles are not per business: this app has one.
+- The sign-in page (`app/login`, with `features/auth/`) links to **Forgot password** (`/forgot-password`, open
+  to signed-out visitors via `proxy.ts`): it explains how a reset works today, through an Owner or Admin
+  (Settings → Users → Reset password) or `npm run db:reset-password` on the machine that runs the app, and
+  what to do about a lost phone.
+- **Two-step sign-in** (the "dynamic password"): account menu → *Two-step sign-in*. Scan a QR code with any
+  authenticator app (Google/Microsoft Authenticator, Authy, 1Password…), confirm with a code, and keep the ten
+  one-time recovery codes. From then on sign-in asks for the password and then the 6-digit code that changes
+  every 30 seconds (RFC 6238, `lib/access/totp.ts`). A code works once (replays are refused); the secret is
+  stored encrypted with a key derived from `AUTH_SECRET` (change that secret and people set up again; recovery
+  codes still work); recovery codes are stored only as hashes. Turning it off or replacing the recovery codes
+  asks for the password and a current code again. An Owner can make it compulsory for everyone (Settings →
+  Access overview; anyone without it is sent to set it up, and the import API refuses them until they do), and
+  an Owner or Admin can *Reset two-step* for someone who lost their phone, which also ends that person's
+  sessions. Five wrong tries in a row (a wrong password, or a wrong code after the right password) pause the
+  account for 15 minutes and then allow one try per pause until a sign-in succeeds; an Owner or Admin can
+  *Unlock* it, and `db:reset-password` lifts it too. All of this is in the audit log and the activity feed.
+- Not built yet: emailed reset links and emailing temporary passwords (hand them over yourself), and SMS or
+  email codes (they need a sender to be configured; the authenticator app needs nothing). Roles are not per
+  business: this app has one.
 
 ## Project structure
 

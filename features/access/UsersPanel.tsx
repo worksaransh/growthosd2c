@@ -1,8 +1,8 @@
 "use client";
 
-import { CircleCheck, CircleMinus, KeyRound, Pencil, UserCheck, UserPlus, UserX } from "lucide-react";
+import { CircleCheck, CircleMinus, KeyRound, LockOpen, Pencil, ShieldCheck, ShieldOff, UserCheck, UserPlus, UserX } from "lucide-react";
 import { Fragment, useMemo, useState, useTransition } from "react";
-import { changeRolesAction, resetPasswordAction, setActiveAction } from "@/app/(app)/settings/actions";
+import { changeRolesAction, resetPasswordAction, resetTwoStepAction, setActiveAction, unlockAccountAction } from "@/app/(app)/settings/actions";
 import { Button } from "@/components/ui/Button";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { formatWhen } from "@/features/imports/format";
@@ -116,9 +116,23 @@ function RolePills({ user }: { user: UserRow }) {
 
 function StatusPill({ user }: { user: UserRow }) {
   return (
-    <span className={PILL}>
-      {user.isActive ? <CircleCheck size={12} aria-hidden className="text-good" /> : <CircleMinus size={12} aria-hidden className="text-muted" />}
-      {user.isActive ? "Active" : "Disabled"}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className={PILL}>
+        {user.isActive ? <CircleCheck size={12} aria-hidden className="text-good" /> : <CircleMinus size={12} aria-hidden className="text-muted" />}
+        {user.isActive ? "Active" : "Disabled"}
+      </span>
+      {user.isActive && user.twoStepEnabled && (
+        <span className={PILL}>
+          <ShieldCheck size={12} aria-hidden className="text-good" />
+          Two-step
+        </span>
+      )}
+      {user.isActive && user.locked && (
+        <span className={PILL}>
+          <ShieldOff size={12} aria-hidden className="text-warning" />
+          Paused
+        </span>
+      )}
     </span>
   );
 }
@@ -170,6 +184,18 @@ function AccountRow({ user, roles, actor, viewerIsOwner, timeZone, onReset }: Ro
     else setProblem(result.error);
   }
 
+  async function resetTwoStep() {
+    setProblem(null);
+    const result = await resetTwoStepAction(user.id);
+    if (!result.ok) setProblem(result.error);
+  }
+
+  async function unlock() {
+    setProblem(null);
+    const result = await unlockAccountAction(user.id);
+    if (!result.ok) setProblem(result.error);
+  }
+
   return (
     <Fragment>
       <tr className={`align-top ${editing ? "" : "border-b border-line last:border-b-0"}`}>
@@ -205,6 +231,20 @@ function AccountRow({ user, roles, actor, viewerIsOwner, timeZone, onReset }: Ro
                   Reset password
                   <span className="sr-only"> for {user.email}</span>
                 </ConfirmButton>
+              )}
+              {!isSelf && user.twoStepEnabled && (
+                <ConfirmButton variant="ghost" size="sm" confirmLabel="Yes, reset it" onConfirm={resetTwoStep}>
+                  <ShieldOff size={14} aria-hidden />
+                  Reset two-step
+                  <span className="sr-only"> for {user.email}</span>
+                </ConfirmButton>
+              )}
+              {user.locked && (
+                <Button variant="ghost" size="sm" onClick={unlock}>
+                  <LockOpen size={14} aria-hidden />
+                  Unlock
+                  <span className="sr-only"> {user.email}</span>
+                </Button>
               )}
               {!isSelf &&
                 (user.isActive ? (

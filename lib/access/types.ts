@@ -8,6 +8,10 @@ export type UserRow = {
   isActive: boolean;
   /** Still on the temporary password an admin handed over. */
   mustChangePassword: boolean;
+  /** Signs in with a code from an authenticator app as well as the password. */
+  twoStepEnabled: boolean;
+  /** Paused after too many wrong sign-in attempts. */
+  locked: boolean;
   lastLoginAt: string | null;
   createdAt: string;
   roles: string[];

@@ -1,11 +1,18 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { db } from "@/lib/db";
+import { checkSignIn } from "@/lib/access/sign-in";
 
-// Compared against when the email is unknown, so a failed lookup costs the same as a wrong
-// password and the response time doesn't reveal which emails have accounts.
-const DUMMY_HASH = "$2b$12$XcSOaeQIWfQ5rOD5EFJB9eYKZAYR75hnvzqeNJec3Ajdr8FSIe/JK";
+// The sign-in form reads these `code`s back off the error to know what to show next. They go into a URL when a
+// redirect carries them, so they say what step comes next and nothing about the account.
+class TwoStepRequired extends CredentialsSignin {
+  code = "two_step_required";
+}
+class InvalidCode extends CredentialsSignin {
+  code = "invalid_code";
+}
+class AccountPaused extends CredentialsSignin {
+  code = "paused";
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -18,31 +25,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: {
         email: {},
         password: {},
+        code: {},
       },
       async authorize(credentials) {
-        const email = credentials?.email;
-        const password = credentials?.password;
+        const { email, password, code } = credentials ?? {};
         if (typeof email !== "string" || typeof password !== "string") {
           return null;
         }
 
-        const user = await db.user.findUnique({
-          where: { email: email.trim().toLowerCase() },
-        });
-        const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-        // A disabled account gets the same answer as a wrong password, so the form doesn't say which accounts exist.
-        if (!user || !valid || !user.isActive) {
-          return null;
-        }
+        // Everything that decides whether this is a person who may sign in lives in lib/access/sign-in.ts.
+        const result = await checkSignIn({ email, password, code: typeof code === "string" ? code : null });
+        if (result.ok) return result.user;
 
-        await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          businessId: user.businessId,
-          sessionVersion: user.sessionVersion,
-        };
+        switch (result.reason) {
+          case "two_step_required":
+            throw new TwoStepRequired();
+          case "invalid_code":
+            throw new InvalidCode();
+          case "locked":
+            throw new AccountPaused();
+          default:
+            // Unknown account, disabled account and wrong password all look the same from outside.
+            return null;
+        }
       },
     }),
   ],

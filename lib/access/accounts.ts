@@ -25,7 +25,7 @@ import {
   type AccountState,
   type Check,
 } from "./rules";
-import type { CustomRole } from "./permissions";
+import { isOwner, type CustomRole } from "./permissions";
 import type { CreatedAccount, UserRow } from "./types";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -78,16 +78,21 @@ export async function listAccounts(businessId: string): Promise<UserRow[]> {
       isActive: true,
       mustChangePassword: true,
       lastLoginAt: true,
+      twoStepEnabledAt: true,
+      lockedUntil: true,
       createdAt: true,
       roles: { select: { role: { select: { name: true } } } },
     },
   });
+  const now = new Date();
   return users.map((user) => ({
     id: user.id,
     email: user.email,
     name: user.name,
     isActive: user.isActive,
     mustChangePassword: user.mustChangePassword,
+    twoStepEnabled: user.twoStepEnabledAt !== null,
+    locked: user.lockedUntil !== null && user.lockedUntil > now,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     roles: rolesOf(user),
@@ -208,10 +213,54 @@ export async function resetPassword(actor: CurrentUser, userId: string): Promise
     await lockAccessChanges(tx, actor.businessId);
     const target = await loadTarget(tx, actor, userId);
     assertOk(canActOn(actorOf(actor), target));
-    await tx.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: true, sessionVersion: { increment: 1 } } });
+    await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash, mustChangePassword: true, sessionVersion: { increment: 1 }, failedSignIns: 0, lockedUntil: null },
+    });
     await recordAudit(tx, { userId: actor.id, action: "user.password_reset", entity: "user", entityId: userId, after: { email: target.email } });
   });
   return { temporaryPassword };
+}
+
+/**
+ * For someone who lost their phone: turns their two-step sign-in off so they can set it up again, and ends their sessions
+ * (a lost phone may be in someone else's hands). Their recovery codes go with it.
+ */
+export async function resetTwoStep(actor: CurrentUser, userId: string): Promise<void> {
+  if (actor.id === userId) throw new AccessError(400, "Use “Two-step sign-in” in the account menu to change your own.");
+
+  await db.$transaction(async (tx) => {
+    await lockAccessChanges(tx, actor.businessId);
+    const target = await loadTarget(tx, actor, userId);
+    assertOk(canActOn(actorOf(actor), target));
+    await tx.user.update({
+      where: { id: userId },
+      data: { twoStepSecret: null, twoStepEnabledAt: null, twoStepLastStep: null, failedSignIns: 0, lockedUntil: null, sessionVersion: { increment: 1 } },
+    });
+    await tx.recoveryCode.deleteMany({ where: { userId } });
+    await recordAudit(tx, { userId: actor.id, action: "user.two_step_reset", entity: "user", entityId: userId, after: { email: target.email } });
+  });
+}
+
+/** Lifts the pause that too many wrong sign-in attempts put on an account. */
+export async function unlockAccount(actor: CurrentUser, userId: string): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const target = await loadTarget(tx, actor, userId);
+    assertOk(canActOn(actorOf(actor), target));
+    await tx.user.update({ where: { id: userId }, data: { failedSignIns: 0, lockedUntil: null } });
+    await recordAudit(tx, { userId: actor.id, action: "user.unlocked", entity: "user", entityId: userId, after: { email: target.email } });
+  });
+}
+
+/** Whether everyone has to set up two-step sign-in. Owners only: it decides how every account signs in. */
+export async function setTwoStepRequired(actor: CurrentUser, required: boolean): Promise<void> {
+  if (!isOwner(actor.roles)) throw new AccessError(403, "Only an Owner can change this.");
+  await db.$transaction(async (tx) => {
+    const business = await tx.business.findUniqueOrThrow({ where: { id: actor.businessId }, select: { twoStepRequired: true } });
+    if (business.twoStepRequired === required) return;
+    await tx.business.update({ where: { id: actor.businessId }, data: { twoStepRequired: required } });
+    await recordAudit(tx, { userId: actor.id, action: "business.two_step_required", entity: "business", entityId: actor.businessId, after: { required } });
+  });
 }
 
 /** The signed-in person changing their own password. Ends every session signed in before it, including this one. */

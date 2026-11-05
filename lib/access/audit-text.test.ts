@@ -17,6 +17,19 @@ describe("describeAudit", () => {
     expect(entry("user.password_changed")).toBe("Changed their own password");
   });
 
+  it("describes two-step and lockout events", () => {
+    expect(entry("user.two_step_enabled")).toBe("Turned on two-step sign-in");
+    expect(entry("user.two_step_disabled")).toBe("Turned off two-step sign-in");
+    expect(entry("user.two_step_reset", null, { email: "priya@luxor.example" })).toBe("Reset two-step sign-in for priya@luxor.example");
+    expect(entry("user.recovery_codes_replaced")).toBe("Replaced their recovery codes");
+    expect(entry("user.recovery_code_used")).toBe("Signed in with a recovery code");
+    expect(entry("user.locked")).toBe("Was paused for 15 minutes after too many wrong sign-in attempts");
+    expect(entry("user.unlocked", null, { email: "priya@luxor.example" })).toBe("Unlocked the account priya@luxor.example");
+    expect(entry("business.two_step_required", null, { required: true })).toBe("Made two-step sign-in compulsory for everyone");
+    expect(entry("business.two_step_required", null, { required: false })).toBe("Made two-step sign-in optional again");
+    expect(ACTIVITY_ACTIONS.prefixes).toContain("business.");
+  });
+
   it("describes role events", () => {
     expect(entry("role.created", null, { name: "Team lead" })).toBe("Created the role Team lead");
     expect(entry("role.updated", { name: "Team lead" }, { name: "Team lead" })).toBe("Updated the role Team lead");
@@ -41,7 +54,7 @@ describe("describeAudit", () => {
   });
 
   it("lists exactly the actions the feed shows", () => {
-    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role."]);
+    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business."]);
     expect(ACTIVITY_ACTIONS.exact).toContain("import.completed");
   });
 });

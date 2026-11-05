@@ -25,6 +25,8 @@ model Business {
   currency           String   @default("INR")
   timezone           String   @default("Asia/Kolkata")
   financialYearStart Int      @default(4) @map("financial_year_start") // month number, 1-12
+  // An Owner can require everyone to set up two-step sign-in before using the app.
+  twoStepRequired    Boolean  @default(false) @map("two_step_required")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
@@ -59,16 +61,40 @@ model User {
   // Bumped when the password changes, which ends every session signed in before that.
   sessionVersion     Int       @default(0) @map("session_version")
   lastLoginAt        DateTime? @map("last_login_at")
+  // Two-step sign-in (authenticator app). The secret is stored encrypted (lib/access/secret-box.ts). A secret with
+  // no twoStepEnabledAt is a setup that was started but never confirmed, and is not enforced at sign-in.
+  twoStepSecret      String?   @map("two_step_secret")
+  twoStepEnabledAt   DateTime? @map("two_step_enabled_at")
+  // The last 30-second step a code was accepted for, so the same code cannot be used twice.
+  twoStepLastStep    Int?      @map("two_step_last_step")
+  // Consecutive failed sign-ins (a wrong password or a wrong code); too many lock the account for a while.
+  failedSignIns      Int       @default(0) @map("failed_sign_ins")
+  lockedUntil        DateTime? @map("locked_until")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  business  Business   @relation(fields: [businessId], references: [id])
-  roles     UserRole[]
-  auditLogs AuditLog[]
-  imports   Import[]
+  business      Business       @relation(fields: [businessId], references: [id])
+  roles         UserRole[]
+  auditLogs     AuditLog[]
+  imports       Import[]
+  recoveryCodes RecoveryCode[]
 
   @@index([businessId])
   @@map("users")
+}
+
+// One-time codes that stand in for the authenticator app when the phone is lost. Only a hash is kept.
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
 }
 
 model Role {

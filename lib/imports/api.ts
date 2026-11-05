@@ -18,6 +18,7 @@ export async function apiUser(): Promise<ApiUser> {
     throw new ImportError(401, check.reason === "disabled" ? "This account has been turned off." : "Your session has ended. Please sign in again.");
   }
   if (check.user.mustChangePassword) throw new ImportError(403, "Choose a new password before using the app.");
+  if (check.user.mustSetUpTwoStep) throw new ImportError(403, "Set up two-step sign-in before using the app.");
   return { id: check.user.id, businessId: check.user.businessId, email: check.user.email, permissions: new Set(check.user.permissions) };
 }
 

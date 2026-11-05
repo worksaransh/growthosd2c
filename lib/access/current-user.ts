@@ -12,6 +12,10 @@ export type CurrentUser = {
   permissions: PermissionKey[];
   /** Still on a temporary password: the app sends them to choose their own before anything else. */
   mustChangePassword: boolean;
+  /** Signs in with a code from an authenticator app as well as the password. */
+  twoStepEnabled: boolean;
+  /** An Owner requires two-step sign-in and this account hasn't set it up: the app sends them to do that next. */
+  mustSetUpTwoStep: boolean;
 };
 
 export type SessionCheck =
@@ -41,6 +45,8 @@ export async function checkSession(session: SessionLike): Promise<SessionCheck> 
       isActive: true,
       mustChangePassword: true,
       sessionVersion: true,
+      twoStepEnabledAt: true,
+      business: { select: { twoStepRequired: true } },
       roles: { select: { role: { select: { name: true, permissions: true } } } },
     },
   });
@@ -60,6 +66,8 @@ export async function checkSession(session: SessionLike): Promise<SessionCheck> 
       roles,
       permissions,
       mustChangePassword: account.mustChangePassword,
+      twoStepEnabled: account.twoStepEnabledAt !== null,
+      mustSetUpTwoStep: account.business.twoStepRequired && account.twoStepEnabledAt === null,
     },
   };
 }

@@ -67,8 +67,8 @@ async function main() {
     if (found.rowCount === 0) throw new Error(`No user with email ${email}.`);
 
     const password = generate ? generatePassword() : await readNewPassword(email);
-    // Bumping session_version also ends any session signed in with the old password.
-    await client.query("UPDATE users SET password_hash = $1, session_version = session_version + 1, updated_at = now() WHERE email = $2", [
+    // Bumping session_version also ends any session signed in with the old password; clearing the failed-attempt count lifts a pause.
+    await client.query("UPDATE users SET password_hash = $1, session_version = session_version + 1, failed_sign_ins = 0, locked_until = NULL, updated_at = now() WHERE email = $2", [
       await bcrypt.hash(password, 12),
       email,
     ]);

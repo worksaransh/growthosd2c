@@ -5,7 +5,8 @@ import { BUILT_IN_ROLES, builtInRole } from "./permissions";
 import type { ActivityRow } from "./types";
 
 export type AccessOverview = {
-  accounts: { total: number; active: number; disabled: number; onTemporaryPassword: number; signedInLast7Days: number };
+  accounts: { total: number; active: number; disabled: number; onTemporaryPassword: number; signedInLast7Days: number; withTwoStep: number };
+  twoStepRequired: boolean;
   roles: { builtIn: number; custom: number };
   activity: ActivityRow[];
 };
@@ -15,11 +16,13 @@ const ACTIVITY_LIMIT = 15;
 
 export async function accessOverview(businessId: string): Promise<AccessOverview> {
   const since = new Date(Date.now() - WEEK_MS);
-  const [total, active, onTemporaryPassword, signedIn, roles, entries] = await Promise.all([
+  const [total, active, onTemporaryPassword, signedIn, withTwoStep, business, roles, entries] = await Promise.all([
     db.user.count({ where: { businessId } }),
     db.user.count({ where: { businessId, isActive: true } }),
     db.user.count({ where: { businessId, isActive: true, mustChangePassword: true } }),
     db.user.count({ where: { businessId, lastLoginAt: { gte: since } } }),
+    db.user.count({ where: { businessId, isActive: true, twoStepEnabledAt: { not: null } } }),
+    db.business.findUniqueOrThrow({ where: { id: businessId }, select: { twoStepRequired: true } }),
     db.role.findMany({ select: { name: true } }),
     db.auditLog.findMany({
       where: {
@@ -37,7 +40,8 @@ export async function accessOverview(businessId: string): Promise<AccessOverview
   ]);
 
   return {
-    accounts: { total, active, disabled: total - active, onTemporaryPassword, signedInLast7Days: signedIn },
+    accounts: { total, active, disabled: total - active, onTemporaryPassword, signedInLast7Days: signedIn, withTwoStep },
+    twoStepRequired: business.twoStepRequired,
     roles: {
       builtIn: BUILT_IN_ROLES.length,
       custom: roles.filter((role) => !builtInRole(role.name)).length,

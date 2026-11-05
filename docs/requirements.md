@@ -65,6 +65,21 @@ same unified model first.
   the holder changes it, so check "Last sign-in" before giving Owner, and decide whether giving Owner should
   always reset the person's password. Roles are global (the table has no business column); a second business
   would need them scoped first.
+  Later the same day the sign-in page was redesigned and gained a Forgot password screen (how a reset works with
+  no email service: through an Owner or Admin, or `db:reset-password` on the host) and a "Set up an authenticator
+  app" note marked *Coming soon*. Open for the owner: whether to build real two-step sign-in with an authenticator
+  app (TOTP). It would need a QR/setup screen, recovery codes, a code step at sign-in, attempt limiting, and a way
+  for an Owner to reset it for someone who lost their phone, so it was not started on a request to "mention" it.
+- **2026-11-05** — On the request "make dynamic system login and password", **two-step sign-in with an
+  authenticator app was built** (the open question above), reading "dynamic password" as the code that changes
+  every 30 seconds. That is an assumption: if "dynamic" meant something else (codes by email or SMS, say), those
+  need a sender configured (an SMTP account or an SMS gateway) and were not built. Decisions made without asking:
+  it is optional per person unless an Owner makes it compulsory (Settings → Access overview); ten one-time
+  recovery codes are issued at setup; five wrong tries in a row pause an account for 15 minutes, which also
+  throttles guessing the 6 digits; an Owner or Admin can reset it for a lost phone or unlock a paused account
+  (an Admin can't touch an Owner's). The sign-in form now says when the database is down instead of calling it a
+  wrong password, and the local database starts with no window to close. Still open: whether Owners should be
+  made to use two-step regardless of the company-wide switch.
 
 ## Confirmed Systems in Use
 

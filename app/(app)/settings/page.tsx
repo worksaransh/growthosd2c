@@ -3,8 +3,10 @@ import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { AccessDenied } from "@/features/access/AccessDenied";
+import { TwoStepPolicy } from "@/features/access/TwoStepPolicy";
 import { formatWhen } from "@/features/imports/format";
 import { can } from "@/lib/access/current-user";
+import { isOwner } from "@/lib/access/permissions";
 import { accessOverview } from "@/lib/access/overview";
 import { getBusiness } from "@/lib/business";
 import { formatInteger } from "@/lib/format";
@@ -29,7 +31,7 @@ export default async function AccessOverviewPage() {
   if (!can(user, "admin.users")) return <AccessDenied />;
 
   const [business, overview] = await Promise.all([getBusiness(user.businessId), accessOverview(user.businessId)]);
-  const { accounts, roles, activity } = overview;
+  const { accounts, roles, activity, twoStepRequired } = overview;
   const appModule = findModule("/settings");
 
   return (
@@ -59,6 +61,8 @@ export default async function AccessOverviewPage() {
           linkLabel="See who"
         />
       </div>
+
+      <TwoStepPolicy required={twoStepRequired} withTwoStep={accounts.withTwoStep} active={accounts.active} canChange={isOwner(user.roles)} />
 
       <section aria-labelledby="recent-activity" className="mt-8">
         <h2 id="recent-activity" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">

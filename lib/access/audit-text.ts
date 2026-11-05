@@ -25,7 +25,7 @@ export type AuditEntry = { action: string; before: Json; after: Json };
 
 /** The actions the activity feed shows. */
 export const ACTIVITY_ACTIONS = {
-  prefixes: ["user.", "role."],
+  prefixes: ["user.", "role.", "business."],
   exact: ["import.completed", "import.rolled_back"],
 } as const;
 
@@ -43,6 +43,22 @@ export function describeAudit({ action, before, after }: AuditEntry): string {
       return `Reset the password of ${text(after, "email")}`;
     case "user.password_changed":
       return "Changed their own password";
+    case "user.two_step_enabled":
+      return "Turned on two-step sign-in";
+    case "user.two_step_disabled":
+      return "Turned off two-step sign-in";
+    case "user.two_step_reset":
+      return `Reset two-step sign-in for ${text(after, "email")}`;
+    case "user.recovery_codes_replaced":
+      return "Replaced their recovery codes";
+    case "user.recovery_code_used":
+      return "Signed in with a recovery code";
+    case "user.locked":
+      return "Was paused for 15 minutes after too many wrong sign-in attempts";
+    case "user.unlocked":
+      return `Unlocked the account ${text(after, "email")}`;
+    case "business.two_step_required":
+      return field(after, "required") === true ? "Made two-step sign-in compulsory for everyone" : "Made two-step sign-in optional again";
     case "role.created":
       return `Created the role ${text(after, "name", "a role")}`;
     case "role.updated":

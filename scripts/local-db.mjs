@@ -5,7 +5,7 @@
 //
 //   npm run db:start | db:stop | db:status
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { dirname, join } from "node:path";
 
@@ -98,19 +98,48 @@ function ensureDatabase() {
   }
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Starts the server so that it has no window to close and doesn't die with this terminal. On Windows that is
+ * harder than it sounds: `pg_ctl start` opens a visible console for the server, and a plain detached child still gets
+ * windows of its own (Windows Terminal adopts every console process); closing one, or pressing Ctrl+C in it, kills the
+ * database. PowerShell's `Start-Process -WindowStyle Hidden` gives it a console nobody can see, outside this process's
+ * job, so it keeps running after this script and the terminal are gone. `pg_ctl stop` still works on it.
+ */
+function launchServer() {
+  try {
+    renameSync(logFile, `${logFile}.previous`); // keep the last run's log: it is the evidence if the server died
+  } catch {
+    // no earlier log
+  }
+
+  if (!isWindows) {
+    const log = openSync(logFile, "a");
+    spawn(exe("postgres"), ["-D", dataDir], { stdio: ["ignore", log, log], detached: true }).unref();
+    closeSync(log);
+    return;
+  }
+
+  const quote = (text) => `'${text.replace(/'/g, "''")}'`;
+  const command = [
+    "Start-Process",
+    `-FilePath ${quote(exe("postgres"))}`,
+    `-ArgumentList '-D','\"${dataDir}\"'`,
+    "-WindowStyle Hidden",
+    `-RedirectStandardError ${quote(logFile)}`,
+    `-RedirectStandardOutput ${quote(`${logFile}.out`)}`,
+  ].join(" ");
+  mustSucceed(run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command]), "starting Postgres");
+}
+
 async function start() {
   init();
   if (isReady()) {
     console.log(`Postgres already running on port ${cfg.port}.`);
   } else {
-    // stdio "ignore" + detached so the server doesn't hold this terminal's handles and outlives it.
-    const child = spawn(exe("pg_ctl"), ["start", "-D", dataDir, "-l", logFile, "-w"], {
-      stdio: "ignore",
-      detached: true,
-      windowsHide: true,
-    });
-    await new Promise((resolve) => child.on("exit", resolve));
-    child.unref();
+    launchServer();
+    for (let waited = 0; !isReady() && waited < 30_000; waited += 500) await sleep(500);
     if (!isReady()) throw new Error(`Postgres did not become ready. See ${logFile}`);
     console.log(`Postgres started on port ${cfg.port}.`);
   }

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { changeRoles, createAccount, resetPassword, setActive } from "@/lib/access/accounts";
+import { changeRoles, createAccount, resetPassword, resetTwoStep, setActive, setTwoStepRequired, unlockAccount } from "@/lib/access/accounts";
 import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
@@ -47,6 +47,27 @@ export async function setActiveAction(userId: unknown, active: unknown): Promise
 
 export async function resetPasswordAction(userId: unknown): Promise<ActionResult<{ temporaryPassword: string }>> {
   return run((actor) => resetPassword(actor, text(userId)));
+}
+
+export async function resetTwoStepAction(userId: unknown): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await resetTwoStep(actor, text(userId));
+    return null;
+  });
+}
+
+export async function unlockAccountAction(userId: unknown): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await unlockAccount(actor, text(userId));
+    return null;
+  });
+}
+
+export async function setTwoStepRequiredAction(required: unknown): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await setTwoStepRequired(actor, required === true);
+    return null;
+  });
 }
 
 type RoleFields = { name: unknown; description: unknown; permissions: unknown };
