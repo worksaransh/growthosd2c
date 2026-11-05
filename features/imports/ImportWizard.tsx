@@ -97,6 +97,23 @@ export function ImportWizard(props: ImportWizardProps) {
   const step: StepKey = state ? stepOf(state) : uploading ? "upload" : "select";
   const target = resolveTarget(selection);
 
+  // A wizard that opens on an import was handed the server's copy as of the page render, which can be a moment behind if
+  // the person already pressed something while the page was loading (the upload hands over to a new page). Ask again.
+  const openId = props.initialState?.id ?? null;
+  useEffect(() => {
+    if (!openId) return;
+    let superseded = false;
+    importApi
+      .get(openId)
+      .then((latest) => {
+        if (!superseded) setState((current) => (current && current.id === latest.id ? latest : current));
+      })
+      .catch(() => undefined);
+    return () => {
+      superseded = true;
+    };
+  }, [openId]);
+
   // Polling: while the importer has the file, ask how far along it is.
   const working = state !== null && isWorking(state.status);
   const workingId = state?.id ?? null;

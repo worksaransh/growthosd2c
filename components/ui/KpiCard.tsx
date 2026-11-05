@@ -6,8 +6,8 @@ import { DataStatusBadge } from "./DataStatusBadge";
 
 type KpiCardProps = {
   label: string;
-  /** Where clicking the tile drills down to. */
-  href: string;
+  /** Where clicking the tile drills down to. Without one the tile is just a display. */
+  href?: string;
   unit: KpiUnit;
   polarity: Polarity;
   status: DataStatus;
@@ -28,11 +28,10 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
   const delta = value !== null && previous != null ? computeDelta(unit, value, previous, polarity) : null;
   const DeltaIcon = delta ? DIRECTION_ICON[delta.direction] : null;
 
-  return (
-    <Link
-      href={href}
-      className="flex min-h-36 flex-col gap-1 rounded-lg border border-line bg-surface p-4 transition-colors hover:bg-wash"
-    >
+  const className = `flex min-h-36 flex-col gap-1 rounded-lg border border-line bg-surface p-4 ${href ? "transition-colors hover:bg-wash" : ""}`;
+
+  const content = (
+    <>
       <h3 className="text-sm text-ink-2">{label}</h3>
 
       {value === null ? (
@@ -65,6 +64,14 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
         )}
         <DataStatusBadge status={status} />
       </div>
+    </>
+  );
+
+  return href ? (
+    <Link href={href} className={className}>
+      {content}
     </Link>
+  ) : (
+    <div className={className}>{content}</div>
   );
 }

@@ -249,11 +249,36 @@ model Import {
   uploadedBy User           @relation(fields: [uploadedById], references: [id])
   files      ImportFile[]
   rawRecords RawRecord[]
+  effects    ImportEffect[]
 
   @@index([businessId, dataSourceId])
   @@index([businessId, createdAt])
   @@index([status])
   @@map("imports")
+}
+
+enum EffectAction {
+  created
+  updated
+}
+
+// What an import did to the data model, so it can be undone exactly: records it created are removed, and records it
+// changed are put back from the before-image kept here. Written by the importer in the same transaction as the change.
+model ImportEffect {
+  id        String       @id @default(cuid())
+  importId  String       @map("import_id")
+  // The model's name in lowerCamelCase ("order", "customer", "adMetric", ...), see lib/imports/ledger.ts.
+  entity    String
+  entityId  String       @map("entity_id")
+  action    EffectAction
+  before    Json?
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  import Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@unique([importId, entity, entityId])
+  @@index([importId, entity])
+  @@map("import_effects")
 }
 
 model ImportFile {
@@ -296,6 +321,9 @@ model Customer {
   businessId        String    @map("business_id")
   shopifyCustomerId String    @map("shopify_customer_id")
   email             String?
+  // From the first order seen (shipping or billing name, phone as entered at checkout).
+  name              String?
+  phone             String?
   firstOrderAt      DateTime? @map("first_order_at")
   createdAt         DateTime  @default(now()) @map("created_at")
 
@@ -357,6 +385,16 @@ model Order {
   taxTotal          Decimal  @default(0) @map("tax_total") @db.Decimal(14, 2)
   total             Decimal  @db.Decimal(14, 2)
   sourceChannel     String?  @map("source_channel")
+  // What a Shopify orders export carries beyond the money: when it was cancelled, how it was paid for
+  // (the gateway's own text, and cod/prepaid derived from it), where it is going, and what was refunded.
+  cancelledAt       DateTime? @map("cancelled_at")
+  paymentMethod     String?  @map("payment_method")
+  paymentType       String?  @map("payment_type")
+  shippingCity      String?  @map("shipping_city")
+  shippingState     String?  @map("shipping_state")
+  shippingPincode   String?  @map("shipping_pincode")
+  discountCodes     String?  @map("discount_codes")
+  refundedTotal     Decimal  @default(0) @map("refunded_total") @db.Decimal(14, 2)
 
   // Rollback traceability — see "Rollback isn't always a plain delete" design note.
   createdByImportId String? @map("created_by_import_id")
@@ -372,6 +410,7 @@ model Order {
 
   @@unique([businessId, shopifyOrderId])
   @@index([businessId, orderDate])
+  @@index([businessId, paymentType])
   @@index([customerId])
   @@map("orders")
 }
@@ -381,6 +420,8 @@ model OrderItem {
   orderId        String  @map("order_id")
   variantId      String? @map("variant_id")
   sku            String?
+  // The line item's name as the export gives it (product and variant), for orders whose SKU is blank.
+  title          String?
   quantity       Int
   unitPrice      Decimal @map("unit_price") @db.Decimal(14, 2)
   discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(14, 2)

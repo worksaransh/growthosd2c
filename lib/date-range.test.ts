@@ -3,6 +3,7 @@ import {
   DEFAULT_FILTERS,
   addDays,
   addMonths,
+  comparedWith,
   filtersToSearchParams,
   formatRange,
   parseFilters,
@@ -201,5 +202,17 @@ describe("formatRange", () => {
     expect(formatRange({ from: "2026-10-01", to: "2026-10-12" })).toBe("1–12 Oct 2026");
     expect(formatRange({ from: "2026-09-13", to: "2026-10-12" })).toBe("13 Sep – 12 Oct 2026");
     expect(formatRange({ from: "2025-12-20", to: "2026-01-05" })).toBe("20 Dec 2025 – 5 Jan 2026");
+  });
+});
+
+describe("comparedWith", () => {
+  const sep = { from: "2026-09-01", to: "2026-09-30" };
+  it("names a preset comparison in lower case, to follow the word 'vs'", () => {
+    expect(comparedWith("previous_period", sep)).toBe("previous period");
+    expect(comparedWith("previous_month", sep)).toBe("previous month");
+    expect(comparedWith("previous_year", sep)).toBe("previous year");
+  });
+  it("gives the dates when the comparison was picked by hand", () => {
+    expect(comparedWith("custom", sep)).toBe("1–30 Sep 2026");
   });
 });

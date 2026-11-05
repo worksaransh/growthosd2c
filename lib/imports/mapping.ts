@@ -51,7 +51,12 @@ export function suggestMapping(def: ImportDefinition, columns: ColumnProfile[]):
   const candidates: (MappingMatch & { required: boolean; index: number })[] = [];
   for (const field of def.fields) {
     for (const column of columns) {
-      const base = Math.max(...fieldNames(field).map((name) => nameScore(name, column.header)));
+      // Names listed first are the preferred ones: a tiny penalty per place breaks ties between two columns that
+      // match equally well ("Phone" over "Billing Phone", the state's full name over its code).
+      const base = Math.max(...fieldNames(field).map((name, rank) => {
+        const score = nameScore(name, column.header);
+        return score === 0 ? 0 : score - rank * 0.001;
+      }));
       const score = base * (typeCompatible(field.type, column.type) ? 1 : 0.4);
       if (score >= MIN_SCORE) {
         candidates.push({

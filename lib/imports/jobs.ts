@@ -8,7 +8,7 @@ import { getDefinition } from "./registry";
 import { businessTimeZone, findDuplicateByChecksum } from "./service";
 import type { StoredMapping } from "./state";
 import { resolveStoredPath } from "./storage";
-import type { ImportOptions, ImportSummary, NormalizeRow, Preview } from "./types";
+import type { ImportOptions, ImportSummary, LoadProblem, NormalizeRow, Preview } from "./types";
 import { ValidationRun, compileValidator, valueText } from "./validate";
 
 const asJson = (value: unknown) => value as Prisma.InputJsonValue;
@@ -192,6 +192,7 @@ export async function runImport(importId: string): Promise<void> {
   const headers = preview.columns.map((column) => column.header);
 
   let result = { created: 0, updated: 0, skipped: 0 };
+  const problems: { count: number; examples: LoadProblem[] } = { count: 0, examples: [] };
 
   if (def?.normalize) {
     const normalize = def.normalize;
@@ -212,6 +213,10 @@ export async function runImport(importId: string): Promise<void> {
         { timeout: 120_000 },
       );
       result = { created: result.created + done.created, updated: result.updated + done.updated, skipped: result.skipped + done.skipped };
+      for (const problem of done.problems ?? []) {
+        problems.count += 1;
+        if (problems.examples.length < 50) problems.examples.push(problem);
+      }
     };
 
     try {
@@ -265,7 +270,7 @@ export async function runImport(importId: string): Promise<void> {
         newCount: result.created,
         updatedCount: result.updated,
         skippedCount: summary.duplicateRows + result.skipped,
-        summary: asJson({ ...summary, imported: result }),
+        summary: asJson({ ...summary, imported: { ...result, ...(problems.count > 0 ? { problems } : {}) } }),
       },
     });
     // Only data that reached the data model counts as the source having data.

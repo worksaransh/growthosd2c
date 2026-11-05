@@ -127,6 +127,13 @@ export function parseDateTimeCell(raw: string, order: DateOrder, timeZone: strin
   return { date: todayInTimezone(timeZone, instant), instant };
 }
 
+/** The moment a parsed date refers to: its exact time when it had one, otherwise the start of that day in the business timezone. */
+export function instantOf(parsed: ParsedDate, timeZone: string): Date {
+  if (parsed.instant) return parsed.instant;
+  const [y, m, d] = parsed.date.split("-").map(Number);
+  return zonedToUtc({ y, m, d, hh: 0, mm: 0, ss: 0 }, timeZone);
+}
+
 /** True when the cell has a time of day, not just a date. */
 export function hasTimeOfDay(raw: string): boolean {
   const text = raw.trim();

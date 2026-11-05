@@ -1,6 +1,7 @@
 import { FilterNavigationProvider, MainRegion } from "@/components/shell/FilterNavigation";
 import { Header } from "@/components/shell/Header";
 import { SidebarContent } from "@/components/shell/Sidebar";
+import { SampleBanner } from "@/features/dashboard/SampleBanner";
 import { getBusiness } from "@/lib/business";
 import { requireUser } from "@/lib/session";
 import { signOutAction } from "./actions";
@@ -33,7 +34,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             permissions={user.permissions}
             signOutAction={signOutAction}
           />
-          <MainRegion>{children}</MainRegion>
+          <MainRegion>
+            <SampleBanner businessId={user.businessId} />
+            {children}
+          </MainRegion>
         </div>
       </div>
     </FilterNavigationProvider>

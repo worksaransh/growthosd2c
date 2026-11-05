@@ -479,7 +479,7 @@ export async function rollbackImport(businessId: string, importId: string, userI
       await tx.dataSource.update({ where: { id: row.dataSourceId }, data: { lastImportAt: remaining._max.finishedAt } });
     }
     await recordAudit(tx, { userId, action: "import.rolled_back", entity: "import", entityId: importId, before: { fileName: row.fileName } });
-  });
+  }, { timeout: 300_000 }); // undoing a big import can take a while; the default five seconds is for small work
 }
 
 // ── Listings ───────────────────────────────────────────────────────────────────────────────────

@@ -80,6 +80,20 @@ same unified model first.
   (an Admin can't touch an Owner's). The sign-in form now says when the database is down instead of calling it a
   wrong password, and the local database starts with no window to close. Still open: whether Owners should be
   made to use two-step regardless of the company-wide switch.
+- **2026-11-05** — The same message also asked for "import and export button, all formula proper working … this is
+  basically D2C data analysis, ads and growth and finance system, managed fully". Read as: Import and Export buttons
+  on every data screen, the formulas correct, and the whole chain (import → metrics → dashboards → finance) working.
+  That is a lot, so it is being built source by source; **the sales side is done** — the Shopify orders importer,
+  the Revenue / Orders / Customers / Products screens and the Overview's sales tiles, Import and Export buttons on
+  them, CSV and Excel exports whose totals are live formulas, and downloadable sample files (made-up, named
+  `SAMPLE-…`, labelled everywhere they show). Decisions made without asking: net revenue = gross − discounts −
+  cancellations − refunds (a cancelled order is taken out in full; refunds are dated to the order because the
+  export carries no refund date; shipping and GST are not part of it, as Indian prices include GST); an order's day
+  is its day in the business's time zone; a customer is identified by email, then phone; "new" means no earlier
+  order in the imported history. **Still open:** the Shopify importer is written against Shopify's standard "Export
+  orders" columns, not a file from this store, so please upload a real export (a small one is enough) to confirm the
+  mapping; the screens for ads, shipping, payments, profitability and inventory stay empty until their importers
+  exist (Meta, Google, Prozo, PayU, then the cost rules), and those need real exports too.
 
 ## Confirmed Systems in Use
 

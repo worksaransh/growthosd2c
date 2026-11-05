@@ -1,0 +1,23 @@
+// Which exports exist and who may download them. Browser-safe (no database): the Export menu on each screen
+// reads it, and the download route checks it again on the server.
+import type { Access } from "@/lib/access/permissions";
+
+export const EXPORTS = {
+  "revenue-daily": { title: "Daily revenue", access: "view.revenue", description: "Gross to net revenue for each day, with orders, units and average order value." },
+  "revenue-by-state": { title: "Revenue by state", access: "view.revenue", description: "Orders and net revenue by the state they shipped to." },
+  "revenue-by-product": { title: "Revenue by product", access: "view.revenue", description: "Units, gross and net-of-discount value for each SKU." },
+  orders: { title: "Orders", access: "view.orders", description: "Every order placed in the period, with its payment, status and net revenue." },
+  products: { title: "Products", access: "view.products", description: "Units, gross and net-of-discount value for each SKU." },
+  customers: { title: "Customers", access: "view.customers", description: "People who bought in the period, with what they spent and how long they've been buying." },
+} as const satisfies Record<string, { title: string; access: Access; description: string }>;
+
+export type ExportId = keyof typeof EXPORTS;
+
+export const isExportId = (value: string): value is ExportId => Object.hasOwn(EXPORTS, value);
+
+export type ExportFormat = "csv" | "xlsx";
+export const isExportFormat = (value: string | null): value is ExportFormat => value === "csv" || value === "xlsx";
+
+/** Excel's own limit is a million rows, but a workbook that size is slow to build and to open: past this, use CSV. */
+export const XLSX_ROW_LIMIT = 100_000;
+export const CSV_ROW_LIMIT = 1_000_000;

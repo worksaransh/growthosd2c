@@ -68,9 +68,41 @@ the rejected rows as a downloadable CSV).
 - Originals are stored under `uploads/` (gitignored; override with `UPLOAD_DIR`). Limits: 200 MB
   for CSV/TSV/TXT (`MAX_UPLOAD_MB`), 50 MB for .xlsx. Old `.xls` files must be re-saved as .xlsx or .csv.
 - Which reports can be *interpreted* (mapped to fields and loaded into the dashboards) depends on
-  the source importers, which are written against real exports. **None exist yet**, so for now an
-  upload is checked and stored but the screen says "No importer for this report yet" and no
-  dashboard uses it.
+  the source importers. **Shopify → Orders** exists (the standard "Export orders" CSV, one row per
+  line item); the Meta, Google, Prozo and PayU importers don't yet, so for now those uploads are
+  checked and stored but the screen says "No importer for this report yet" and no dashboard uses them.
+  Every row an importer loads is written to a ledger, so **Roll back** in Import History puts things back
+  exactly, including orders that an update had changed.
+- No export to hand? The upload step offers **Download a sample file**: about 1,600 made-up orders in
+  Shopify's format, named `SAMPLE-…`. While one is loaded, every screen and export says that some of what
+  it shows is sample data; roll the import back to remove it.
+
+## Dashboards, Import and Export buttons
+
+Revenue, Orders, Customers and Products (and the Overview's sales tiles) are live once Shopify orders are
+imported. Each screen has the global date range and comparison from the header, KPI tiles with the change
+against the comparison period and a label for how far to trust each figure (*Actual*, *Calculated*,
+*Partial*), and says plainly when the period is only partly covered by the imported orders. Every formula is
+written down in [`docs/metric-definitions.md`](docs/metric-definitions.md) and shown under each screen's
+"How this is calculated".
+
+- **Import** (top right of each screen) opens the Import Center for the sources your role may import;
+  **Export** offers each dataset as **CSV** or **Excel**. A role only sees the buttons it may use, and the
+  server checks again (`/api/export/[dataset]`; downloads are in the activity log).
+- CSV and Excel carry the same rows, a totals row, and an "About this export" sheet (period, definitions, a
+  sample-data warning). In the Excel file, totals and derived columns (net revenue, average order value) are
+  **live formulas**, so editing a cell recalculates. CSV percentages are percentage points, and cells that
+  could be read as formulas by a spreadsheet are defused.
+- A division by nothing shows a dash, never 0 or infinity.
+
+## Tests
+
+- `npm test` — unit tests (formulas, parsing, exports and their formulas, access rules, ...).
+- `npm run test:db` — tests against the database: they push generated sample files through the real import
+  pipeline and compare every metric with figures worked out independently, and check that rollbacks restore
+  everything exactly. They use a database of their own (`<your database>_test`, created and migrated on the
+  first run), so they are safe to run while `npm run dev` is up and never touch your data. The database
+  server has to be running (`npm run db:start`).
 
 ## Accounts and roles
 
@@ -128,14 +160,21 @@ roles and gets everything they allow together.
   (sidebar, header, filter bar). `features/` — screen-specific pieces (overview, module empty
   state, `imports/` for the Import Center wizard and history table).
 - `app/api/imports/` — the import API (upload, mapping, validate, confirm, cancel, rollback,
-  rejected-rows download). Routes aren't covered by `proxy.ts`, so each one checks the session itself.
+  rejected-rows download). `app/api/export/` and `app/api/samples/` — downloads. Routes aren't covered by
+  `proxy.ts`, so each one checks the session itself.
 - `prisma/` — `schema.prisma` (the data model), `migrations/`, and `seed.ts`.
 - `lib/` — logic with no UI in it, so it can be reused unchanged when Phase 2 replaces manual
   upload with API sync: `date-range.ts` (global filters), `format.ts` (INR formatting, deltas),
   `nav.ts` (navigation plus each screen's data prerequisites), `requirements.ts`, `kpis.ts`,
   `coverage.ts`, `db.ts`. Unit-tested with `npm test`. `lib/imports/` is the import engine
   (parsing, type inference, mapping, validation, the job runner and service layer); a source
-  importer is an `ImportDefinition` registered in `lib/imports/registry.ts`.
+  importer is an `ImportDefinition` (in `lib/imports/definitions/`) registered in `lib/imports/registry.ts`.
+- `lib/metrics/` — the metrics: `formulas.ts` (pure arithmetic, each formula readable and tested on its own),
+  `sales.ts` (the SQL), `definitions.ts` (the wording shown on screens and in exports), `kpis.ts` (tiles and
+  how far to trust them). `lib/export/` — one `ExportDocument` becomes a CSV or an Excel workbook with live
+  formulas (`csv.ts`, `xlsx.ts`, `formula.ts`, the datasets in `datasets.ts`, who may download what in
+  `catalog.ts`). `lib/dashboard/` — what a dashboard screen needs from the request (period, comparison,
+  permissions). `lib/samples/` — the made-up sample files and the independent figures they are checked against.
 - `lib/access/` — accounts and roles: the permission catalog and built-in roles, the rules for who may
   change whose account, the services behind Settings, and the database lookup that turns a session
   cookie into a person. Most of it is pure and unit-tested. `features/access/` holds its screens.

@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, CloudUpload, FileSpreadsheet, X } from "lucide-react";
+import { ArrowLeft, CloudUpload, Download, FileSpreadsheet, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import type { ImportState } from "@/lib/imports/state";
+import { sampleFileFor } from "@/lib/samples/files";
 import { ApiError, uploadFile } from "./client";
 import { formatBytes } from "./format";
 import type { Target } from "./selection";
@@ -94,6 +95,7 @@ export function UploadStep({ target, limits, onUploaded, onBack }: UploadStepPro
 
   const percent = sending ? Math.min(100, Math.round((sending.loaded / sending.size) * 100)) : 0;
   const reading = sending !== null && percent >= 100;
+  const sample = sampleFileFor(target.source, target.reportType);
 
   return (
     <section aria-labelledby="step-title">
@@ -181,6 +183,17 @@ export function UploadStep({ target, limits, onUploaded, onBack }: UploadStepPro
             {error}
           </Notice>
         </div>
+      )}
+
+      {sample && !sending && (
+        <p className="mt-4 text-sm text-ink-2">
+          No file handy?{" "}
+          <a href={`/api/samples/${sample.id}`} download className="inline-flex items-center gap-1 font-medium text-ink underline underline-offset-2">
+            <Download size={14} aria-hidden />
+            Download a sample file
+          </a>{" "}
+          to try it. {sample.about} It&apos;s named SAMPLE-…, so every screen that uses it says it is sample data, and Import History can roll it back.
+        </p>
       )}
 
       <div className="mt-6">

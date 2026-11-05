@@ -94,7 +94,16 @@ export type NormalizeContext = {
   strategy: ImportStrategy;
 };
 
-export type NormalizeResult = { created: number; updated: number; skipped: number };
+/** A row an importer couldn't load, and why: shown after the import so nothing disappears silently. */
+export type LoadProblem = { row: number; message: string };
+
+export type NormalizeResult = {
+  created: number;
+  updated: number;
+  skipped: number;
+  /** Rows (counted in `skipped`) that couldn't be loaded, with the reason. */
+  problems?: LoadProblem[];
+};
 
 export type NormalizeRow = { rowNumber: number; record: MappedRecord };
 
@@ -156,5 +165,5 @@ export type ImportSummary = {
   /** Earlier imports of this report type covering some of the same dates. */
   overlaps: { importId: string; fileName: string; from: string; to: string }[];
   /** Set by the import step. */
-  imported?: { created: number; updated: number; skipped: number };
+  imported?: { created: number; updated: number; skipped: number; problems?: { count: number; examples: LoadProblem[] } };
 };

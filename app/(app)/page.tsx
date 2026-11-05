@@ -1,17 +1,20 @@
+import { ScopeSummary } from "@/components/shell/ScopeSummary";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { can, permissionSet } from "@/lib/access/current-user";
-import { canOpen } from "@/lib/access/routes";
-import { ScopeSummary } from "@/components/shell/ScopeSummary";
+import { PageActions } from "@/features/dashboard/PageActions";
+import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
 import { SetupChecklist } from "@/features/overview/SetupChecklist";
-import { getBusiness } from "@/lib/business";
+import { can } from "@/lib/access/current-user";
+import { canOpen } from "@/lib/access/routes";
 import { getCoverage } from "@/lib/coverage";
-import { COMPARE_LABELS, filtersToSearchParams, parseFilters, resolveFilters, todayInTimezone } from "@/lib/date-range";
+import { dashboardContext } from "@/lib/dashboard/context";
+import { loadSales, type SalesData } from "@/lib/dashboard/sales-data";
+import { COMPARE_LABELS, comparedWith } from "@/lib/date-range";
 import { hrefWithFilters } from "@/lib/filter-links";
 import { OVERVIEW_KPI_GROUPS, type KpiDef } from "@/lib/kpis";
 import { checkRequirements, type Coverage } from "@/lib/requirements";
-import { requireUser } from "@/lib/session";
+import { filtersToSearchParams } from "@/lib/date-range";
 
 function missingReason(kpi: KpiDef, coverage: Coverage): string {
   const unmet = checkRequirements(kpi, coverage)
@@ -20,30 +23,41 @@ function missingReason(kpi: KpiDef, coverage: Coverage): string {
   return unmet.length ? `Needs ${unmet.join(" · ")}` : "Not calculated yet";
 }
 
-export default async function OverviewPage(props: PageProps<"/">) {
-  const user = await requireUser();
-  const [business, coverage, searchParams] = await Promise.all([
-    getBusiness(user.businessId),
-    getCoverage(user.businessId),
-    props.searchParams,
-  ]);
+// The Overview's sales tiles come from the sales metrics; the others stay empty until their data and metrics exist.
+const SALES_KEYS = new Set(["revenue", "net_revenue", "orders", "units", "aov"]);
 
-  const filters = parseFilters(searchParams);
-  const scope = resolveFilters(filters, todayInTimezone(business.timezone), business.financialYearStart);
+export default async function OverviewPage(props: PageProps<"/">) {
+  const ctx = await dashboardContext("/", props.searchParams);
+  // The Overview is open to everyone signed in, so there is always a context.
+  if (!ctx) return null;
+  const { user, granted, business, filters, scope, query } = ctx;
+  const coverage = await getCoverage(user.businessId);
 
   // Each tile links to a screen, so a role only sees the tiles for screens it can open.
-  const granted = permissionSet(user);
   const groups = OVERVIEW_KPI_GROUPS.map((group) => ({ ...group, kpis: group.kpis.filter((kpi) => canOpen(granted, kpi.href)) })).filter(
     (group) => group.kpis.length > 0,
   );
 
+  const showsSales = groups.some((group) => group.kpis.some((kpi) => SALES_KEYS.has(kpi.key)));
+  const sales: SalesData | null = showsSales && coverage.shopify ? await loadSales(ctx) : null;
+  const carried = filtersToSearchParams(filters);
+
   return (
     <>
-      <PageHeader title="Business performance" />
+      <PageHeader
+        title="Business performance"
+        actions={<PageActions granted={granted} importSources={["shopify", "meta_ads", "google_ads", "prozo", "payu"]} exportIds={[]} query={query} />}
+      />
       <ScopeSummary range={scope.range} compare={scope.compare} compareLabel={COMPARE_LABELS[filters.compare.preset]} />
 
       {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}
       {can(user, "admin.users") && <SetupChecklist coverage={coverage} business={business} />}
+
+      {sales && (
+        <div className="mb-6">
+          <PeriodNotice range={scope.range} coverage={sales.coverage} />
+        </div>
+      )}
 
       {groups.length === 0 && (
         <Notice title="Nothing to show yet">
@@ -58,19 +72,23 @@ export default async function OverviewPage(props: PageProps<"/">) {
               {group.title}
             </h2>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
-              {group.kpis.map((kpi) => (
-                <KpiCard
-                  key={kpi.key}
-                  label={kpi.label}
-                  href={hrefWithFilters(kpi.href, filtersToSearchParams(filters))}
-                  unit={kpi.unit}
-                  polarity={kpi.polarity}
-                  // The metrics engine isn't built yet, so there is no value to show. Say so.
-                  status="missing"
-                  value={null}
-                  reason={missingReason(kpi, coverage)}
-                />
-              ))}
+              {group.kpis.map((kpi) => {
+                const tile = SALES_KEYS.has(kpi.key) ? sales?.tiles[kpi.key] : undefined;
+                return (
+                  <KpiCard
+                    key={kpi.key}
+                    label={tile?.label ?? kpi.label}
+                    href={hrefWithFilters(kpi.href, carried)}
+                    unit={kpi.unit}
+                    polarity={kpi.polarity}
+                    status={tile && tile.value !== null ? tile.status : "missing"}
+                    value={tile?.value ?? null}
+                    previous={tile?.previous ?? null}
+                    compareLabel={comparedWith(filters.compare.preset, scope.compare)}
+                    reason={tile ? tile.reason : missingReason(kpi, coverage)}
+                  />
+                );
+              })}
             </div>
           </section>
         ))}

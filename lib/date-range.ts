@@ -289,3 +289,11 @@ export function formatRange(range: DateRange): string {
   if (from.y === to.y) return `${from.d} ${MONTHS[from.m - 1]} – ${to.d} ${MONTHS[to.m - 1]} ${to.y}`;
   return `${formatDate(range.from)} – ${formatDate(range.to)}`;
 }
+
+/**
+ * What a tile says its change is measured against, to follow the word "vs": "previous month", or, when the comparison
+ * was picked by hand, the dates themselves ("1–30 Sep 2026"), which say more than "custom period".
+ */
+export function comparedWith(preset: ComparePreset, compare: DateRange): string {
+  return preset === "custom" ? formatRange(compare) : COMPARE_LABELS[preset].toLowerCase();
+}
