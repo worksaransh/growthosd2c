@@ -523,8 +523,10 @@ model AdMetric {
   ctr             Decimal?      @db.Decimal(7, 4)
   cpc             Decimal?      @db.Decimal(14, 2)
   cpm             Decimal?      @db.Decimal(14, 2)
-  conversions     Int           @default(0)
-  conversionValue Decimal       @default(0) @map("conversion_value") @db.Decimal(14, 2)
+  // What the platform says it got from the ads, in its own terms. Null means the file didn't report it, which is not
+  // the same as zero (a ROAS of 0 would be a claim). Conversions are fractional under Google's data-driven attribution.
+  conversions     Decimal?      @db.Decimal(14, 2)
+  conversionValue Decimal?      @map("conversion_value") @db.Decimal(14, 2)
 
   campaign Campaign? @relation(fields: [campaignId], references: [id])
   adSet    AdSet?    @relation(fields: [adSetId], references: [id])

@@ -1,7 +1,24 @@
 import type { NextConfig } from "next";
 
+// What every response tells the browser. `frame-ancestors` and X-Frame-Options stop another site framing a screen so that a
+// click lands on something like "Reset two-step" or "Unlock" in Settings; the rest are the usual inexpensive hardening. There is
+// no script-source policy yet (it needs nonces for Next's inline scripts), so this one only names the directives that are safe
+// without it. HSTS is sent in production only: it is for https, and would stick to localhost in development.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+  ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The "X-Powered-By: Next.js" header tells a visitor what to look up exploits for.
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
 };
 
 export default nextConfig;

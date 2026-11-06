@@ -67,3 +67,8 @@ export const cpm = (spend: number, impressions: number): number | null => {
   const value = ratio(spend * 1000, impressions);
   return value === null ? null : money(value);
 };
+/** Spend per conversion the platform counted (a platform's own claim, so not the same as the cost per order). */
+export const costPerConversion = (spend: number, conversions: number): number | null => {
+  const value = ratio(spend, conversions);
+  return value === null ? null : money(value);
+};

@@ -6,7 +6,7 @@ export const SALES_DEFINITIONS: [label: string, definition: string][] = [
   ["Gross revenue", "The sum of unit price × quantity over every line item of every order placed in the period, before discounts, cancellations and refunds."],
   ["Discounts", "The discounts on those orders (discount codes and line discounts)."],
   ["Cancellations", "The value of orders that were cancelled (their items less their discount). A cancelled order is taken out in full, so its refund isn't counted again."],
-  ["Refunds", "Refunds on orders that were not cancelled. Shopify's orders export carries the refunded amount but not the refund date, so refunds are counted on the day the order was placed."],
+  ["Refunds", "Refunds on orders that were not cancelled, up to what the order's items were worth after its discount. Shopify's refunded amount also covers refunded shipping and tax, which gross revenue never included, so the rest is left out rather than pushing net revenue below zero. The export carries the refunded amount but not the refund date, so refunds are counted on the day the order was placed."],
   ["Net revenue", "Gross revenue − Discounts − Cancellations − Refunds. Prices in India normally include GST, so this does too; shipping charges are not part of it."],
   ["Orders that stood", "Orders placed, less cancelled orders."],
   ["Average order value", "Net revenue ÷ orders that stood."],
@@ -19,4 +19,16 @@ export const SALES_DEFINITIONS: [label: string, definition: string][] = [
 export const PRODUCT_DEFINITIONS: [label: string, definition: string][] = [
   ["Product", "Order lines are grouped by SKU, or by the line item's name where a line has no SKU. Orders that were cancelled are left out."],
   ["Net of discounts", "Unit price × quantity less the line's discount. Refunds are only known per order, so they aren't taken off here."],
+];
+
+export const MARKETING_DEFINITIONS: [label: string, definition: string][] = [
+  ["Ad spend", "The amount spent, as the platform reports it for each day, added up over the campaigns. A campaign imported at more than one depth (a campaign report and an ad set report) is counted once: each day uses the shallowest depth that has figures."],
+  ["Click-through rate", "Clicks ÷ impressions (link clicks at Meta), worked out from the totals, not by averaging each row's own rate."],
+  ["Cost per click", "Spend ÷ clicks."],
+  ["Cost per 1,000 views", "Spend × 1,000 ÷ impressions."],
+  ["Purchases and their value (platform-reported)", "What the platform says its ads led to, in its own attribution window and its own way of counting (Meta: purchases; Google: conversions, which can be fractions). It is the platform's claim, not Shopify's record, and both platforms can claim the same order. When a file doesn't report them they show as not reported, never as zero."],
+  ["ROAS (platform-reported)", "The platform's purchase value ÷ the spend that came with it. It is not Shopify revenue."],
+  ["MER", "Shopify net revenue ÷ total ad spend, for the same days. It uses all revenue, so it needs no attribution."],
+  ["Cost per purchase", "Total ad spend ÷ orders that stood (Shopify). Repeat buyers' orders count, so it is lower than CAC."],
+  ["CAC", "Total ad spend ÷ new customers: buyers with no earlier order that stood in the imported history. Only as complete as that history."],
 ];

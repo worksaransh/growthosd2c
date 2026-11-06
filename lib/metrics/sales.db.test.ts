@@ -1,10 +1,12 @@
 // Loads a sample Shopify export through the real pipeline, then asks the sales metrics for several periods and
 // compares every figure with the totals worked out straight from the generated orders.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays } from "@/lib/date-range";
 import { generateOrders, salesTruth, shopifyCsv } from "@/lib/samples/shopify";
 import { istDay } from "@/lib/samples/time";
-import { createTenant, importFile, type Tenant } from "@/tests/db/harness";
+import { createTenant, importFile, rollback, type Tenant } from "@/tests/db/harness";
 import { aov, cancellationRate, codShare, repeatRate, upt } from "./formulas";
+import { periodCoverage } from "./kpis";
 import { windowOf } from "./period";
 import { customerSummary, orderCoverage, orderList, ordersByStatus, salesByDay, salesByPayment, salesByProduct, salesByState, salesSummary } from "./sales";
 
@@ -117,7 +119,7 @@ describe("sales metrics, against the database", () => {
   });
 
   it("knows which days it has orders for", async () => {
-    expect(await orderCoverage(tenant.businessId, TZ)).toEqual({ from: FIRST, to: LAST });
+    expect(await orderCoverage(tenant.businessId, TZ)).toEqual({ from: FIRST, to: LAST, gaps: [] });
   });
 
   it("lists orders newest first, and keeps buyers' names to those allowed to see them", async () => {
@@ -142,5 +144,94 @@ describe("sales metrics, against the database", () => {
     expect(got).toMatchObject({ orders: 0, netOrders: 0, gross: 0, netRevenue: 0, units: 0 });
     expect(aov(got.netRevenue, got.netOrders)).toBeNull();
     expect(await salesByProduct(tenant.businessId, w)).toEqual([]);
+  });
+});
+
+// Figures worked out by hand, not by the rule under test: the refund Shopify prints includes shipping, so it must not
+// take net revenue below what the items were worth.
+describe("refunds that include shipping", () => {
+  let tenant: Tenant;
+  const template = orders[0];
+  const line = (quantity: number, unitPrice: number) => ({ product: template.lines[0].product, quantity, unitPrice, discount: 0 });
+  const order = (number: number, fields: Partial<(typeof orders)[number]>) => ({
+    ...template,
+    number,
+    id: `refund-cap-${number}`,
+    createdAt: new Date("2026-12-01T05:00:00Z"), // 10:30 in India, the 1st
+    discountCode: null,
+    discount: 0,
+    paymentType: "prepaid" as const,
+    paymentMethod: "razorpay",
+    cancelledAt: null,
+    fulfillmentStatus: "fulfilled" as const,
+    ...fields,
+  });
+
+  beforeAll(async () => {
+    tenant = await createTenant("refund-cap");
+    const hand = [
+      // ₹400 of items + ₹50 shipping, all ₹450 refunded: the shipping was never in revenue, so net is 0, not −50.
+      order(9001, { lines: [line(4, 100)], subtotal: 400, shipping: 50, taxes: 0, total: 450, financialStatus: "refunded", refunded: 450 }),
+      // ₹1,000 of items, ₹100 off, ₹250 refunded (items only): net 650.
+      order(9002, { lines: [line(10, 100)], discount: 100, discountCode: "FLAT100", subtotal: 900, shipping: 0, taxes: 0, total: 900, financialStatus: "partially_refunded", refunded: 250 }),
+      // A cancelled ₹500 order whose refund is on it: out in full once, not twice.
+      order(9003, { lines: [line(5, 100)], subtotal: 500, shipping: 0, taxes: 0, total: 500, financialStatus: "refunded", refunded: 500, cancelledAt: new Date("2026-12-01T07:00:00Z") }),
+    ];
+    await importFile(tenant, { source: "shopify", reportType: "orders", fileName: "hand-built-orders.csv", content: shopifyCsv(hand) });
+  });
+  afterAll(async () => {
+    await tenant?.dispose();
+  });
+
+  it("counts a refund only up to what the items were worth", async () => {
+    const got = await salesSummary(tenant.businessId, windowOf({ from: "2026-12-01", to: "2026-12-01" }, TZ));
+    expect(got.orders).toBe(3);
+    expect(got.gross).toBeCloseTo(1900, 2); //          400 + 1,000 + 500
+    expect(got.discounts).toBeCloseTo(100, 2);
+    expect(got.cancellations).toBeCloseTo(500, 2); //     the cancelled order, in full
+    expect(got.refunds).toBeCloseTo(650, 2); //           400 (not 450) + 250; the cancelled order's refund is not counted again
+    expect(got.netRevenue).toBeCloseTo(650, 2); //        1,900 − 100 − 500 − 650: never below what the items were worth
+  });
+
+  it("gives the same answer order by order, and never a negative net", async () => {
+    const list = await orderList(tenant.businessId, windowOf({ from: "2026-12-01", to: "2026-12-01" }, TZ), { limit: 10, personal: false });
+    const byNumber = Object.fromEntries(list.map((row) => [row.orderNumber, row]));
+    const full = byNumber["#9001"] ?? byNumber["9001"];
+    expect(full.refunded).toBeCloseTo(450, 2); //         as Shopify printed it
+    expect(full.refundCounted).toBeCloseTo(400, 2); //    what net revenue uses
+    expect(full.netRevenue).toBeCloseTo(0, 2);
+    expect(list.every((row) => row.netRevenue >= 0)).toBe(true);
+    expect(list.reduce((sum, row) => sum + row.netRevenue, 0)).toBeCloseTo(650, 2);
+  });
+});
+
+describe("gaps between imported files", () => {
+  let tenant: Tenant;
+  const early = orders.filter((order) => istDay(order.createdAt) <= "2026-09-10");
+  const late = orders.filter((order) => istDay(order.createdAt) >= "2026-10-05");
+  const earlyLast = istDay(early[early.length - 1].createdAt);
+  const lateFirst = istDay(late[0].createdAt);
+  let lateImport: string;
+
+  beforeAll(async () => {
+    tenant = await createTenant("coverage-gaps");
+    await importFile(tenant, { source: "shopify", reportType: "orders", fileName: "SAMPLE-early.csv", content: shopifyCsv(early) });
+    lateImport = (await importFile(tenant, { source: "shopify", reportType: "orders", fileName: "SAMPLE-late.csv", content: shopifyCsv(late) })).importId;
+  });
+  afterAll(async () => {
+    await tenant?.dispose();
+  });
+
+  it("finds the days no file covered, so the quiet-looking month between them is not called complete", async () => {
+    const coverage = await orderCoverage(tenant.businessId, TZ);
+    expect(coverage).toEqual({ from: FIRST, to: LAST, gaps: [{ from: addDays(earlyLast, 1), to: addDays(lateFirst, -1) }] });
+    expect(periodCoverage({ from: FIRST, to: earlyLast }, coverage)).toBe("complete");
+    expect(periodCoverage({ from: addDays(earlyLast, 1), to: addDays(lateFirst, -1) }, coverage)).toBe("none");
+    expect(periodCoverage({ from: "2026-09-01", to: "2026-10-31" }, coverage)).toBe("partial");
+  });
+
+  it("forgets a file once it is rolled back, with the gap it left", async () => {
+    await rollback(tenant, lateImport);
+    expect(await orderCoverage(tenant.businessId, TZ)).toEqual({ from: FIRST, to: earlyLast, gaps: [] });
   });
 });

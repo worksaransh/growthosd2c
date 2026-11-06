@@ -192,4 +192,35 @@ describe("buildOrderDrafts", () => {
     const { drafts } = buildOrderDrafts([row(2, { ...first.record, email: null, phone: null })], "Asia/Kolkata");
     expect(drafts[0].customerKey).toBeNull();
   });
+
+  it("keeps an order together when the id is filled on only some of its rows", () => {
+    const { drafts } = buildOrderDrafts([row(2, { ...first.record, order_id: "5123" }), second], "Asia/Kolkata");
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ key: "5123", idKnown: true, orderNumber: "#1001" });
+    expect(drafts[0].items).toHaveLength(2);
+  });
+
+  it("falls back to the order number when there is no id, and says so", () => {
+    const { drafts } = buildOrderDrafts([first, second], "Asia/Kolkata");
+    expect(drafts[0]).toMatchObject({ key: "#1001", idKnown: false });
+  });
+
+  it("doesn't trust an id Excel has turned into scientific notation, which would merge many orders into one", () => {
+    const { drafts } = buildOrderDrafts(
+      [row(2, { ...first.record, order_id: "5.1E+12" }), row(3, { ...first.record, order_name: "#1002", order_id: "5.1E+12" })],
+      "Asia/Kolkata",
+    );
+    expect(drafts.map((order) => [order.key, order.idKnown])).toEqual([
+      ["#1001", false],
+      ["#1002", false],
+    ]);
+  });
+
+  it("keeps two orders apart even if the file gives them the same id", () => {
+    const { drafts } = buildOrderDrafts(
+      [row(2, { ...first.record, order_id: "5123" }), row(3, { ...first.record, order_name: "#1002", order_id: "5123" })],
+      "Asia/Kolkata",
+    );
+    expect(drafts.map((order) => order.key)).toEqual(["5123", "#1002"]);
+  });
 });

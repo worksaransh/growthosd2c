@@ -14,7 +14,7 @@ import { comparedWith } from "@/lib/date-range";
 import { formatInr, formatInteger } from "@/lib/format";
 import { SALES_DEFINITIONS } from "@/lib/metrics/definitions";
 import { ratio, repeatRate } from "@/lib/metrics/formulas";
-import { periodCoverage, type KpiItem } from "@/lib/metrics/kpis";
+import { comparable, periodCoverage, type KpiItem } from "@/lib/metrics/kpis";
 import { customerList, customerSummary, orderCoverage, salesSummary } from "@/lib/metrics/sales";
 import { findModule } from "@/lib/nav";
 
@@ -50,11 +50,12 @@ export default async function CustomersPage(props: PageProps<"/customers">) {
   // "New" is judged against the order history that was imported, so it can't be trusted for a period that starts where the history does.
   const historyBefore = scope.range.from > coverage.from;
   const exactStatus = covered === "complete" ? "calculated" : "partial";
-  const comparable = (value: number | null): number | null => (previousCovered === "complete" ? value : null);
+  // A change is shown only when both periods are whole, as on every other screen.
+  const compared = (value: number | null): number | null => (comparable(covered, previousCovered) ? value : null);
   const tile = (key: string, label: string, unit: KpiItem["unit"], value: number | null, previousValue: number | null, status: KpiItem["status"]): KpiItem =>
     covered === "none"
       ? { key, label, unit, polarity: "higher_is_better", value: null, previous: null, status: "missing", reason: "No orders in this period" }
-      : { key, label, unit, polarity: "higher_is_better", value, previous: comparable(previousValue), status, reason: value === null ? "Not enough orders to work this out" : undefined };
+      : { key, label, unit, polarity: "higher_is_better", value, previous: compared(previousValue), status, reason: value === null ? "Not enough orders to work this out" : undefined };
 
   const items: KpiItem[] = [
     tile("customers", "Customers who bought", "integer", now.customers, before.customers, covered === "complete" ? "actual" : "partial"),

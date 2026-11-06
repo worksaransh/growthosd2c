@@ -34,6 +34,11 @@ export async function createTenant(label: string): Promise<Tenant> {
       const businessId = business.id;
       await db.auditLog.deleteMany({ where: { user: { businessId } } });
       await db.import.deleteMany({ where: { businessId } }); // files, raw rows and ledger entries go with them
+      await db.adMetric.deleteMany({ where: { campaign: { channel: { businessId } } } });
+      await db.ad.deleteMany({ where: { adSet: { campaign: { channel: { businessId } } } } });
+      await db.adSet.deleteMany({ where: { campaign: { channel: { businessId } } } });
+      await db.campaign.deleteMany({ where: { channel: { businessId } } });
+      await db.marketingChannel.deleteMany({ where: { businessId } });
       await db.importMapping.deleteMany({ where: { dataSource: { businessId } } });
       await db.dataSource.deleteMany({ where: { businessId } });
       await db.order.deleteMany({ where: { businessId } });
@@ -50,7 +55,15 @@ export type PipelineResult = { importId: string; summary: ImportSummary };
 /** Uploads `content` as a file, checks it, and loads it, exactly as the app and its worker do. */
 export async function importFile(
   tenant: Tenant,
-  file: { source: string; reportType: string; fileName: string; content: string; strategy?: ImportStrategy },
+  file: {
+    source: string;
+    reportType: string;
+    fileName: string;
+    content: string;
+    strategy?: ImportStrategy;
+    /** Stop at the review screen, as a person looking at a file that can't be imported would: for checking what validation says. */
+    validateOnly?: boolean;
+  },
 ): Promise<PipelineResult> {
   const kind = "csv" as const;
   const row = await startImport({
@@ -77,6 +90,11 @@ export async function importFile(
 
   await requestValidation(tenant.businessId, row.id, tenant.userId);
   await runValidation(row.id);
+  if (file.validateOnly) {
+    const reviewed = await db.import.findUniqueOrThrow({ where: { id: row.id } });
+    if (reviewed.status !== "ready") throw new Error(`Validation ended as ${reviewed.status}: ${reviewed.errorMessage}`);
+    return { importId: row.id, summary: reviewed.summary as unknown as ImportSummary };
+  }
   await confirmImport(tenant.businessId, row.id, tenant.userId, { strategy: file.strategy ?? "update_existing", saveMapping: false });
   await runImport(row.id);
 

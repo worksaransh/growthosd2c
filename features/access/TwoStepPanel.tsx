@@ -29,10 +29,12 @@ export function TwoStepPanel({ email, status }: { email: string; status: TwoStep
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function begin() {
+  function begin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget); // the password goes in as form data so it stays out of the development log
     setError(null);
     startTransition(async () => {
-      const result = await startTwoStepSetupAction();
+      const result = await startTwoStepSetupAction(form);
       if (result.ok) setView({ name: "setup", setup: result.data });
       else setError(result.error);
     });
@@ -127,17 +129,24 @@ export function TwoStepPanel({ email, status }: { email: string; status: TwoStep
           </div>
         </>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" onClick={begin} disabled={pending}>
-            <Smartphone size={16} aria-hidden />
-            {pending ? "Getting ready…" : "Set up authenticator app"}
-          </Button>
-          {!status.requiredByBusiness && (
-            <Link href="/" className={buttonClasses("ghost")}>
-              Not now
-            </Link>
-          )}
-        </div>
+        <form onSubmit={begin} className="space-y-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Your password
+            <input name="password" type="password" required autoComplete="current-password" className={FIELD} />
+            <span className="text-xs font-normal text-muted">Asked again, because this changes how anyone gets into your account.</span>
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" variant="primary" disabled={pending}>
+              <Smartphone size={16} aria-hidden />
+              {pending ? "Getting ready…" : "Set up authenticator app"}
+            </Button>
+            {!status.requiredByBusiness && (
+              <Link href="/" className={buttonClasses("ghost")}>
+                Not now
+              </Link>
+            )}
+          </div>
+        </form>
       )}
       <p className="text-xs text-muted">Signed in as {email}.</p>
     </div>

@@ -2,14 +2,19 @@
 //   Gross revenue  = Σ unit price × quantity, for every order placed in the period
 //   Discounts      = Σ the orders' discounts
 //   Cancellations  = the value (items less discount) of orders that were cancelled
-//   Refunds        = refunds on the orders that stood
+//   Refunds        = refunds on the orders that stood, counted up to what the order's items were worth after the discount
 //   Net revenue    = Gross − Discounts − Cancellations − Refunds
+// Shopify's "Refunded Amount" is the whole refund, shipping and tax included, but gross is items only. Counting all of it
+// would take shipping out of revenue that never contained it (a fully refunded ₹400 order with ₹50 shipping would show −₹50),
+// so an order's refund is capped at its items less its discount.
 // Orders are placed in a period by the calendar day in the business's timezone. Money is summed in the database
 // and only converted for display, so these agree with the paise.
 import { Prisma } from "@/generated/prisma/client";
 import type { DateRange } from "@/lib/date-range";
 import { db } from "@/lib/db";
+import { gapsWithin, type ImportCoverage } from "./coverage";
 import { money } from "./formulas";
+import { importedSpans } from "./import-spans";
 import { eachDay, type Window } from "./period";
 
 // The orders of the period, each with what its line items add up to. The one place that decides what "an order in
@@ -25,10 +30,14 @@ const ORDERS = (businessId: string, w: Window) => Prisma.sql`
     SELECT oi.order_id, SUM(oi.unit_price * oi.quantity) AS gross, SUM(oi.quantity) AS units, COUNT(*) AS lines
     FROM order_items oi JOIN w ON w.id = oi.order_id GROUP BY oi.order_id
   ),
-  o AS (
+  o0 AS (
     SELECT w.*, COALESCE(i.gross, 0) AS gross, COALESCE(i.units, 0) AS units, COALESCE(i.lines, 0) AS lines,
-           CASE WHEN w.cancelled_at IS NOT NULL THEN 0 ELSE COALESCE(i.gross, 0) - w.discount_total - w.refunded_total END AS net_revenue
+           LEAST(w.refunded_total, GREATEST(COALESCE(i.gross, 0) - w.discount_total, 0)) AS refund_counted
     FROM w LEFT JOIN i ON i.order_id = w.id
+  ),
+  o AS (
+    SELECT o0.*, CASE WHEN o0.cancelled_at IS NOT NULL THEN 0 ELSE o0.gross - o0.discount_total - o0.refund_counted END AS net_revenue
+    FROM o0
   )`;
 
 const f = (value: unknown): number => (value === null || value === undefined ? 0 : Number(value));
@@ -57,7 +66,7 @@ const SUMMARY = Prisma.sql`
   COALESCE(SUM(gross), 0)::float8 AS gross,
   COALESCE(SUM(discount_total), 0)::float8 AS discounts,
   COALESCE(SUM(gross - discount_total) FILTER (WHERE cancelled_at IS NOT NULL), 0)::float8 AS cancellations,
-  COALESCE(SUM(refunded_total) FILTER (WHERE cancelled_at IS NULL), 0)::float8 AS refunds,
+  COALESCE(SUM(refund_counted) FILTER (WHERE cancelled_at IS NULL), 0)::float8 AS refunds,
   COALESCE(SUM(units) FILTER (WHERE cancelled_at IS NULL), 0)::float8 AS units,
   COALESCE(SUM(shipping_total) FILTER (WHERE cancelled_at IS NULL), 0)::float8 AS shipping,
   COALESCE(SUM(tax_total) FILTER (WHERE cancelled_at IS NULL), 0)::float8 AS taxes,
@@ -219,7 +228,10 @@ export type OrderRow = {
   shipping: number;
   taxes: number;
   total: number;
+  /** The refund as Shopify prints it (shipping and tax included). */
   refunded: number;
+  /** The part of it that is taken off the items' value: what net revenue uses. */
+  refundCounted: number;
   netRevenue: number;
 };
 
@@ -242,6 +254,7 @@ type OrderSqlRow = {
   tax_total: number;
   total: number;
   refunded_total: number;
+  refund_counted: number;
   net_revenue: number;
 };
 
@@ -251,7 +264,7 @@ export async function orderList(businessId: string, w: Window, options: { limit:
     WITH ${ORDERS(businessId, w)}
     SELECT o.id, o.order_number, o.order_date, c.name, c.email, o.payment_type, o.shipping_state, o.shipping_city, o.financial_status, o.fulfillment_status,
            (o.cancelled_at IS NOT NULL) AS cancelled, o.units::float8 AS units, o.gross::float8 AS gross, o.discount_total::float8, o.shipping_total::float8,
-           o.tax_total::float8, o.total::float8, o.refunded_total::float8, o.net_revenue::float8
+           o.tax_total::float8, o.total::float8, o.refunded_total::float8, o.refund_counted::float8, o.net_revenue::float8
     FROM o LEFT JOIN customers c ON c.id = o.customer_id
     ORDER BY o.order_date DESC, o.id LIMIT ${options.limit} OFFSET ${options.offset ?? 0}`);
   return rows.map((row) => ({
@@ -273,19 +286,24 @@ export async function orderList(businessId: string, w: Window, options: { limit:
     taxes: money(f(row.tax_total)),
     total: money(f(row.total)),
     refunded: money(f(row.refunded_total)),
+    refundCounted: money(f(row.refund_counted)),
     netRevenue: money(f(row.net_revenue)),
   }));
 }
 
-export type OrderCoverage = { from: string; to: string } | null;
+export type OrderCoverage = ImportCoverage;
 
-/** The first and last day orders exist for (in the business's timezone), so a period that goes beyond them can be flagged as partial. */
+/**
+ * The first and last day orders exist for (in the business's timezone), and the days in between that no imported file
+ * covered, so a period that goes beyond them or across them is flagged as partial instead of passing for a quiet one.
+ */
 export async function orderCoverage(businessId: string, timeZone: string): Promise<OrderCoverage> {
   const [row] = await db.$queryRaw<{ from: string | null; to: string | null }[]>(Prisma.sql`
     SELECT to_char((MIN(order_date) AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone})::date, 'YYYY-MM-DD') AS "from",
            to_char((MAX(order_date) AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone})::date, 'YYYY-MM-DD') AS "to"
     FROM orders WHERE business_id = ${businessId}`);
-  return row?.from && row.to ? { from: row.from, to: row.to } : null;
+  if (!row?.from || !row.to) return null;
+  return { from: row.from, to: row.to, gaps: gapsWithin(await importedSpans(businessId, ["shopify"], ["orders"]), row.from, row.to) };
 }
 
 export type CustomerRow = {

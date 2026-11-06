@@ -1,13 +1,17 @@
 import { apiUser, assertCanImport, errorResponse } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
-import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
+import { generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
 import { sampleFileById } from "@/lib/samples/files";
+import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
 
 export const runtime = "nodejs";
 
 // The sample files are the same every time, so each is built once per server process.
 const BUILDERS: Record<string, () => string> = {
   "shopify-orders": () => shopifyCsv(generateOrders().orders),
+  "meta-campaigns": () => metaCsv(rollUpToCampaigns(generateAds().meta), "campaign"),
+  "meta-ad-sets": () => metaCsv(generateAds().meta, "ad_set"),
+  "google-campaigns": () => googleCsv(generateAds().google),
 };
 const built = new Map<string, string>();
 

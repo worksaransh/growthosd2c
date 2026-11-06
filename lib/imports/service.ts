@@ -453,10 +453,18 @@ export async function cancelImport(businessId: string, importId: string, userId:
   await recordAudit(db, { userId, action: "import.cancelled", entity: "import", entityId: importId, before: { fileName: row.fileName } });
 }
 
-/** Undoes a completed import: what it loaded into the data model, then its raw rows. */
+/**
+ * Undoes a completed import (or a failed one that left part of its data behind): what it loaded into the data model, then
+ * its raw rows. It is refused while a LATER import has changed any of the same records, because undoing this one would
+ * silently undo that one's changes too (an order this import created and a newer import updated would be deleted along
+ * with the newer values, while the newer import still says it is complete).
+ */
 export async function rollbackImport(businessId: string, importId: string, userId: string): Promise<void> {
   const row = await findImport(businessId, importId);
-  assertStatus(row, ["complete"], "rolled back");
+  assertStatus(row, ["complete", "failed"], "rolled back");
+  if (row.status === "failed" && (await db.importEffect.count({ where: { importId } })) === 0) {
+    throw new ImportError(409, "Nothing from this import was loaded, so there is nothing to roll back.");
+  }
 
   const def = definitionFor(row);
   if (def?.normalize && !def.rollback) {
@@ -464,8 +472,27 @@ export async function rollbackImport(businessId: string, importId: string, userI
   }
 
   await db.$transaction(async (tx) => {
-    const claimed = await tx.import.updateMany({ where: { id: importId, businessId, status: "complete" }, data: { status: "rolled_back", finishedAt: new Date() } });
+    const claimed = await tx.import.updateMany({ where: { id: importId, businessId, status: row.status }, data: { status: "rolled_back", finishedAt: new Date() } });
     if (claimed.count === 0) throw new ImportError(409, "This import was changed by someone else. Reload and try again.");
+
+    const running = await tx.import.count({ where: { businessId, dataSourceId: row.dataSourceId, id: { not: importId }, status: { in: ["queued_import", "importing"] } } });
+    if (running > 0) throw new ImportError(409, "Another import from this source is still loading. Wait for it to finish, then roll this one back.");
+
+    const newer = await tx.$queryRaw<{ file_name: string }[]>(Prisma.sql`
+      SELECT li.file_name
+      FROM imports li
+      WHERE li.business_id = ${businessId} AND li.id <> ${importId} AND li.status = 'complete'
+        AND COALESCE(li.finished_at, li.created_at) > ${row.finishedAt ?? row.createdAt}
+        AND EXISTS (
+          SELECT 1 FROM import_effects mine
+          JOIN import_effects later ON later.entity = mine.entity AND later.entity_id = mine.entity_id
+          WHERE mine.import_id = ${importId} AND later.import_id = li.id
+        )
+      ORDER BY li.created_at LIMIT 3`);
+    if (newer.length > 0) {
+      const names = newer.map((other) => `"${other.file_name}"`).join(", ");
+      throw new ImportError(409, `Roll back ${names} first. It came after this import and changed some of the same records, so undoing this one would undo its changes too.`);
+    }
 
     await def?.rollback?.({ tx, businessId, importId });
     await tx.rawRecord.deleteMany({ where: { importId } });
@@ -486,7 +513,7 @@ export async function rollbackImport(businessId: string, importId: string, userI
 
 export const HISTORY_PAGE_SIZE = 20;
 
-const HISTORY_INCLUDE = { dataSource: true, uploadedBy: { select: { email: true } } } satisfies Prisma.ImportInclude;
+const HISTORY_INCLUDE = { dataSource: true, uploadedBy: { select: { email: true } }, _count: { select: { effects: true } } } satisfies Prisma.ImportInclude;
 
 function toHistoryRow(row: Prisma.ImportGetPayload<{ include: typeof HISTORY_INCLUDE }>): HistoryRow {
   const def = getDefinition(row.dataSource.type, row.reportType);
@@ -507,7 +534,8 @@ function toHistoryRow(row: Prisma.ImportGetPayload<{ include: typeof HISTORY_INC
     skipped: row.skippedCount,
     errors: row.errorCount,
     rejected: summary ? summary.invalidRows + summary.duplicateRows : 0,
-    canRollback: row.status === "complete" && (!def?.normalize || !!def.rollback),
+    // A failed import that had already loaded some of its records can be rolled back too.
+    canRollback: (row.status === "complete" || (row.status === "failed" && row._count.effects > 0)) && (!def?.normalize || !!def.rollback),
   };
 }
 

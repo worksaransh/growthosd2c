@@ -41,8 +41,9 @@ export async function claimNextJob(): Promise<Job | null> {
 
 /**
  * At startup nothing else is running, so anything still marked as running was cut off (the worker
- * was stopped or crashed). Re-queue it: validation starts by clearing its own rows, and loading is
- * idempotent, so running either again is safe.
+ * was stopped or crashed). Re-queue it: validation starts by clearing its own rows, and loading starts
+ * by taking back whatever the first attempt had already committed (see runImport), so running either
+ * again is safe.
  */
 export async function recoverStuckJobs(): Promise<number> {
   const validating = await db.import.updateMany({ where: { status: "validating" }, data: { status: "queued_validation", stage: "Resuming" } });
@@ -196,6 +197,12 @@ export async function runImport(importId: string): Promise<void> {
 
   if (def?.normalize) {
     const normalize = def.normalize;
+    // A restart (the worker was stopped or crashed mid-import) runs the whole import again. What the first attempt already
+    // committed is taken back first, so the second starts clean: the counts come out right, and nothing that adds to a
+    // row (ad spend) adds to it twice.
+    if (def.rollback && (await db.importEffect.count({ where: { importId } })) > 0) {
+      await db.$transaction((tx) => def.rollback!({ tx, businessId: row.businessId, importId }), { timeout: 300_000 });
+    }
     const validate = compileValidator({ def, headers, columnMap: mapping?.fields ?? {}, options: { dateOrders: options.dateOrders }, timeZone });
     const report = progressReporter(importId, "Loading records");
     const groupOf = (record: NormalizeRow["record"]) => def.groupKey?.map((key) => valueText(record[key])).join("\u0001") ?? null;
@@ -248,9 +255,15 @@ export async function runImport(importId: string): Promise<void> {
     } catch (error) {
       // Earlier chunks are already committed, so take back what this import wrote rather than leave half of it.
       if (def.rollback) {
-        await db
-          .$transaction((tx) => def.rollback!({ tx, businessId: row.businessId, importId }), { timeout: 120_000 })
-          .catch(() => undefined);
+        try {
+          await db.$transaction((tx) => def.rollback!({ tx, businessId: row.businessId, importId }), { timeout: 300_000 });
+        } catch (cleanup) {
+          // Say so rather than leave half an import in the dashboards with no sign of it. Its record of what it wrote is
+          // kept, so Import History still offers to roll it back.
+          const first = error instanceof Error ? error.message : String(error);
+          const second = cleanup instanceof Error ? cleanup.message : String(cleanup);
+          throw new Error(`${first} Taking back what it had already loaded failed too (${second}), so some of its records are still in your data: roll this import back from Import History.`);
+        }
       }
       throw error;
     }

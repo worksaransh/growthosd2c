@@ -94,6 +94,37 @@ same unified model first.
   orders" columns, not a file from this store, so please upload a real export (a small one is enough) to confirm the
   mapping; the screens for ads, shipping, payments, profitability and inventory stay empty until their importers
   exist (Meta, Google, Prozo, PayU, then the cost rules), and those need real exports too.
+- **2026-11-05 (later)** — **The ads side is done**: Meta Ads (campaign, ad set, ad) and Google Ads (campaign)
+  importers, the Meta Ads, Google Ads, Channel Performance and Attribution screens, the Overview's marketing
+  tiles, exports, and sample files. Decisions made without asking: a campaign imported at more than one depth is
+  counted once (the shallowest depth per campaign and day); an export whose rows each cover a date range is
+  rejected, because spend can't be spread over days without inventing it, so **Meta exports need the Day
+  breakdown**; rows in another currency are rejected; conversions and their value are stored as the platform
+  says, and "not reported" is kept apart from zero; ROAS is only ever the platform's own claim, over the spend
+  that came with it, and MER (Shopify net revenue ÷ spend) is the one number that needs no attribution; CAC and
+  cost per purchase are always two numbers. **Still open:** please send one real Meta and one real Google export
+  (a few days is enough) to confirm the column names; keyword / search-term / Shopping reports are not built;
+  Shopify's export doesn't say which ad an order came from, so a Shopify-attributed ROAS isn't possible.
+
+- **2026-11-06** — Independent audit of the whole project (docs/audit-2026-11-06.md) and the high-severity findings
+  fixed. Numbers: a refund is counted up to what the order's items were worth after its discount (Shopify's refunded
+  amount includes shipping, which gross revenue never had, so a fully refunded ₹400 order with ₹50 shipping showed
+  −₹50); coverage now sees gaps between imported files and a period across one is "partial"; a change against the
+  earlier period is shown only when both periods are whole; blended ad figures need every ad platform in use to
+  cover a day. Imports: an order named by its Id in one file and by its number in another is one order (also when the
+  Id is on only the first row, or Excel has turned it into "5.1E+12"); a campaign, ad set or ad named by id in one
+  file and by name in another is one (two different ids never merge); a restarted import first takes back what its
+  first attempt loaded; rolling back is refused while a later import changed the same records; a failed import that
+  loaded part of its data can be rolled back and its clean-up errors are no longer swallowed; rows of an order that
+  are far apart in the file no longer lose line items; CSV exports carry the notes (sample data, coverage) below the
+  table and sample exports start `SAMPLE-`. Sign-in: tries are taken atomically before the password is checked (a burst
+  of parallel guesses is no longer all evaluated); setting up the authenticator app asks for the password; `db:reset-password
+  --clear-two-step` for a lost phone with no other Owner; security headers. Decisions made without asking: refunds are
+  capped per order (rather than importing refund lines, which the standard export doesn't have); matching never
+  changes a stored id (so rollback stays exact); an import is refused as "wrong order" only when a later import changed
+  the same records, not merely because it is later. Not fixed, on purpose: turning two-step on or off does not end other
+  sessions (JWT sessions have no per-session id, and accepting a client-supplied version would reopen the revocation
+  hole), chart zero-fills and the other front-end findings, CI and deployment, PII retention (see the audit's section 9).
 
 ## Confirmed Systems in Use
 

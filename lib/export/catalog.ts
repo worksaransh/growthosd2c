@@ -9,6 +9,9 @@ export const EXPORTS = {
   orders: { title: "Orders", access: "view.orders", description: "Every order placed in the period, with its payment, status and net revenue." },
   products: { title: "Products", access: "view.products", description: "Units, gross and net-of-discount value for each SKU." },
   customers: { title: "Customers", access: "view.customers", description: "People who bought in the period, with what they spent and how long they've been buying." },
+  "meta-campaigns": { title: "Meta campaigns", access: "view.marketing", description: "Spend, clicks and the platform's own purchase figures for each Meta campaign." },
+  "google-campaigns": { title: "Google campaigns", access: "view.marketing", description: "Spend, clicks and the platform's own conversion figures for each Google campaign." },
+  "ad-spend-daily": { title: "Daily ad spend", access: "view.marketing", description: "Spend for each day by channel, with impressions, clicks and the cost of a click." },
 } as const satisfies Record<string, { title: string; access: Access; description: string }>;
 
 export type ExportId = keyof typeof EXPORTS;

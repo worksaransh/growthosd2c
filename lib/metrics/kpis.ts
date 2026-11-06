@@ -2,8 +2,9 @@
 import type { DataStatus } from "@/lib/data-status";
 import type { DateRange } from "@/lib/date-range";
 import type { KpiUnit, Polarity } from "@/lib/format";
+import { rangeCoverage, type ImportCoverage, type PeriodCoverage } from "./coverage";
 import { aov, cancellationRate, codShare, discountRate, refundRate, upt } from "./formulas";
-import type { OrderCoverage, SalesSummary } from "./sales";
+import type { SalesSummary } from "./sales";
 
 export type KpiItem = {
   key: string;
@@ -11,7 +12,7 @@ export type KpiItem = {
   unit: KpiUnit;
   polarity: Polarity;
   value: number | null;
-  /** The same figure for the period being compared with, or null when that period isn't fully covered by imported data. */
+  /** The same figure for the period being compared with, or null unless both periods are fully covered by imported data. */
   previous: number | null;
   status: DataStatus;
   /** Why there is no value, shown instead of one. */
@@ -19,11 +20,16 @@ export type KpiItem = {
   href?: string;
 };
 
-export type Coverage = "complete" | "partial" | "none";
+export type Coverage = PeriodCoverage;
 
-export function periodCoverage(range: DateRange, coverage: OrderCoverage): Coverage {
-  if (!coverage || range.to < coverage.from || range.from > coverage.to) return "none";
-  return range.from >= coverage.from && range.to <= coverage.to ? "complete" : "partial";
+/** How much of a period the imported files cover: all of it, some of it (the ends, or a gap between files), or none. */
+export function periodCoverage(range: DateRange, coverage: ImportCoverage): Coverage {
+  return rangeCoverage(range, coverage);
+}
+
+/** A change between two periods means something only when both are whole: a half-imported month against a full one always looks like a fall. */
+export function comparable(covered: Coverage, previousCovered: Coverage): boolean {
+  return covered === "complete" && previousCovered === "complete";
 }
 
 type Inputs = {
@@ -42,8 +48,8 @@ function tile(base: Omit<KpiItem, "value" | "previous" | "status">, value: numbe
   return {
     ...base,
     value,
-    // A change against a period we only half have would be misleading, so there's no comparison unless that period is fully covered.
-    previous: inputs.previousCovered === "complete" ? previous : null,
+    // A change against (or from) a period we only half have would be misleading, so there's no comparison unless both are fully covered.
+    previous: comparable(inputs.covered, inputs.previousCovered) ? previous : null,
     status: inputs.covered === "complete" ? exact : "partial",
     reason: value === null ? "Not enough orders to work this out" : undefined,
   };

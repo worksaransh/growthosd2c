@@ -93,6 +93,24 @@ describe("compileValidator", () => {
     expect(date(mdy)).toMatchObject({ date: "2026-01-09" });
   });
 
+  it("adds whatever the definition's own record check finds, after the fields have been read", () => {
+    const seen: unknown[] = [];
+    const checked = compileValidator({
+      ...ctx,
+      def: {
+        ...ORDERS_DEF,
+        checkRecord: (record) => {
+          seen.push(record.order_id);
+          return record.sku === "BAD" ? [{ code: "custom_rule", severity: "error", field: "sku", message: "That SKU isn't allowed" }] : [];
+        },
+      },
+    });
+    expect(checked(GOOD)).toMatchObject({ kind: "row", issues: [] });
+    const bad = checked(["#2", "2026-09-01", "1", "1", "BAD", "true"]);
+    expect(bad.kind === "row" && bad.issues).toEqual([{ code: "custom_rule", severity: "error", field: "sku", message: "That SKU isn't allowed" }]);
+    expect(seen).toEqual(["#1001", "#2"]);
+  });
+
   it("only checks the row shape when there is no definition (raw layer)", () => {
     const raw = compileValidator({ def: null, headers: ["A", "B"], columnMap: {}, options: { dateOrders: {} }, timeZone: "UTC" });
     expect(raw(["x", "y"])).toEqual({ kind: "row", record: {}, issues: [] });
@@ -106,6 +124,9 @@ describe("looksLikeSummaryRow", () => {
     expect(looksLikeSummaryRow(["", "Grand total:", "5"])).toBe(true);
     expect(looksLikeSummaryRow(["Results from 4 campaigns"])).toBe(true);
     expect(looksLikeSummaryRow(["Subtotal", "", "9"])).toBe(true);
+    // Google Ads closes a report with "Total: Account" and, for a campaign report, "Total: Campaigns".
+    expect(looksLikeSummaryRow(["Total: Account", "--", "--"])).toBe(true);
+    expect(looksLikeSummaryRow(["Total: Campaigns"])).toBe(true);
     expect(looksLikeSummaryRow(["Totally Awesome Pens", "5"])).toBe(false);
     expect(looksLikeSummaryRow(["Total Eclipse Campaign", "5"])).toBe(false);
   });

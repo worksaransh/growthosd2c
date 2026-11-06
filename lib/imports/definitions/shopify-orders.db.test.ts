@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { generateOrders, shopifyCsv, type SampleOrder } from "@/lib/samples/shopify";
 import { istDay } from "@/lib/samples/time";
+import { runImport } from "@/lib/imports/jobs";
+import { blankOnLaterRows, dropColumn, moveLaterRowsToEnd } from "@/tests/db/csv";
 import { createTenant, importFile, rollback, type PipelineResult, type Tenant } from "@/tests/db/harness";
 
 const { orders } = generateOrders();
@@ -146,5 +148,128 @@ describe("Shopify orders importer, against the database", () => {
     const source = await db.dataSource.findFirstOrThrow({ where: { businessId: tenant.businessId, type: "shopify" } });
     // Later imports (the skipped and the rolled-back ones) loaded nothing that is still there, but they did complete.
     expect(source).toBeTruthy();
+  });
+});
+
+describe("one order named by its id in one export and by its number in another", () => {
+  let tenant: Tenant;
+  const subset = orders.slice(0, 120);
+  const withIds = shopifyCsv(subset);
+  const numberOnly = dropColumn(withIds, "Id");
+  const count = (businessId: string) => db.order.count({ where: { businessId } });
+  const keyOf = async (businessId: string) => (await db.order.findFirstOrThrow({ where: { businessId, orderNumber: `#${subset[0].number}` } })).shopifyOrderId;
+
+  beforeAll(async () => {
+    tenant = await createTenant("shopify-identity");
+  });
+  afterAll(async () => {
+    await tenant?.dispose();
+  });
+
+  it("is stored once, whichever way an export names it, and takes the id when a file has it", async () => {
+    await importFile(tenant, { ...FILE, fileName: "no-id-first.csv", content: numberOnly });
+    expect(await count(tenant.businessId)).toBe(subset.length);
+    expect(await keyOf(tenant.businessId)).toBe(`#${subset[0].number}`);
+
+    const withId = await importFile(tenant, { ...FILE, fileName: "with-id.csv", content: withIds });
+    expect(withId.summary.imported).toMatchObject({ created: 0, updated: subset.length });
+    expect(await count(tenant.businessId)).toBe(subset.length); //  not twice the orders
+    expect(await keyOf(tenant.businessId)).toBe(subset[0].id); //   the id replaces the number as the key
+
+    // Rolling that import back puts the number key back, as it was.
+    await rollback(tenant, withId.importId);
+    expect(await keyOf(tenant.businessId)).toBe(`#${subset[0].number}`);
+    expect(await count(tenant.businessId)).toBe(subset.length);
+
+    await importFile(tenant, { ...FILE, fileName: "with-id-again.csv", content: withIds });
+    await importFile(tenant, { ...FILE, fileName: "no-id-again.csv", content: numberOnly });
+    expect(await count(tenant.businessId)).toBe(subset.length); //  still once each, in either order
+    expect(await keyOf(tenant.businessId)).toBe(subset[0].id); //   and the id is not given back up
+  });
+});
+
+describe("exports that are not as tidy as the generated one", () => {
+  it("keeps an order together when its id is filled on only the first of its rows", async () => {
+    const tenant = await createTenant("shopify-first-row-id");
+    try {
+      const subset = orders.slice(0, 150);
+      const result = await importFile(tenant, { ...FILE, fileName: "first-row-ids.csv", content: blankOnLaterRows(shopifyCsv(subset), "Id", "Name") });
+      expect(result.summary.imported).toMatchObject({ created: subset.length, updated: 0 });
+      expect(result.summary.imported?.problems).toBeUndefined();
+      expect(await db.order.count({ where: { businessId: tenant.businessId } })).toBe(subset.length); // no phantom orders
+      expect(await db.orderItem.count({ where: { order: { businessId: tenant.businessId } } })).toBe(subset.reduce((n, o) => n + o.lines.length, 0));
+    } finally {
+      await tenant.dispose();
+    }
+  });
+
+  it("loses no line item when an order's rows are far apart in the file (here, in different chunks)", async () => {
+    const tenant = await createTenant("shopify-scattered");
+    try {
+      const multi = orders.find((order) => order.lines.length >= 2)!;
+      const scattered = moveLaterRowsToEnd(csv, "Name", `#${multi.number}`);
+      await importFile(tenant, { ...FILE, fileName: "scattered.csv", content: scattered });
+      const stored = await db.order.findFirstOrThrow({ where: { businessId: tenant.businessId, orderNumber: `#${multi.number}` }, include: { items: true } });
+      expect(stored.items).toHaveLength(multi.lines.length);
+      expect(await db.order.count({ where: { businessId: tenant.businessId } })).toBe(orders.length);
+      expect(await db.orderItem.count({ where: { order: { businessId: tenant.businessId } } })).toBe(orders.reduce((n, o) => n + o.lines.length, 0));
+    } finally {
+      await tenant.dispose();
+    }
+  });
+
+  it("is safe to run again after a restart: what the first attempt committed is taken back, nothing is added twice", async () => {
+    const tenant = await createTenant("shopify-restart");
+    try {
+      const subset = orders.slice(0, 200);
+      const run = await importFile(tenant, { ...FILE, fileName: "restart.csv", content: shopifyCsv(subset) });
+      const before = await totals(tenant.businessId);
+      await runImport(run.importId); // what the worker does after a crash: the same import again, its first attempt's rows already in
+      expect(await totals(tenant.businessId)).toEqual(before);
+      const again = await db.import.findUniqueOrThrow({ where: { id: run.importId } });
+      expect(again.newCount).toBe(subset.length); // counted from a clean start, not as "already there"
+      expect(again.updatedCount).toBe(0);
+    } finally {
+      await tenant.dispose();
+    }
+  });
+});
+
+describe("rolling imports back in the wrong order", () => {
+  it("refuses while a later import has changed the same orders, and allows it once that one is undone", async () => {
+    const tenant = await createTenant("rollback-order");
+    try {
+      const subset = orders.slice(0, 60);
+      const a = await importFile(tenant, { ...FILE, fileName: "a.csv", content: shopifyCsv(subset) });
+      const b = await importFile(tenant, {
+        ...FILE,
+        fileName: "b.csv",
+        content: shopifyCsv(subset.map((order, i) => (i < 10 ? { ...order, financialStatus: "refunded" as const, refunded: order.total } : order))),
+        strategy: "update_existing",
+      });
+      const before = await totals(tenant.businessId);
+
+      await expect(rollback(tenant, a.importId)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("b.csv") });
+      expect(await totals(tenant.businessId)).toEqual(before); // nothing was undone
+      expect((await db.import.findUniqueOrThrow({ where: { id: a.importId } })).status).toBe("complete");
+
+      await rollback(tenant, b.importId);
+      await rollback(tenant, a.importId);
+      expect(await db.order.count({ where: { businessId: tenant.businessId } })).toBe(0);
+    } finally {
+      await tenant.dispose();
+    }
+  });
+
+  it("lets an import be rolled back when the later ones touched different orders", async () => {
+    const tenant = await createTenant("rollback-independent");
+    try {
+      const a = await importFile(tenant, { ...FILE, fileName: "first-half.csv", content: shopifyCsv(orders.slice(0, 30)) });
+      await importFile(tenant, { ...FILE, fileName: "second-half.csv", content: shopifyCsv(orders.slice(30, 60)) });
+      await rollback(tenant, a.importId);
+      expect(await db.order.count({ where: { businessId: tenant.businessId } })).toBe(30); // the second file's orders are still there
+    } finally {
+      await tenant.dispose();
+    }
   });
 });

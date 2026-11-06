@@ -112,7 +112,7 @@ export const NAV: NavItem[] = [
       {
         path: "/marketing/meta-ads",
         title: "Meta Ads",
-        description: "Spend, reach and conversions from Meta campaigns.",
+        description: "Spend, clicks and the purchases Meta reports, by campaign.",
         requires: ["meta_ads"],
         unlocks: [
           "Spend, impressions, clicks, CTR, CPC and CPM",
@@ -123,7 +123,7 @@ export const NAV: NavItem[] = [
       {
         path: "/marketing/google-ads",
         title: "Google Ads",
-        description: "Spend, clicks and conversions from Google campaigns.",
+        description: "Spend, clicks and the conversions Google reports, by campaign.",
         requires: ["google_ads"],
         unlocks: [
           "Spend, clicks, CTR and CPC",

@@ -3,7 +3,7 @@
 import { Check, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { Notice } from "@/components/ui/Notice";
 import { isFinished, isWorking, type DefinitionSummary, type HistoryRow, type ImportState, type SourceCard, type StoredMapping } from "@/lib/imports/state";
@@ -86,7 +86,14 @@ export type ImportWizardProps = {
 
 export function ImportWizard(props: ImportWizardProps) {
   const router = useRouter();
-  const [state, setState] = useState<ImportState | null>(props.initialState);
+  const [state, setStateRaw] = useState<ImportState | null>(props.initialState);
+  // Counts every change made to the import on this screen (a response to something the person did, a poll, starting over),
+  // so a slower, older answer can tell that it has been overtaken.
+  const changes = useRef(0);
+  const setState = useCallback((next: ImportState | null) => {
+    changes.current += 1;
+    setStateRaw(next);
+  }, []);
   const [selection, setSelection] = useState<Selection>(props.initialSelection);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -98,15 +105,19 @@ export function ImportWizard(props: ImportWizardProps) {
   const target = resolveTarget(selection);
 
   // A wizard that opens on an import was handed the server's copy as of the page render, which can be a moment behind if
-  // the person already pressed something while the page was loading (the upload hands over to a new page). Ask again.
+  // the person already pressed something while the page was loading (the upload hands over to a new page). Ask again,
+  // and use the answer only if nothing has happened on this screen since asking: an answer that was slow to come back
+  // can be older than a response the person has already seen (validation queued, say), and must not put the screen back.
   const openId = props.initialState?.id ?? null;
   useEffect(() => {
     if (!openId) return;
+    const asked = changes.current;
     let superseded = false;
     importApi
       .get(openId)
       .then((latest) => {
-        if (!superseded) setState((current) => (current && current.id === latest.id ? latest : current));
+        if (superseded || changes.current !== asked) return;
+        setStateRaw((current) => (current && current.id === latest.id ? latest : current));
       })
       .catch(() => undefined);
     return () => {
@@ -144,7 +155,7 @@ export function ImportWizard(props: ImportWizardProps) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [working, workingId, router]);
+  }, [working, workingId, router, setState]);
 
   // When the screen changes, move keyboard and screen-reader focus to its heading. A wizard that opens on an
   // import (after an upload, or a link to one) does the same; a fresh one leaves focus where it is.
@@ -193,9 +204,9 @@ export function ImportWizard(props: ImportWizardProps) {
 
   const actions = {
     uploaded: (next: ImportState) => {
-      // Show it straight away; the URL change makes the page re-render with the server's copy of the same import.
-      setState(next);
-      setUploading(false);
+      // The URL names the open import, so the page re-renders for it and mounts a fresh wizard on the server's copy.
+      // Nothing is shown here in the meantime: the upload screen keeps saying it is reading the file, so there is no
+      // screen about to be replaced that the person could press something on (an answer to that would be lost).
       router.replace(`/data/import-center?import=${next.id}`, { scroll: false });
     },
     reread: (edit: { headerRow?: number; sheetName?: string }) =>

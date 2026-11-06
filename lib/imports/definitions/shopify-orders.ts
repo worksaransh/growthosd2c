@@ -68,6 +68,8 @@ export type OrderItemDraft = { sku: string | null; title: string | null; quantit
 export type OrderDraft = {
   /** What identifies the order in Shopify: its numeric id when the export has one, else its number. */
   key: string;
+  /** The key is the order's own id, not its number (an id outlives a change to the order-number prefix). */
+  idKnown: boolean;
   orderNumber: string;
   firstRow: number;
   customerKey: string | null;
@@ -113,21 +115,35 @@ const moment = (record: MappedRecord, key: string): ParsedDate | null => {
  * Turns rows (one per line item) into orders. Each order-level column is read from the first row of the order that has
  * it, so it makes no difference whether Shopify repeated it on every row or only on the first.
  */
-export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { drafts: OrderDraft[]; problems: LoadProblem[] } {
+/** An id that Excel has turned into scientific notation ("5.1E+12") has lost its digits and would merge many orders into one. */
+const MANGLED_ID = /^[\d.,]+e[+-]?\d+$/i;
+
+/** Line items from rows that had no order-level columns, so they can only be added to an order loaded from other rows. */
+export type LooseRows = { orderNumber: string; items: OrderItemDraft[]; problem: LoadProblem };
+
+export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { drafts: OrderDraft[]; problems: LoadProblem[]; loose: LooseRows[] } {
+  // Rows belong together by the order NUMBER, which every row carries; the id may be filled on only some of an order's rows.
   const groups = new Map<string, NormalizeRow[]>();
   for (const row of rows) {
-    const key = text(row.record, "order_id") ?? text(row.record, "order_name");
-    if (!key) continue;
-    const group = groups.get(key);
+    const name = cleanText(text(row.record, "order_name")) ?? cleanText(text(row.record, "order_id"));
+    if (!name) continue;
+    const group = groups.get(name);
     if (group) group.push(row);
-    else groups.set(key, [row]);
+    else groups.set(name, [row]);
   }
 
   const drafts: OrderDraft[] = [];
   const problems: LoadProblem[] = [];
+  const loose: LooseRows[] = [];
+  const usedKeys = new Set<string>();
 
-  for (const [key, group] of groups) {
+  for (const [name, group] of groups) {
     const firstRow = group[0].rowNumber;
+    const idText = group.map(({ record }) => cleanText(text(record, "order_id"))).find((value) => value !== null) ?? null;
+    // The order's own id when the file has a usable one that no other order in it has, else its number.
+    const idKnown = idText !== null && !MANGLED_ID.test(idText) && !usedKeys.has(idText);
+    const key = idKnown ? idText : name;
+    usedKeys.add(key);
     const pick = <T>(read: (record: MappedRecord) => T | null): T | null => {
       for (const { record } of group) {
         const value = read(record);
@@ -137,12 +153,6 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
     };
     const pickText = (field: string) => pick((record) => cleanText(text(record, field)));
     const pickMoney = (field: string) => pick((record) => money(record, field));
-
-    const created = pick((record) => moment(record, "created_at"));
-    if (!created) {
-      problems.push({ row: firstRow, message: `Order ${key} has no order date on any of its rows, so it was left out.` });
-      continue;
-    }
 
     const items: OrderItemDraft[] = [];
     for (const { record } of group) {
@@ -154,6 +164,16 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
       const discountAmount = money(record, "item_discount") ?? 0;
       if (title === null && sku === null && unitPrice === 0) continue; // a row that only carries order-level columns
       items.push({ sku, title, quantity, unitPrice, discountAmount, total: round2(unitPrice * quantity - discountAmount) });
+    }
+
+    const created = pick((record) => moment(record, "created_at"));
+    if (!created) {
+      const problem = { row: firstRow, message: `Order ${key} has no order date on any of its rows, so it was left out.` };
+      problems.push(problem);
+      // Rows that carry no order-level columns at all may be the rest of an order whose first rows were loaded in an earlier
+      // chunk (the file wasn't in order); the loader decides, and takes the problem back if so.
+      if (items.length > 0) loose.push({ orderNumber: name, items, problem });
+      continue;
     }
     if (items.length === 0) {
       problems.push({ row: firstRow, message: `Order ${key} has no line items, so it was left out.` });
@@ -171,7 +191,8 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
 
     drafts.push({
       key,
-      orderNumber: pickText("order_name") ?? key,
+      idKnown,
+      orderNumber: pickText("order_name") ?? name,
       firstRow,
       customerKey: customerKeyOf(email, phone),
       email: email?.toLowerCase() ?? null,
@@ -199,7 +220,7 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
       items,
     });
   }
-  return { drafts, problems };
+  return { drafts, problems, loose };
 }
 
 // ── Loading ────────────────────────────────────────────────────────────────────────────────────
@@ -229,8 +250,8 @@ function orderData(draft: OrderDraft, customerId: string | null) {
   };
 }
 
-const itemRows = (draft: OrderDraft, orderId: string) =>
-  draft.items.map((item) => ({
+const itemRowsOf = (items: OrderItemDraft[], orderId: string) =>
+  items.map((item) => ({
     orderId,
     sku: item.sku,
     title: item.title,
@@ -239,10 +260,41 @@ const itemRows = (draft: OrderDraft, orderId: string) =>
     discountAmount: item.discountAmount,
     total: item.total,
   }));
+const itemRows = (draft: OrderDraft, orderId: string) => itemRowsOf(draft.items, orderId);
+
+type StoredOrder = Prisma.OrderGetPayload<{ include: { items: true } }>;
+
+/**
+ * Rows with no order-level columns (they were far from the order's first rows, in another chunk) add their lines to the order
+ * this import already loaded; or, for an order that existed before and is being skipped, are skipped with it. Either way the
+ * "no order date" problem raised for them is taken back, because they were never a separate order.
+ */
+async function attachLooseRows(ctx: NormalizeContext, loose: LooseRows[], problems: LoadProblem[]): Promise<void> {
+  if (loose.length === 0) return;
+  const { tx, businessId, importId, strategy } = ctx;
+  const found = await tx.order.findMany({
+    where: { businessId, orderNumber: { in: [...new Set(loose.map((rows) => rows.orderNumber))] } },
+    select: { id: true, orderNumber: true, createdByImportId: true, updatedByImportId: true },
+  });
+  const mine = new Map(found.filter((order) => order.createdByImportId === importId || order.updatedByImportId === importId).map((order) => [order.orderNumber, order.id]));
+  const earlier = new Set(found.map((order) => order.orderNumber));
+
+  const lines: ReturnType<typeof itemRowsOf> = [];
+  for (const rows of loose) {
+    const orderId = mine.get(rows.orderNumber);
+    const takenBack = orderId !== undefined || (strategy === "skip_existing" && earlier.has(rows.orderNumber));
+    if (!takenBack) continue;
+    if (orderId !== undefined) lines.push(...itemRowsOf(rows.items, orderId));
+    const at = problems.indexOf(rows.problem);
+    if (at >= 0) problems.splice(at, 1);
+  }
+  if (lines.length > 0) await tx.orderItem.createMany({ data: lines });
+}
 
 export async function loadOrders(ctx: NormalizeContext, rows: NormalizeRow[]): Promise<NormalizeResult> {
   const { tx, businessId, importId, strategy } = ctx;
-  const { drafts, problems } = buildOrderDrafts(rows, ctx.timeZone);
+  const { drafts, problems, loose } = buildOrderDrafts(rows, ctx.timeZone);
+  await attachLooseRows(ctx, loose, problems);
   const result: NormalizeResult = { created: 0, updated: 0, skipped: problems.length, problems };
   if (drafts.length === 0) return result;
   const ledger = new Ledger(tx, importId);
@@ -295,12 +347,32 @@ export async function loadOrders(ctx: NormalizeContext, rows: NormalizeRow[]): P
   }
 
   // Orders: new ones are inserted together, existing ones are updated (with a before-image) or left alone.
-  const existing = new Map(
+  const existing = new Map<string, StoredOrder>(
     (await tx.order.findMany({ where: { businessId, shopifyOrderId: { in: drafts.map((draft) => draft.key) } }, include: { items: true } })).map((order) => [
       order.shopifyOrderId,
       order,
     ]),
   );
+
+  // One export names an order by its id and another, without that column, by its number. Match those up by number rather
+  // than store the same order twice (which would double its revenue).
+  const unmatched = drafts.filter((draft) => !existing.has(draft.key));
+  if (unmatched.length > 0) {
+    const claimed = new Set([...existing.values()].map((order) => order.id));
+    const byNumber = new Map<string, StoredOrder[]>();
+    const numbers = [...new Set(unmatched.map((draft) => draft.orderNumber))];
+    for (const order of await tx.order.findMany({ where: { businessId, orderNumber: { in: numbers } }, include: { items: true } })) {
+      byNumber.set(order.orderNumber, [...(byNumber.get(order.orderNumber) ?? []), order]);
+    }
+    for (const draft of unmatched) {
+      const same = byNumber.get(draft.orderNumber);
+      // Only when it is unambiguous: one stored order has that number and no other draft has already taken it.
+      if (same?.length === 1 && !claimed.has(same[0].id)) {
+        existing.set(draft.key, same[0]);
+        claimed.add(same[0].id);
+      }
+    }
+  }
 
   const fresh = drafts.filter((draft) => !existing.has(draft.key));
   if (fresh.length > 0) {
@@ -319,7 +391,19 @@ export async function loadOrders(ctx: NormalizeContext, rows: NormalizeRow[]): P
     result.created += created.length;
   }
 
-  const changing = drafts.filter((draft) => existing.has(draft.key));
+  const matched = drafts.filter((draft) => existing.has(draft.key));
+
+  // An order this very import already wrote (its rows weren't next to each other in the file, so they landed in two chunks)
+  // gets the rest of its line items added; replacing the items would drop the ones the first chunk wrote.
+  const continuing = matched.filter((draft) => {
+    const order = existing.get(draft.key)!;
+    return order.createdByImportId === importId || order.updatedByImportId === importId;
+  });
+  if (continuing.length > 0) {
+    await tx.orderItem.createMany({ data: continuing.flatMap((draft) => itemRows(draft, existing.get(draft.key)!.id)) });
+  }
+  const changing = matched.filter((draft) => !continuing.includes(draft));
+
   if (strategy === "skip_existing") {
     result.skipped += changing.length;
     return result;
@@ -330,7 +414,12 @@ export async function loadOrders(ctx: NormalizeContext, rows: NormalizeRow[]): P
       const order = existing.get(draft.key)!;
       await tx.order.update({
         where: { id: order.id },
-        data: { updatedByImportId: importId, ...orderData(draft, draft.customerKey ? (customerIds.get(draft.customerKey) ?? null) : order.customerId) },
+        data: {
+          updatedByImportId: importId,
+          ...orderData(draft, draft.customerKey ? (customerIds.get(draft.customerKey) ?? null) : order.customerId),
+          // An id outlives a change to the order-number prefix, so an order first stored by its number takes the id when a later file has it.
+          ...(draft.idKnown && order.shopifyOrderId !== draft.key ? { shopifyOrderId: draft.key } : {}),
+        },
       });
     }
     // Replace the line items of all of them at once rather than one order at a time.

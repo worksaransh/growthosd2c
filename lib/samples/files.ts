@@ -22,6 +22,27 @@ export const SAMPLE_FILES: readonly SampleFile[] = [
     fileName: "SAMPLE-shopify-orders.csv",
     about: "About 1,600 made-up orders over 90 days, in the same columns as Shopify's Export orders file.",
   },
+  {
+    id: "meta-campaigns",
+    source: "meta_ads",
+    reportType: "campaign_performance",
+    fileName: "SAMPLE-meta-campaigns.csv",
+    about: "Daily figures for four made-up campaigns over the same 90 days as the sample orders, as Ads Manager exports them with the Day breakdown.",
+  },
+  {
+    id: "meta-ad-sets",
+    source: "meta_ads",
+    reportType: "ad_set_performance",
+    fileName: "SAMPLE-meta-ad-sets.csv",
+    about: "The same four campaigns split into eight ad sets, one row per ad set and day.",
+  },
+  {
+    id: "google-campaigns",
+    source: "google_ads",
+    reportType: "campaign_performance",
+    fileName: "SAMPLE-google-campaigns.csv",
+    about: "Daily figures for three made-up campaigns over the same 90 days, in Google Ads' campaign report layout (title lines above the header, a totals row below).",
+  },
 ];
 
 export function sampleFileFor(source: string, reportType: string): SampleFile | null {

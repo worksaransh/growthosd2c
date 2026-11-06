@@ -4,6 +4,7 @@
 //
 //   npm run db:reset-password -- you@example.com              type a new one at a hidden prompt
 //   npm run db:reset-password -- you@example.com --generate   set a random one and show it once
+//   npm run db:reset-password -- you@example.com --clear-two-step   also turn off two-step sign-in (lost phone and recovery codes)
 import { randomInt } from "node:crypto";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
@@ -54,8 +55,9 @@ async function readNewPassword(email) {
 async function main() {
   const args = process.argv.slice(2);
   const generate = args.includes("--generate");
+  const clearTwoStep = args.includes("--clear-two-step");
   const email = (args.find((arg) => !arg.startsWith("--")) ?? process.env.SEED_ADMIN_EMAIL ?? "").trim().toLowerCase();
-  if (!email) throw new Error("Usage: npm run db:reset-password -- <email> [--generate]");
+  if (!email) throw new Error("Usage: npm run db:reset-password -- <email> [--generate] [--clear-two-step]");
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set (run via npm, which loads .env).");
   // Passwords are only typed at, or shown on, a real terminal: never into a pipe or a captured log.
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("Run this in an interactive terminal.");
@@ -73,6 +75,13 @@ async function main() {
       email,
     ]);
     console.log(`Password updated for ${email}.`);
+    if (clearTwoStep) {
+      // The way back in for someone who lost both their phone and their recovery codes (an Owner is the only person who could reset
+      // another Owner, so a business with one Owner would otherwise have no way in). They set the app up again after signing in.
+      await client.query("UPDATE users SET two_step_secret = NULL, two_step_enabled_at = NULL, two_step_last_step = NULL WHERE email = $1", [email]);
+      await client.query("DELETE FROM recovery_codes WHERE user_id = (SELECT id FROM users WHERE email = $1)", [email]);
+      console.log(`Two-step sign-in turned off for ${email}.`);
+    }
     if (generate) console.log(`New password (shown once, copy it now):\n\n  ${password}\n`);
   } finally {
     await client.end();

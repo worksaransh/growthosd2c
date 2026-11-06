@@ -2,9 +2,10 @@
 // of what is known about the account, so it can be tested without a database; `checkSignIn` gathers those facts,
 // asks it, and then does what the answer needs (count a failure, consume a code, note the sign-in).
 import bcrypt from "bcryptjs";
+import { Prisma } from "@/generated/prisma/client";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { MAX_FAILED_SIGN_INS, afterFailure, lockState } from "./lockout";
+import { MAX_FAILED_SIGN_INS, lockState, pauseEnd } from "./lockout";
 import { hashRecoveryCode, looksLikeRecoveryCode } from "./recovery-codes";
 import { open } from "./secret-box";
 import { verifyTotp } from "./totp";
@@ -76,18 +77,52 @@ export type SignInResult =
   | { ok: true; user: SignedInUser }
   | { ok: false; reason: "invalid" | "two_step_required" | "invalid_code" | "locked" };
 
+/**
+ * Takes one of the account's tries, in one database statement, BEFORE the password or the code is looked at. Judging the
+ * pause from a reading taken earlier let a burst of parallel guesses all find the account "not paused yet", so every one of
+ * them was checked; now only as many get through as the account has tries left, and the rest are refused as paused. The try
+ * is counted as a wrong one until it turns out otherwise (see giveBackAttempt and the success path).
+ */
+async function claimAttempt(userId: string, now: Date): Promise<{ claimed: false } | { claimed: true; failedSignIns: number; pauseEnds: Date }> {
+  const pauseEnds = pauseEnd(now);
+  const rows = await db.$queryRaw<{ failed_sign_ins: number }[]>(Prisma.sql`
+    UPDATE users
+    SET failed_sign_ins = failed_sign_ins + 1,
+        locked_until = CASE WHEN failed_sign_ins + 1 >= ${MAX_FAILED_SIGN_INS} THEN ${pauseEnds} ELSE locked_until END
+    WHERE id = ${userId} AND (locked_until IS NULL OR locked_until <= ${now})
+    RETURNING failed_sign_ins`);
+  return rows.length === 0 ? { claimed: false } : { claimed: true, failedSignIns: Number(rows[0].failed_sign_ins), pauseEnds };
+}
+
+/** The password was right and the code simply hasn't been asked for yet, which is not a wrong try: undo the count (and the pause it started). */
+async function giveBackAttempt(userId: string, pauseEnds: Date): Promise<void> {
+  await db.$executeRaw(Prisma.sql`
+    UPDATE users
+    SET failed_sign_ins = GREATEST(failed_sign_ins - 1, 0),
+        locked_until = CASE WHEN locked_until = ${pauseEnds} THEN NULL ELSE locked_until END
+    WHERE id = ${userId}`);
+}
+
 export async function checkSignIn(input: { email: string; password: string; code?: string | null }, now = new Date()): Promise<SignInResult> {
   const account = await db.user.findUnique({
     where: { email: input.email.trim().toLowerCase() },
     include: { recoveryCodes: { where: { usedAt: null }, select: { codeHash: true } } },
   });
+
+  // A disabled account isn't counted (nothing to protect, and it would show the account exists); an unknown one has nothing to count.
+  let claim: { failedSignIns: number; pauseEnds: Date } | null = null;
+  if (account?.isActive) {
+    const taken = await claimAttempt(account.id, now);
+    if (!taken.claimed) return { ok: false, reason: "locked" };
+    claim = taken;
+  }
   const passwordOk = await bcrypt.compare(input.password, account?.passwordHash ?? DUMMY_HASH);
 
   const decision = decideSignIn(
     account && {
       isActive: account.isActive,
       failedSignIns: account.failedSignIns,
-      lockedUntil: account.lockedUntil,
+      lockedUntil: null, // the pause was decided by claiming the try, atomically; the reading above may be stale
       twoStepSecret: account.twoStepSecret,
       twoStepEnabledAt: account.twoStepEnabledAt,
       twoStepLastStep: account.twoStepLastStep,
@@ -103,53 +138,41 @@ export async function checkSignIn(input: { email: string; password: string; code
   switch (decision.outcome) {
     case "invalid":
     case "invalid_code":
-      // A disabled account isn't counted (nothing to protect, and it would show the account exists).
-      if (account.isActive) await registerFailure(account.id, now);
+      // Already counted when the try was taken. Said once, when this try is the one that starts the pause; the single tries
+      // allowed after it each re-pause the account without a new entry.
+      if (claim && claim.failedSignIns === MAX_FAILED_SIGN_INS) {
+        await recordAudit(db, { userId: account.id, action: "user.locked", entity: "user", entityId: account.id, after: { email: account.email, until: claim.pauseEnds.toISOString() } });
+      }
       return { ok: false, reason: decision.outcome };
 
     case "locked":
+      return { ok: false, reason: "locked" };
+
     case "two_step_required":
-      return { ok: false, reason: decision.outcome };
+      if (claim) await giveBackAttempt(account.id, claim.pauseEnds);
+      return { ok: false, reason: "two_step_required" };
 
     case "signed_in": {
-      // A code can only be used once: whoever consumes it first wins, so two requests can't both sign in with it.
+      // A code can only be used once: whoever consumes it first wins, so two requests can't both sign in with it. The loser
+      // stays counted as a wrong try.
       if (decision.usedStep !== null) {
         const taken = await db.user.updateMany({
           where: { id: account.id, OR: [{ twoStepLastStep: null }, { twoStepLastStep: { lt: decision.usedStep } }] },
           data: { twoStepLastStep: decision.usedStep },
         });
-        if (taken.count === 0) {
-          await registerFailure(account.id, now);
-          return { ok: false, reason: "invalid_code" };
-        }
+        if (taken.count === 0) return { ok: false, reason: "invalid_code" };
       }
       if (decision.usedRecoveryCode !== null) {
         const taken = await db.recoveryCode.updateMany({
           where: { userId: account.id, codeHash: decision.usedRecoveryCode, usedAt: null },
           data: { usedAt: now },
         });
-        if (taken.count === 0) {
-          await registerFailure(account.id, now);
-          return { ok: false, reason: "invalid_code" };
-        }
+        if (taken.count === 0) return { ok: false, reason: "invalid_code" };
         await recordAudit(db, { userId: account.id, action: "user.recovery_code_used", entity: "user", entityId: account.id, after: { email: account.email } });
       }
 
       await db.user.update({ where: { id: account.id }, data: { failedSignIns: 0, lockedUntil: null, lastLoginAt: now } });
       return { ok: true, user: { id: account.id, email: account.email, name: account.name, businessId: account.businessId, sessionVersion: account.sessionVersion } };
     }
-  }
-}
-
-async function registerFailure(userId: string, now: Date): Promise<void> {
-  // Increment in the database rather than writing a count read earlier, so attempts made at the same moment all count.
-  const updated = await db.user.update({ where: { id: userId }, data: { failedSignIns: { increment: 1 } }, select: { email: true, failedSignIns: true } });
-
-  const { lockedUntil } = afterFailure(updated.failedSignIns - 1, now);
-  if (!lockedUntil) return;
-  await db.user.update({ where: { id: userId }, data: { lockedUntil } });
-  // Said once, when the pause starts; the single tries allowed after it each re-pause the account without a new entry.
-  if (updated.failedSignIns === MAX_FAILED_SIGN_INS) {
-    await recordAudit(db, { userId, action: "user.locked", entity: "user", entityId: userId, after: { email: updated.email, until: lockedUntil.toISOString() } });
   }
 }

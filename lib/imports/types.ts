@@ -122,6 +122,12 @@ export type ImportDefinition = {
   rowKey?: string[];
   /** Rows sharing these values are normalized together (e.g. an order's line items). */
   groupKey?: string[];
+  /**
+   * Checks a record once its fields have been read, for rules that span fields (a row covering a whole date range
+   * instead of one day, an amount in another currency). Whatever it returns is reported against the row. It may also
+   * fill in a field that can be worked out from the others.
+   */
+  checkRecord?: (record: MappedRecord) => RowIssue[];
   normalize?: (ctx: NormalizeContext, rows: NormalizeRow[]) => Promise<NormalizeResult>;
   /** Undo `normalize` for one import. Without it only raw rows are removed. */
   rollback?: (ctx: { tx: Prisma.TransactionClient; businessId: string; importId: string }) => Promise<void>;

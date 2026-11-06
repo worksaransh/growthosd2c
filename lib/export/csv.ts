@@ -2,7 +2,7 @@
 // percentage points (12.34 for 12.34%) with "(%)" in the heading, since a CSV has no cell formats to say so.
 import { csvLine } from "@/lib/imports/csv-out";
 import { evaluateTemplate } from "./formula";
-import type { Cell, ColumnKind, ExportColumn, ExportSheet } from "./types";
+import type { Cell, ColumnKind, ExportColumn, ExportDocument, ExportSheet } from "./types";
 
 /** A date or time as wall-clock text in the business's timezone. */
 export function localText(date: Date, timeZone: string, withTime: boolean): string {
@@ -44,12 +44,21 @@ export function totalsOf(sheet: ExportSheet): Record<string, Cell> {
   return totals;
 }
 
-export function sheetToCsv(sheet: ExportSheet, timeZone: string): string {
+/**
+ * The sheet as CSV. The notes (what this is, which period, how complete the data is, whether any of it is sample data) go
+ * below the table after a blank line, so they travel with the numbers: a CSV has no second sheet to hold them, and a
+ * download of made-up figures must not look like the real thing.
+ */
+export function sheetToCsv(sheet: ExportSheet, timeZone: string, notes: ExportDocument["notes"] = []): string {
   const lines = [csvLine(sheet.columns.map(headingOf))];
   for (const row of sheet.rows) lines.push(csvLine(sheet.columns.map((column) => formatCell(row[column.key] ?? null, column.kind, timeZone))));
   if (sheet.totals) {
     const totals = totalsOf(sheet);
     lines.push(csvLine(sheet.columns.map((column, index) => (index === 0 && !(column.key in totals) ? "Total" : formatCell(totals[column.key] ?? null, column.kind, timeZone)))));
+  }
+  if (notes.length > 0) {
+    lines.push(csvLine([]), csvLine(["About this export"]));
+    for (const [label, value] of notes) lines.push(csvLine([label, value]));
   }
   // The byte-order mark makes Excel open the file as UTF-8 (so ₹ and Indian names survive).
   return "﻿" + lines.join("");

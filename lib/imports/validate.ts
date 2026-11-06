@@ -14,7 +14,7 @@ import { isBlank, parseBoolean, parseNumber, parsePercent } from "./values";
 
 // Exports end with a totals row ("Total", "Results from 12 campaigns"). It is not data, and
 // importing it would double every figure, so it is skipped and reported.
-const SUMMARY_LABEL = /^(?:grand\s+)?totals?(?:\s+of\b.*)?:?$|^results?\s+from\b|^sub-?totals?\b/i;
+const SUMMARY_LABEL = /^(?:grand\s+)?totals?(?:\s+of\b.*)?:?$|^totals?\s*:\s*\S|^results?\s+from\b|^sub-?totals?\b/i;
 
 export function looksLikeSummaryRow(cells: string[]): boolean {
   const first = cells.find((cell) => !isBlank(cell));
@@ -119,6 +119,7 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
         issues.push({ code: "negative_value", severity: "warning", field: field.key, message: `${field.label} is negative`, value: raw.trim().slice(0, 80) });
       }
     }
+    if (ctx.def?.checkRecord) issues.push(...ctx.def.checkRecord(record));
     return { kind: "row", record, issues };
   };
 }

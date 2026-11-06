@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOCK_MINUTES, MAX_FAILED_SIGN_INS, afterFailure, lockState } from "./lockout";
+import { LOCK_MINUTES, MAX_FAILED_SIGN_INS, afterFailure, lockState, pauseEnd } from "./lockout";
 
 const now = new Date("2026-11-05T10:00:00Z");
 const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
@@ -31,5 +31,12 @@ describe("lockState", () => {
     expect(lockState(inMinutes(15), now)).toEqual({ locked: true, minutes: 15 });
     expect(lockState(new Date(now.getTime() + 61_000), now)).toEqual({ locked: true, minutes: 2 });
     expect(lockState(new Date(now.getTime() + 1_000), now)).toEqual({ locked: true, minutes: 1 });
+  });
+});
+
+describe("pauseEnd", () => {
+  it("is the pause length after the moment it starts, and agrees with afterFailure", () => {
+    expect(pauseEnd(now)).toEqual(inMinutes(LOCK_MINUTES));
+    expect(afterFailure(MAX_FAILED_SIGN_INS - 1, now).lockedUntil).toEqual(pauseEnd(now));
   });
 });

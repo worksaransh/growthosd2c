@@ -46,9 +46,16 @@ export function UploadStep({ target, limits, onUploaded, onBack }: UploadStepPro
   const [sending, setSending] = useState<Sending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const handover = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Leaving the page mid-upload stops it, rather than leaving a half-sent file behind.
-  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      if (handover.current) clearTimeout(handover.current);
+    },
+    [],
+  );
 
   async function send(file: File) {
     const problem = checkFile(file, limits);
@@ -70,15 +77,22 @@ export function UploadStep({ target, limits, onUploaded, onBack }: UploadStepPro
         signal: abort.signal,
         onProgress: (loaded) => setSending((current) => current && { ...current, loaded }),
       });
+      controller.current = null;
+      // The page is about to be replaced by one that opens this import. Until it is, keep saying the file is being
+      // read; if that never happens, say so rather than leave the person watching a progress bar.
       onUploaded(state);
+      handover.current = setTimeout(() => {
+        setSending(null);
+        setError("The file was uploaded, but opening it is taking too long. Reload this page: the file is kept, and listed under Unfinished imports.");
+      }, 20_000);
+      return;
     } catch (caught) {
       if (!(caught instanceof DOMException && caught.name === "AbortError")) {
         setError(caught instanceof ApiError || caught instanceof Error ? caught.message : "The upload failed. Please try again.");
       }
-    } finally {
-      controller.current = null;
-      setSending(null);
     }
+    controller.current = null;
+    setSending(null);
   }
 
   function onDrop(event: DragEvent<HTMLElement>) {

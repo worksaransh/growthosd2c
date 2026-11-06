@@ -292,7 +292,8 @@ export function salesTruth(orders: readonly SampleOrder[], from: string, to: str
   const gross = money(inRange.reduce((sum, order) => sum + grossOf(order), 0));
   const discounts = money(inRange.reduce((sum, order) => sum + order.discount, 0));
   const cancellations = money(cancelled.reduce((sum, order) => sum + grossOf(order) - order.discount, 0));
-  const refunds = money(net.reduce((sum, order) => sum + order.refunded, 0));
+  // A refund can include the shipping that was charged, which gross never held, so it is counted only up to the items' value after the discount.
+  const refunds = money(net.reduce((sum, order) => sum + Math.min(order.refunded, Math.max(grossOf(order) - order.discount, 0)), 0));
 
   // A customer is new in the period when they had no earlier order that stood; one whose first order was cancelled isn't counted as new until one goes through.
   const firstSeen = new Map<string, string>();

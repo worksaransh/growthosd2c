@@ -47,10 +47,17 @@ export async function getTwoStepStatus(userId: string): Promise<TwoStepStatus> {
   };
 }
 
-/** Makes a secret and keeps it, not yet in force: sign-in only asks for a code once the setup has been confirmed. */
-export async function beginTwoStepSetup(userId: string): Promise<TwoStepSetup> {
+/**
+ * Makes a secret and keeps it, not yet in force: sign-in only asks for a code once the setup has been confirmed. It asks for
+ * the password again, with the same limit on wrong tries as signing in: setting up the app decides who can get into the account
+ * from then on, so someone who has only found a signed-in screen (or a stolen session) must not be able to enrol their own phone.
+ */
+export async function beginTwoStepSetup(userId: string, password: string): Promise<TwoStepSetup> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, twoStepEnabledAt: true } });
   if (user.twoStepEnabledAt) throw new AccessError(409, "Two-step sign-in is already on. Turn it off first if you want to set it up again.");
+
+  const proof = await checkSignIn({ email: user.email, password });
+  if (!proof.ok) throw refusal(proof);
 
   const secret = generateSecret();
   await db.user.update({ where: { id: userId }, data: { twoStepSecret: seal(secret), twoStepLastStep: null } });

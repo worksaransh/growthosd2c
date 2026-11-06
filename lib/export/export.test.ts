@@ -116,6 +116,27 @@ describe("the CSV", () => {
   it("ends with a totals row that agrees with the rows above it", () => {
     expect(rows[4]).toBe("Total,30,3,27,17000.00,1100.00,15900.00,588.89,6.47");
   });
+
+  it("carries the notes below the table, so a sample-data or partial-period warning travels with the numbers", () => {
+    const withNotes = sheetToCsv(sheet, "Asia/Kolkata", [
+      ["Sample data", "2 of the imports behind this are sample data, not real figures."],
+      ["Orders imported", "2026-10-01 to 2026-10-31, except 2026-10-10 to 2026-10-12. Nothing is imported for 2026-10-10, so the figures are partial."],
+    ])
+      .replace(/^﻿/, "")
+      .trim()
+      .split("\r\n");
+    expect(withNotes.slice(0, 5)).toEqual(rows); //                          the table is unchanged
+    expect(withNotes.slice(5)).toEqual([
+      "",
+      "About this export",
+      'Sample data,"2 of the imports behind this are sample data, not real figures."',
+      'Orders imported,"2026-10-01 to 2026-10-31, except 2026-10-10 to 2026-10-12. Nothing is imported for 2026-10-10, so the figures are partial."',
+    ]);
+  });
+
+  it("writes no notes block when there are none", () => {
+    expect(sheetToCsv(sheet, "Asia/Kolkata", [])).not.toContain("About this export");
+  });
 });
 
 // ── The workbook: read it back and run every formula ──────────────────────────────────────────

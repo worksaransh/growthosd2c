@@ -12,9 +12,12 @@ export function lockState(lockedUntil: Date | null, now: Date): LockState {
   return { locked: true, minutes: Math.max(1, Math.ceil((lockedUntil.getTime() - now.getTime()) / 60_000)) };
 }
 
+/** When a pause that starts at `now` ends. */
+export const pauseEnd = (now: Date): Date => new Date(now.getTime() + LOCK_MINUTES * 60_000);
+
 /** What one more failure does to an account that already has `failures` in a row. */
 export function afterFailure(failures: number, now: Date): { failedSignIns: number; lockedUntil: Date | null } {
   const failedSignIns = failures + 1;
-  const lockedUntil = failedSignIns >= MAX_FAILED_SIGN_INS ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null;
+  const lockedUntil = failedSignIns >= MAX_FAILED_SIGN_INS ? pauseEnd(now) : null;
   return { failedSignIns, lockedUntil };
 }

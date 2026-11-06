@@ -31,8 +31,8 @@ async function run<T>(work: (userId: string) => Promise<T>): Promise<ActionResul
   }
 }
 
-export async function startTwoStepSetupAction(): Promise<ActionResult<TwoStepSetup>> {
-  return run((userId) => beginTwoStepSetup(userId));
+export async function startTwoStepSetupAction(form: FormData): Promise<ActionResult<TwoStepSetup>> {
+  return run((userId) => beginTwoStepSetup(userId, text(form?.get("password"))));
 }
 
 export async function confirmTwoStepSetupAction(form: FormData): Promise<ActionResult<{ recoveryCodes: string[] }>> {

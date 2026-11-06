@@ -68,29 +68,43 @@ the rejected rows as a downloadable CSV).
 - Originals are stored under `uploads/` (gitignored; override with `UPLOAD_DIR`). Limits: 200 MB
   for CSV/TSV/TXT (`MAX_UPLOAD_MB`), 50 MB for .xlsx. Old `.xls` files must be re-saved as .xlsx or .csv.
 - Which reports can be *interpreted* (mapped to fields and loaded into the dashboards) depends on
-  the source importers. **Shopify → Orders** exists (the standard "Export orders" CSV, one row per
-  line item); the Meta, Google, Prozo and PayU importers don't yet, so for now those uploads are
+  the source importers. These exist: **Shopify → Orders** (the standard "Export orders" CSV, one row per
+  line item); **Meta Ads → Campaign / Ad set / Ad performance** (Ads Manager export **with the Day
+  breakdown**: a report whose rows each cover a date range is rejected, with instructions, because spend
+  can't be spread across days without inventing it); **Google Ads → Campaign performance** (title lines and
+  a totals row are skipped). The Prozo and PayU importers don't exist yet, so for now those uploads are
   checked and stored but the screen says "No importer for this report yet" and no dashboard uses them.
   Every row an importer loads is written to a ledger, so **Roll back** in Import History puts things back
-  exactly, including orders that an update had changed.
-- No export to hand? The upload step offers **Download a sample file**: about 1,600 made-up orders in
-  Shopify's format, named `SAMPLE-…`. While one is loaded, every screen and export says that some of what
-  it shows is sample data; roll the import back to remove it.
+  exactly, including rows that an update had changed. A roll back is refused while a *later* import has
+  changed any of the same records (it would silently undo that import too): roll the newer one back first.
+  A failed import that had already loaded some records can be rolled back as well, and a restarted import
+  starts by taking back what its first attempt had loaded, so nothing is counted twice.
+- An order is matched by Shopify's order **Id** when the file has it and by its **number** otherwise, and the
+  two are tied together, so exports with and without the Id column don't store an order twice. A campaign,
+  ad set or ad is matched by id or name the same way (two different ids are never merged, even with one name).
+- No export to hand? The upload step offers **Download a sample file** for each report that has an importer:
+  about 1,600 made-up orders in Shopify's format, and made-up Meta and Google reports over the same 90 days,
+  all named `SAMPLE-…`. While one is loaded, every screen and export says that some of what it shows is sample
+  data; roll the import back to remove it.
 
 ## Dashboards, Import and Export buttons
 
-Revenue, Orders, Customers and Products (and the Overview's sales tiles) are live once Shopify orders are
-imported. Each screen has the global date range and comparison from the header, KPI tiles with the change
+Revenue, Orders, Customers and Products are live once Shopify orders are imported, and Meta Ads, Google Ads,
+Channel Performance (spend, MER, CAC, cost per purchase) and Attribution once ad reports are imported; the
+Overview shows both sets of tiles. Each screen has the global date range and comparison from the header, KPI tiles with the change
 against the comparison period and a label for how far to trust each figure (*Actual*, *Calculated*,
-*Partial*), and says plainly when the period is only partly covered by the imported orders. Every formula is
+*Partial*), and says plainly when the period is only partly covered by the imported orders: before the first
+file, after the last, **or in a gap between files** (import January and March, look at February). A change
+against the earlier period is shown only when both periods are fully covered. Every formula is
 written down in [`docs/metric-definitions.md`](docs/metric-definitions.md) and shown under each screen's
 "How this is calculated".
 
 - **Import** (top right of each screen) opens the Import Center for the sources your role may import;
   **Export** offers each dataset as **CSV** or **Excel**. A role only sees the buttons it may use, and the
   server checks again (`/api/export/[dataset]`; downloads are in the activity log).
-- CSV and Excel carry the same rows, a totals row, and an "About this export" sheet (period, definitions, a
-  sample-data warning). In the Excel file, totals and derived columns (net revenue, average order value) are
+- CSV and Excel carry the same rows, a totals row, and an "About this export" block (period, definitions, how far
+  the imported data reaches, a sample-data warning): a sheet in Excel, and below the table in the CSV so it
+  travels with the numbers. Exports of sample data also start `SAMPLE-` in their file name. In the Excel file, totals and derived columns (net revenue, average order value) are
   **live formulas**, so editing a cell recalculates. CSV percentages are percentage points, and cells that
   could be read as formulas by a spreadsheet are defused.
 - A division by nothing shows a dash, never 0 or infinity.
@@ -144,7 +158,13 @@ roles and gets everything they allow together.
   an Owner or Admin can *Reset two-step* for someone who lost their phone, which also ends that person's
   sessions. Five wrong tries in a row (a wrong password, or a wrong code after the right password) pause the
   account for 15 minutes and then allow one try per pause until a sign-in succeeds; an Owner or Admin can
-  *Unlock* it, and `db:reset-password` lifts it too. All of this is in the audit log and the activity feed.
+  *Unlock* it, and `db:reset-password` lifts it too. Each try is taken in the database before the password or
+  code is checked, so a burst of parallel guesses can't all be judged against the same "not paused yet".
+  Setting the app up asks for the password again, so a stolen session can't enrol someone else's phone.
+  Lost the phone and the recovery codes, and no other Owner? `npm run db:reset-password -- you@example.com
+  --clear-two-step` sets a new password and turns two-step off. All of this is in the audit log and the activity feed.
+- Every response carries security headers (`next.config.ts`): no framing by other sites, no content-type
+  sniffing, a trimmed referrer, and HSTS in production. There is no script-source policy yet.
 - Not built yet: emailed reset links and emailing temporary passwords (hand them over yourself), and SMS or
   email codes (they need a sender to be configured; the authenticator app needs nothing). Roles are not per
   business: this app has one.
@@ -170,8 +190,8 @@ roles and gets everything they allow together.
   (parsing, type inference, mapping, validation, the job runner and service layer); a source
   importer is an `ImportDefinition` (in `lib/imports/definitions/`) registered in `lib/imports/registry.ts`.
 - `lib/metrics/` — the metrics: `formulas.ts` (pure arithmetic, each formula readable and tested on its own),
-  `sales.ts` (the SQL), `definitions.ts` (the wording shown on screens and in exports), `kpis.ts` (tiles and
-  how far to trust them). `lib/export/` — one `ExportDocument` becomes a CSV or an Excel workbook with live
+  `sales.ts` and `marketing.ts` (the SQL), `definitions.ts` (the wording shown on screens and in exports),
+  `kpis.ts` and `marketing-kpis.ts` (tiles and how far to trust them). `lib/export/` — one `ExportDocument` becomes a CSV or an Excel workbook with live
   formulas (`csv.ts`, `xlsx.ts`, `formula.ts`, the datasets in `datasets.ts`, who may download what in
   `catalog.ts`). `lib/dashboard/` — what a dashboard screen needs from the request (period, comparison,
   permissions). `lib/samples/` — the made-up sample files and the independent figures they are checked against.

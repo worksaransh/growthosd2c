@@ -1,20 +1,37 @@
 import { Notice } from "@/components/ui/Notice";
 import { formatDay } from "@/features/imports/format";
 import type { DateRange } from "@/lib/date-range";
-import { periodCoverage } from "@/lib/metrics/kpis";
-import type { OrderCoverage } from "@/lib/metrics/sales";
+import { missingSpans, rangeCoverage, type ImportCoverage } from "@/lib/metrics/coverage";
 
-/** Says so when the chosen dates go beyond the orders that were imported, instead of letting a short total pass for a real one. */
-export function PeriodNotice({ range, coverage }: { range: DateRange; coverage: OrderCoverage }) {
-  const state = periodCoverage(range, coverage);
+type Props = {
+  range: DateRange;
+  /** The first and last day that was imported and the days between with nothing imported, or null when nothing has been. */
+  coverage: ImportCoverage;
+  /** What was imported, as the notice names it. */
+  what?: "orders" | "ad figures";
+};
+
+const days = (span: DateRange) => (span.from === span.to ? formatDay(span.from) : `${formatDay(span.from)} to ${formatDay(span.to)}`);
+
+/** Says so when the chosen dates go beyond, or across a gap in, what was imported, instead of letting a short total pass for a real one. */
+export function PeriodNotice({ range, coverage, what = "orders" }: Props) {
+  const state = rangeCoverage(range, coverage);
   if (state === "complete" || !coverage) return null;
-  return state === "none" ? (
-    <Notice tone="info" title="No orders in this period">
-      Orders are imported for {formatDay(coverage.from)} to {formatDay(coverage.to)}. Choose dates in that range, or import more orders.
-    </Notice>
-  ) : (
+  const Subject = what.charAt(0).toUpperCase() + what.slice(1);
+  if (state === "none") {
+    return (
+      <Notice tone="info" title={`No ${what} in this period`}>
+        {Subject} are imported for {formatDay(coverage.from)} to {formatDay(coverage.to)}
+        {coverage.gaps.length > 0 ? `, except ${coverage.gaps.map(days).join(", ")}` : ""}. Choose dates in that range, or import more.
+      </Notice>
+    );
+  }
+  const missing = missingSpans(range, coverage);
+  return (
     <Notice tone="warning" title="Partial period">
-      Orders are imported for {formatDay(coverage.from)} to {formatDay(coverage.to)}, and this period goes beyond them, so the figures cover only part of it.
+      {Subject} are imported for {formatDay(coverage.from)} to {formatDay(coverage.to)}
+      {coverage.gaps.length > 0 ? `, except ${coverage.gaps.map(days).join(", ")}` : ""}. Nothing is imported for {missing.map(days).join(", ")}, so the
+      figures cover only part of this period.
     </Notice>
   );
 }
