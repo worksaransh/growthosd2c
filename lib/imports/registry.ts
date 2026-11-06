@@ -10,6 +10,11 @@ export function listDefinitions(): ImportDefinition[] {
   return DEFINITIONS;
 }
 
+/** The sources with at least one importer that loads records into the dashboards. Files from any other source are only stored. */
+export function sourcesWithImporter(): ReadonlySet<ImportSource> {
+  return new Set(DEFINITIONS.filter((def) => def.normalize).map((def) => def.source));
+}
+
 export function getDefinition(source: ImportSource, reportType: string): ImportDefinition | null {
   return DEFINITIONS.find((def) => def.source === source && def.reportType === reportType) ?? null;
 }

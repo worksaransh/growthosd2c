@@ -23,7 +23,7 @@ import {
   type FixedRangePreset,
   type Filters,
 } from "@/lib/date-range";
-import { findModule } from "@/lib/nav";
+import { findModule, hidesFilters } from "@/lib/nav";
 import { useFilterNavigation } from "./FilterNavigation";
 
 const TRIGGER =
@@ -172,8 +172,7 @@ export function FilterBar({ timezone, fyStartMonth }: Scope) {
   const searchParams = useSearchParams();
   const { navigate } = useFilterNavigation();
 
-  const appModule = findModule(pathname);
-  if (!appModule || appModule.noFilters) return null;
+  if (hidesFilters(findModule(pathname))) return null;
 
   const filters = parseFilters(Object.fromEntries(searchParams.entries()));
   const scope: Scope = { timezone, fyStartMonth };

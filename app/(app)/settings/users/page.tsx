@@ -1,3 +1,6 @@
+import { UserPlus } from "lucide-react";
+import Link from "next/link";
+import { buttonClasses } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { UsersPanel } from "@/features/access/UsersPanel";
@@ -17,7 +20,16 @@ export default async function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Users" description={appModule?.description} />
+      <PageHeader
+        title="Users"
+        description={appModule?.description}
+        actions={
+          <Link href="/settings/team" className={buttonClasses("secondary")}>
+            <UserPlus size={16} aria-hidden />
+            Add several people
+          </Link>
+        }
+      />
       <UsersPanel
         users={users}
         roles={roles}

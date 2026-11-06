@@ -125,6 +125,27 @@ same unified model first.
   the same records, not merely because it is later. Not fixed, on purpose: turning two-step on or off does not end other
   sessions (JWT sessions have no per-session id, and accepting a client-supplied version would reopen the revocation
   hole), chart zero-fills and the other front-end findings, CI and deployment, PII retention (see the audit's section 9).
+- **2026-11-06 (later)** — On "make it fixed password, also make team build setup, and if any features is missing then
+  mention coming soon but add everything in this dashboard". Read as three things, each an assumption that is easy to
+  change. (1) **Fixed password**: a permanent password for the first admin that isn't typed at the hidden prompt. It
+  lives in `.env.admin` (git-ignored); `npm run db:set-password` applies it and `-- --new <email>` makes a random one,
+  never printed. It is plain text on the machine that runs the app, which is the point (readable, editable), so on a
+  shared or hosted machine delete the file after signing in. (2) **Team setup**: Settings → Team setup adds up to 25
+  people at once and shows a sign-in list (ID, one-time temporary password, role, address), as the earlier "list of id
+  and password and url" asked; each person still gets their own generated password and must choose their own at first
+  sign-in, rather than one shared default password everyone knows. If "team build setup" meant putting the app on a
+  server the team can reach (hosting, a domain, HTTPS), that is **not built and was not started**: say so and it
+  becomes its own piece of work (the audit lists CI and deployment as open). (3) **Coming soon**: every planned
+  screen is in the navigation, and the 24 not built yet carry a "Soon" pill and a Coming soon page (what it will need,
+  what it will show) instead of an "upload to unlock" prompt that couldn't unlock anything. The four added to the
+  plan: Cost Master (under Profitability: product costs, shipping and payment-fee rules, fixed expenses), and
+  Business, Integrations and Activity log (under Settings). Prozo and PayU files can be uploaded and are stored, but
+  have no importer, so the screens that need them say so. Also found, not asked for: the first real file is in. The
+  database shows a real Shopify export (`orders_export_1.csv`, 1,454 rows, 1,229 orders, 13 Jun to 6 Nov) imported into
+  Luxor Office on 2026-11-06 with no rejected rows, so the Shopify mapping holds for at least that file; the figures on
+  the screens still need checking against the store's own reports. **Still open:** who may edit costs once Cost Master exists
+  (a new permission for Finance, or `view.profitability` as now), and whether Integrations means API sync for all five
+  sources or only some.
 
 ## Confirmed Systems in Use
 

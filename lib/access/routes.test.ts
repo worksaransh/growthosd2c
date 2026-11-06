@@ -82,6 +82,19 @@ describe("the navigation each role sees", () => {
     expect(titles).toContain("Inventory");
   });
 
+  it("keeps the screens still to come behind the same permissions the finished ones use", () => {
+    // Cost Master sits with the margins: whoever may see profitability may see it, and nobody else.
+    expect(canOpen(resolvePermissions(["Finance"]), "/profitability/cost-master")).toBe(true);
+    expect(canOpen(resolvePermissions(["Analyst"]), "/profitability/cost-master")).toBe(true);
+    expect(canOpen(resolvePermissions(["Marketing"]), "/profitability/cost-master")).toBe(false);
+    // Team setup, Business, Integrations and the Activity log decide how the business runs: account managers only.
+    for (const path of ["/settings/team", "/settings/business", "/settings/integrations", "/settings/activity"]) {
+      expect(canOpen(resolvePermissions(["Admin"]), path)).toBe(true);
+      expect(canOpen(resolvePermissions(["Finance"]), path)).toBe(false);
+      expect(canOpen(resolvePermissions(["Analyst"]), path)).toBe(false);
+    }
+  });
+
   it("only offers settings to people who can manage accounts", () => {
     const withAdmin = new Set(ALL_PERMISSIONS);
     expect(pathsFor(["Admin"])).toContain("/settings/users");

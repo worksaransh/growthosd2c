@@ -46,6 +46,11 @@ export type AppModule = {
   tool?: boolean;
   /** Hide the date-range and comparison controls: they'd do nothing on this screen. */
   noFilters?: boolean;
+  /**
+   * Planned but not built yet. The sidebar marks it "Soon" and the screen says "Coming soon". A screen is "soon" exactly
+   * when it has no page of its own (a test holds the two together), so building one means deleting this flag.
+   */
+  soon?: boolean;
 };
 
 export type NavLeaf = AppModule & { icon: LucideIcon };
@@ -162,7 +167,22 @@ export const NAV: NavItem[] = [
     icon: TrendingUp,
     children: [
       {
+        path: "/profitability/cost-master",
+        soon: true,
+        title: "Cost Master",
+        description: "Product costs, shipping and payment-fee rules and fixed expenses: the inputs every margin depends on.",
+        tool: true,
+        noFilters: true,
+        unlocks: [
+          "Product cost (COGS) per SKU, typed in or imported",
+          "Shipping and payment-fee rules",
+          "Fixed operating expenses",
+          "Which cost lines are still missing, shown on every margin",
+        ],
+      },
+      {
         path: "/profitability/contribution-margin",
+        soon: true,
         title: "Contribution Margin",
         description: "What is left of revenue after the variable costs of selling it.",
         requires: ["shopify"],
@@ -171,6 +191,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/profitability/product-profitability",
+        soon: true,
         title: "Product Profitability",
         description: "Contribution by product and SKU.",
         requires: ["shopify"],
@@ -179,6 +200,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/profitability/pnl",
+        soon: true,
         title: "P&L",
         description: "Revenue to operating profit, with every line marked actual, estimated or missing.",
         requires: ["shopify"],
@@ -193,6 +215,7 @@ export const NAV: NavItem[] = [
     children: [
       {
         path: "/operations/shipping",
+        soon: true,
         title: "Shipping",
         description: "Shipments, couriers and shipping cost.",
         requires: ["prozo"],
@@ -200,6 +223,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/delivery",
+        soon: true,
         title: "Delivery",
         description: "Delivery performance by courier and region.",
         requires: ["prozo"],
@@ -207,6 +231,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/rto",
+        soon: true,
         title: "RTO",
         description: "Orders returned to origin, and what they cost.",
         requires: ["prozo"],
@@ -219,6 +244,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/ndr",
+        soon: true,
         title: "NDR",
         description: "Failed delivery attempts and how they resolve.",
         requires: ["prozo"],
@@ -226,6 +252,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/returns",
+        soon: true,
         title: "Returns",
         description: "Customer returns and refunds after delivery.",
         requiresAny: ["shopify", "prozo"],
@@ -239,6 +266,7 @@ export const NAV: NavItem[] = [
     children: [
       {
         path: "/inventory/stock-overview",
+        soon: true,
         title: "Stock Overview",
         description: "What is in stock, where, and what it is worth.",
         requires: ["prozo"],
@@ -250,6 +278,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/inventory/sku-analysis",
+        soon: true,
         title: "SKU Analysis",
         description: "Stock cover and movement per SKU.",
         requires: ["prozo", "shopify"],
@@ -257,6 +286,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/inventory/stock-alerts",
+        soon: true,
         title: "Stock Alerts",
         description: "SKUs at risk of running out, and SKUs with too much stock.",
         requires: ["prozo", "shopify"],
@@ -264,6 +294,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/inventory/forecast",
+        soon: true,
         title: "Forecast",
         description: "Projected stockout dates from sales velocity. Estimates, not facts.",
         requires: ["prozo", "shopify"],
@@ -281,6 +312,7 @@ export const NAV: NavItem[] = [
     children: [
       {
         path: "/payments/transactions",
+        soon: true,
         title: "Transactions",
         description: "Every payment attempt and its outcome.",
         requires: ["payu"],
@@ -288,6 +320,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/payments/payment-success",
+        soon: true,
         title: "Payment Success",
         description: "How often payments go through.",
         requires: ["payu"],
@@ -295,6 +328,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/payments/refunds",
+        soon: true,
         title: "Refunds",
         description: "Money refunded to customers.",
         requires: ["payu"],
@@ -302,6 +336,7 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/payments/gateway-fees",
+        soon: true,
         title: "Gateway Fees",
         description: "What the payment gateway charges.",
         requires: ["payu"],
@@ -329,13 +364,16 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/data/data-quality",
+        soon: true,
         title: "Data Quality",
         description: "Missing, duplicate and invalid data found in your imports.",
         tool: true,
         noFilters: true,
+        unlocks: ["Missing, duplicate and invalid values found in each import", "Rows that were skipped, and why", "Columns your exports don't carry yet"],
       },
       {
         path: "/data/reconciliation",
+        soon: true,
         title: "Reconciliation",
         description: "Shopify orders against payments and shipments, with every gap shown rather than hidden.",
         requires: ["shopify"],
@@ -346,18 +384,30 @@ export const NAV: NavItem[] = [
   },
   {
     path: "/reports",
+    soon: true,
     title: "Reports",
     icon: FileText,
     description: "Export daily, marketing, product, inventory and RTO reports.",
     tool: true,
+    unlocks: [
+      "Ready-made daily, marketing, product, inventory and RTO reports",
+      "Any period, downloaded as CSV or Excel",
+      "Each report says which data is missing or incomplete",
+    ],
   },
   {
     path: "/alerts",
+    soon: true,
     title: "Alerts",
     icon: Bell,
     description: "Threshold-based alerts on revenue, spend, RTO, stock and more.",
     tool: true,
     noFilters: true,
+    unlocks: [
+      "Thresholds you set for revenue, ad spend, RTO rate and stock",
+      "An alert in the app when one is crossed",
+      "Plain wording about what changed, never a guess at why",
+    ],
   },
   {
     title: "Settings",
@@ -378,15 +428,62 @@ export const NAV: NavItem[] = [
         noFilters: true,
       },
       {
+        path: "/settings/team",
+        title: "Team setup",
+        description: "Add your whole team at once, then hand out each person's sign-in: ID, temporary password, role and address.",
+        tool: true,
+        noFilters: true,
+      },
+      {
         path: "/settings/roles",
         title: "Roles",
         description: "What each role allows, and custom roles for people who need a different mix.",
         tool: true,
         noFilters: true,
       },
+      {
+        path: "/settings/business",
+        soon: true,
+        title: "Business",
+        description: "Your business name, currency, time zone and the month your financial year starts.",
+        tool: true,
+        noFilters: true,
+        unlocks: [
+          "Business name and currency",
+          "Time zone, which decides where one day ends and the next begins",
+          "Financial-year start month, for year-to-date and quarter ranges",
+        ],
+      },
+      {
+        path: "/settings/integrations",
+        soon: true,
+        title: "Integrations",
+        description: "Connect Shopify, Meta Ads, Google Ads, Prozo and PayU directly, so data arrives without uploading files.",
+        tool: true,
+        noFilters: true,
+        unlocks: [
+          "Scheduled syncs instead of manual uploads",
+          "Which accounts are connected and when each last synced",
+          "Disconnect any time; what was already imported stays",
+        ],
+      },
+      {
+        path: "/settings/activity",
+        soon: true,
+        title: "Activity log",
+        description: "Everything that changed, who did it and when: sign-ins, imports, rollbacks and changes to accounts and roles.",
+        tool: true,
+        noFilters: true,
+        unlocks: ["Search and filter by person, action and date", "Sign-ins and failed attempts", "Download for an audit"],
+      },
     ],
   },
 ];
+
+/** Whether the date-range and comparison controls do nothing here: an unknown screen, one that opts out, or one not built yet. */
+export function hidesFilters(appModule: AppModule | undefined): boolean {
+  return appModule === undefined || appModule.noFilters === true || appModule.soon === true;
+}
 
 /** The navigation a person with these permissions sees: screens they can't open are left out, and so are groups that end up empty. */
 export function visibleNav(granted: ReadonlySet<PermissionKey>): NavItem[] {

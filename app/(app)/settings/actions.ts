@@ -5,7 +5,9 @@ import { changeRoles, createAccount, resetPassword, resetTwoStep, setActive, set
 import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
-import type { ActionResult, CreatedAccount } from "@/lib/access/types";
+import { createTeam } from "@/lib/access/team";
+import { MAX_TEAM_BATCH, type TeamPerson } from "@/lib/access/team-batch";
+import type { ActionResult, CreatedAccount, TeamResult } from "@/lib/access/types";
 import { requireUser } from "@/lib/session";
 
 // Server Actions are reachable by anyone who can send the request, so every one signs the caller in
@@ -29,6 +31,19 @@ async function run<T>(work: (actor: CurrentUser) => Promise<T>): Promise<ActionR
 
 export async function createAccountAction(input: { email: unknown; name: unknown; roles: unknown }): Promise<ActionResult<CreatedAccount>> {
   return run((actor) => createAccount(actor, { email: text(input?.email), name: text(input?.name), roles: textList(input?.roles) }));
+}
+
+const field = (value: unknown, key: string): unknown => (value !== null && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined);
+
+// One more than the limit is kept, so a longer list reaches the service and is refused there with a clear message.
+const teamPeople = (value: unknown): TeamPerson[] =>
+  Array.isArray(value)
+    ? value.slice(0, MAX_TEAM_BATCH + 1).map((person) => ({ email: text(field(person, "email")), name: text(field(person, "name")), roles: textList(field(person, "roles")) }))
+    : [];
+
+/** Several accounts at once. The answer lists each person in the order sent: their temporary password, or why they weren't made. */
+export async function createTeamAction(input: { people: unknown }): Promise<ActionResult<TeamResult[]>> {
+  return run((actor) => createTeam(actor, teamPeople(input?.people)));
 }
 
 export async function changeRolesAction(userId: unknown, roles: unknown): Promise<ActionResult<null>> {

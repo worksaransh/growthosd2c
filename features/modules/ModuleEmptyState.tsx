@@ -1,13 +1,14 @@
-import { Circle, CircleCheck, DatabaseZap, Upload } from "lucide-react";
+import { DatabaseZap, Upload } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SOURCE_LABELS, type AppModule } from "@/lib/nav";
 import { checkRequirements, isReady, type Coverage } from "@/lib/requirements";
+import { NeedsAndUnlocks } from "./NeedsAndUnlocks";
 
 /**
  * What a screen shows when the data behind it hasn't been imported: what it needs (with what's
  * already in place ticked off) and what it will show, plus the upload that unlocks it. Never a
- * made-up number.
+ * made-up number. (A screen that isn't built yet says "Coming soon" instead: see ComingSoon.)
  */
 export function ModuleEmptyState({
   module,
@@ -34,7 +35,7 @@ export function ModuleEmptyState({
         : "Not enough data yet";
 
   const description = ready
-    ? "This screen is still being built."
+    ? "There is nothing to show here yet."
     : uploadSource && mayUpload
       ? `Upload your ${SOURCE_LABELS[uploadSource]} export to unlock this screen.`
       : uploadSource
@@ -58,42 +59,7 @@ export function ModuleEmptyState({
         )
       }
     >
-      <div className="mt-2 grid w-full gap-6 text-left sm:grid-cols-2">
-        {checks.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">What it needs</h3>
-            <ul className="flex flex-col gap-1.5">
-              {checks.map((check) => {
-                const Icon = check.met ? CircleCheck : Circle;
-                return (
-                  <li key={check.label} className="flex items-start gap-2 text-sm">
-                    <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${check.met ? "text-good" : "text-muted"}`} />
-                    <span>
-                      {check.label}
-                      <span className="sr-only">{check.met ? " (available)" : " (missing)"}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        {module.unlocks && module.unlocks.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">What you&apos;ll see</h3>
-            <ul className="flex flex-col gap-1.5 text-sm text-ink-2">
-              {module.unlocks.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <span aria-hidden className="text-muted">
-                    ·
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      <NeedsAndUnlocks checks={checks} unlocks={module.unlocks} />
     </EmptyState>
   );
 }

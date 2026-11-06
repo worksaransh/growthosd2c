@@ -14,6 +14,16 @@ const ROW_ACTIVE = "bg-wash font-medium text-ink";
 
 type LinkFor = (path: string) => string;
 
+/** Marks a screen that is planned but not built yet. The visible "Soon" is short; the spoken version says what it means. */
+function SoonPill() {
+  return (
+    <span className="ml-auto shrink-0 rounded-full border border-line px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-muted">
+      <span aria-hidden>Soon</span>
+      <span className="sr-only">, coming soon</span>
+    </span>
+  );
+}
+
 function LeafLink({
   item,
   active,
@@ -35,6 +45,7 @@ function LeafLink({
     >
       <Icon size={16} aria-hidden className="shrink-0" />
       {item.title}
+      {item.soon && <SoonPill />}
     </Link>
   );
 }
@@ -82,6 +93,7 @@ function Group({
                   className={`${ROW} ${active ? ROW_ACTIVE : ROW_IDLE}`}
                 >
                   {child.title}
+                  {child.soon && <SoonPill />}
                 </Link>
               </li>
             );

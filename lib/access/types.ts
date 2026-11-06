@@ -30,6 +30,9 @@ export type RoleRow = {
 /** A new account's id and its temporary password, which is handed over once and never stored. */
 export type CreatedAccount = { id: string; email: string; temporaryPassword: string };
 
+/** What happened to one person when a whole team was added at once, listed in the order they were sent. */
+export type TeamResult = { ok: true; account: CreatedAccount } | { ok: false; error: string };
+
 export type ActivityRow = {
   id: string;
   at: string;

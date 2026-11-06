@@ -42,6 +42,11 @@ export function checkRequirements(requirement: Requirement, coverage: Coverage):
   return checks;
 }
 
+/** Every source a screen draws on, whether it needs all of them or any one. */
+export function sourcesOf(requirement: Requirement): SourceKey[] {
+  return [...new Set([...(requirement.requires ?? []), ...(requirement.requiresAny ?? [])])];
+}
+
 export function isReady(checks: RequirementCheck[]): boolean {
   return checks.every((check) => check.met);
 }

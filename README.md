@@ -42,6 +42,14 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
    The seed is idempotent and never overwrites an existing user's password. Forgot it? There is
    no change-password screen yet; `npm run db:reset-password -- you@example.com` sets a new one
    at a hidden prompt (add `--generate` for a random one, shown once on screen).
+
+   **A fixed password you can read and change** (no hidden prompt): `npm run db:set-password -- --new you@example.com`
+   makes a random password, saves it in `.env.admin` (git-ignored: never commit or share that file) and applies it. The
+   password is never printed; open `.env.admin` to read it. To pick your own, edit the `ADMIN_PASSWORD` line (everything
+   after the `=` is the password, so `#`, `$` and spaces are fine; at least 10 characters), save, and run
+   `npm run db:set-password` again. That also lifts a sign-in pause and ends old sessions, and a password kept this way
+   isn't followed by a forced change. It is plain text on this computer, so on a shared or hosted machine delete the
+   file once you have signed in and change the password from the account menu.
 5. **Run the app:**
    ```bash
    npm run dev
@@ -127,6 +135,14 @@ Marketing, Operations, Warehouse, Finance, Analyst) plus custom roles you create
 one per dashboard area, one per import source, and account management. An account can hold several
 roles and gets everything they allow together.
 
+Settings → **Team setup** adds up to 25 people in one go (email, optional name, one role each) and then shows the
+**sign-in list**: each person's ID (their email), temporary password, role and the address to open. Copy one person's
+message to send them only their own sign-in, copy the whole list, or download it as a CSV. It goes through the same
+`createAccount` as the one-at-a-time form, so every rule below applies; someone who can't be added (an email already in
+use, a role you may not give) stays in the form with the reason while the rest are created. The passwords exist only in
+the page: the server never keeps them, so copy them before leaving. The address starts as the one you opened the page
+from; if that is `localhost` the page warns that your team can't use it, and you replace it with the address they will use.
+
 - What each built-in role may do is `lib/access/permissions.ts`. Which permission opens which screen is
   one table, `lib/access/routes.ts`; a screen added to `lib/nav.ts` without a rule there is admin-only
   until someone decides, and a test fails until it has one.
@@ -172,8 +188,11 @@ roles and gets everything they allow together.
 ## Project structure
 
 - `app/` — Next.js App Router. `(app)/` holds every authenticated screen under the shell
-  layout; `[...slug]/` is a catch-all that renders an honest empty state for any screen in
-  `lib/nav.ts` that doesn't have its own route yet (a real route file takes precedence).
+  layout; `[...slug]/` is a catch-all that says **Coming soon** for any screen in `lib/nav.ts` that doesn't
+  have its own route yet (a real route file takes precedence). Such a screen is flagged `soon: true` in
+  `lib/nav.ts`, which puts a "Soon" pill beside it in the sidebar and hides the date filters on it; a test
+  (`lib/nav.test.ts`) fails if a screen is flagged `soon` while it has a page, or has no page and isn't flagged.
+  Building a screen means adding its route file and deleting its flag.
 - `auth.ts`, `proxy.ts` — Auth.js config and route protection (`proxy.ts` is Next.js 16's
   renamed `middleware.ts`).
 - `components/` — `ui/` (tiles, badges, buttons, notices, empty states, popover) and `shell/`
@@ -200,7 +219,7 @@ roles and gets everything they allow together.
   cookie into a person. Most of it is pure and unit-tested. `features/access/` holds its screens.
 - `scripts/dev.mjs` — what `npm run dev` runs (database check, worker, web app).
   `scripts/worker.ts` — the import worker. `scripts/local-db.mjs` — the
-  `db:start`/`db:stop`/`db:status` helper. `scripts/reset-admin-password.mjs` — `db:reset-password`.
+  `db:start`/`db:stop`/`db:status` helper. `scripts/reset-admin-password.mjs` — `db:reset-password` and `db:set-password`.
 - `docs/` — requirements, metric definitions, and milestone roadmap. Kept up to date as the
   project progresses.
 
