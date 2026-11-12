@@ -188,6 +188,13 @@ same unified model first.
   margin is lower by the GST shown), and is there any cost per order we don't have yet (the courier's weight slabs, a customer-care
   cost, packing labour).
 
+- **2026-11-12 (and then)** — **Reconciliation and Data Quality are done.** Decisions made without asking: reconciliation is per period (the
+  orders placed in it, matched to their parcels and payments at query time) and **never forces the systems to agree**; an amount that
+  differs by ₹1 or less is rounding, not a gap; a cancelled order that was paid counts as a gap only when less than the payment is recorded as
+  refunded; data quality looks at everything imported (not a period) and shows the checks that pass too. **Still open:** which of these
+  checks you want as alerts (the Alerts screen is next), and whether orders with no email or phone are expected (some stores export without
+  contact columns).
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

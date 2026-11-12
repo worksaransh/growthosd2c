@@ -78,10 +78,10 @@ describe("exports, built from imported data", () => {
       expectWorkbookToAgree(await documentToXlsx(document), document);
     });
 
-    it("has a CSV with a heading, one line per row and a totals line", async () => {
+    it("has a CSV with a heading, one line per row and, where the sheet adds up, a totals line", async () => {
       const document = await build(id);
       const lines = sheetToCsv(document.sheets[0], TZ).replace(/^﻿/, "").trimEnd().split("\r\n");
-      expect(lines.length).toBeGreaterThanOrEqual(1 + document.sheets[0].rows.length + 1);
+      expect(lines.length).toBeGreaterThanOrEqual(1 + document.sheets[0].rows.length + (document.sheets[0].totals ? 1 : 0));
     });
 
     it("says what it is, which dates, how fresh the data is, and that sample data is in it", async () => {

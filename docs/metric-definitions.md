@@ -340,6 +340,47 @@ the summary for ten periods (including the days a cost changes), by day, by paym
 exports (workbooks recomputed from their formulas) against it; and checks what happens with no shipments report, no payments report, no costs and
 only a store-wide product cost. A browser run compared every tile, statement line, table and download with the same figures.
 
+## Reconciliation and data quality (exact rules)
+
+**Reconciliation** (`lib/metrics/reconciliation.ts`, **Data → Reconciliation**) sets Shopify's orders beside the courier's parcels and the gateway's
+payments for a period, and shows every place they disagree. **It never forces the three to agree**: a count that disagrees is a finding, with the
+records behind it. The orders placed in the period are the cohort; each is tied to its parcels (by the order number the report names, or Shopify's order
+id) and its successful payments (by the order number, or the payment reference Shopify prints), each parcel and payment to one order, when the figures are
+worked out, so it doesn't matter which file came first. Parcels and payments with no order *at all* (in any period) are found from their own side.
+
+| Gap | Rule | Needs |
+|---|---|---|
+| Orders with no parcel | Orders that stood with no parcel that wasn't itself cancelled | shipments report |
+| Cancelled orders that have a parcel | Orders cancelled in Shopify with a parcel that wasn't cancelled | shipments report |
+| Cash collected that differs | Delivered cash-on-delivery orders whose collected cash is more than ₹1 from the order total | shipments report |
+| Parcels with no order | Parcels picked up in the period whose order isn't in the imported orders, or that name none | shipments report |
+| Paid-online orders with no payment | Orders that stood, paid online per Shopify, with no successful payment | payments report |
+| Cancelled orders that were paid | Cancelled orders with a successful payment and less than that recorded as refunded (a refund may be due) | payments report |
+| Orders with more than one successful payment | Two or more | payments report |
+| Payments that differ from the order | Prepaid orders with one successful payment more than ₹1 from the order total | payments report |
+| Payments with no order | Successful payments made in the period that no imported order carries the reference of | payments report |
+
+A gap needing a report that hasn't been imported is not checked, and the screen says so. A gap is something to look at, not always an error (a recent
+order may not have shipped yet; a payment may fall outside the period the report covers). The export lists every gap row.
+
+**Data quality** (`lib/metrics/data-quality.ts`, **Data → Data Quality**) checks everything imported, not only a period. Each check says how many
+records have the problem out of how many were looked at, why it matters, what to do and a few examples; a check that passes is shown too.
+
+| Area | Checks |
+|---|---|
+| Orders | line items with no SKU (can't get a product cost); orders with no email or phone (not counted as customers); no shipping state; payment method blank or not recognised; a total of zero; an order number used twice |
+| Shipments | no order named; no courier charge (not counted as free); delivered with no delivery date; no order in Shopify's export |
+| Payments | successful with no fee; no order in Shopify's export; pending for more than seven days |
+| Reports | days between the first and last imported day that no file covered, for orders, ad reports, shipments and transactions |
+| Costs | SKUs that sold with no product cost today; no expense entered |
+
+It also lists the latest imports with the rows each rejected, saw twice or warned about, in the importer's own words. Nothing is changed or deleted from there.
+
+**How these are verified.** `npm run test:db` imports the sample orders, parcels and payments through the real pipeline and checks every count against
+what the generated records say, then breaks the data on purpose (a payment of the wrong amount, a second payment, a cancelled order that was paid, a
+parcel and a payment for orders Shopify never sent, parcels with no order or charge, lines with no SKU, a repeated order number, old pending payments, a
+gap between two order files) and checks that each is found exactly once and nowhere else. A browser run did the same through the screens and the export.
+
 ## Attribution note (important, see brief §9)
 
 Platform-reported revenue (Meta/Google "purchase conversion value") is **not** the same as
