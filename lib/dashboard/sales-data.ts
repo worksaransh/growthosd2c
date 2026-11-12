@@ -1,6 +1,6 @@
 import { periodCoverage, salesTiles, type Coverage, type KpiItem } from "@/lib/metrics/kpis";
 import { orderCoverage, salesSummary, type OrderCoverage, type SalesSummary } from "@/lib/metrics/sales";
-import type { DashboardContext } from "./context";
+import type { MetricsContext } from "./context";
 
 export type SalesData = {
   coverage: OrderCoverage;
@@ -12,7 +12,7 @@ export type SalesData = {
 };
 
 /** The sales summary for the chosen period and for the one to compare with, and the tiles built from them. */
-export async function loadSales(ctx: DashboardContext): Promise<SalesData> {
+export async function loadSales(ctx: MetricsContext): Promise<SalesData> {
   const businessId = ctx.user.businessId;
   const [coverage, current, previous] = await Promise.all([
     orderCoverage(businessId, ctx.timeZone),

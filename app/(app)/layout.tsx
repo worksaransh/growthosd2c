@@ -2,6 +2,8 @@ import { FilterNavigationProvider, MainRegion } from "@/components/shell/FilterN
 import { Header } from "@/components/shell/Header";
 import { SidebarContent } from "@/components/shell/Sidebar";
 import { SampleBanner } from "@/features/dashboard/SampleBanner";
+import { permissionSet } from "@/lib/access/current-user";
+import { openAlertCount } from "@/lib/alerts/service";
 import { getBusiness } from "@/lib/business";
 import { requireUser } from "@/lib/session";
 import { signOutAction } from "./actions";
@@ -9,6 +11,8 @@ import { signOutAction } from "./actions";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const business = await getBusiness(user.businessId);
+  // What is waiting on the Alerts screen, as the last check left it: the count shown beside it.
+  const counts = { "/alerts": await openAlertCount(user.businessId, permissionSet(user)) };
 
   return (
     <FilterNavigationProvider>
@@ -21,7 +25,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-h-screen">
         <aside className="hidden w-64 shrink-0 border-r border-line bg-surface lg:block">
           <div className="sticky top-0 h-screen overflow-y-auto">
-            <SidebarContent businessName={business.name} permissions={user.permissions} />
+            <SidebarContent businessName={business.name} permissions={user.permissions} counts={counts} />
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -32,6 +36,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             email={user.email}
             roles={user.roles}
             permissions={user.permissions}
+            counts={counts}
             signOutAction={signOutAction}
           />
           <MainRegion>

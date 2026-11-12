@@ -37,3 +37,9 @@ export async function dashboardContext(path: string, searchParams: Promise<Searc
 }
 
 export type DashboardContext = NonNullable<Awaited<ReturnType<typeof dashboardContext>>>;
+
+/**
+ * What a data loader needs: whose figures, in which time zone, and which two periods. A screen's context has all of it, and so does a check
+ * run with no screen at all (the alerts), which is why the loaders ask for this and not for the whole of a screen's context.
+ */
+export type MetricsContext = Pick<DashboardContext, "timeZone" | "scope" | "current" | "previous"> & { user: Pick<DashboardContext["user"], "businessId"> };

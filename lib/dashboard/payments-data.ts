@@ -4,7 +4,7 @@ import {
   type PaymentCoverage, type PaymentSummary, type RefundSummary, type SettlementSummary,
 } from "@/lib/metrics/payments";
 import { paymentTiles } from "@/lib/metrics/payments-kpis";
-import type { DashboardContext } from "./context";
+import type { MetricsContext } from "./context";
 
 export type PaymentData = {
   coverage: PaymentCoverage;
@@ -19,7 +19,7 @@ export type PaymentData = {
 };
 
 /** The payment summary for the chosen period and for the one to compare with, with the refunds and payouts, and the tiles built from them. */
-export async function loadPayments(ctx: DashboardContext): Promise<PaymentData> {
+export async function loadPayments(ctx: MetricsContext): Promise<PaymentData> {
   const businessId = ctx.user.businessId;
   const [coverage, current, previous, reports] = await Promise.all([
     paymentCoverage(businessId, ctx.timeZone),

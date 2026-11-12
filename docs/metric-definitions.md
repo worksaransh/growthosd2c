@@ -383,6 +383,51 @@ what the generated records say, then breaks the data on purpose (a payment of th
 parcel and a payment for orders Shopify never sent, parcels with no order or charge, lines with no SKU, a repeated order number, old pending payments, a
 gap between two order files) and checks that each is found exactly once and nowhere else. A browser run did the same through the screens and the export.
 
+## Alerts (exact rules)
+
+Source: `lib/alerts/rules.ts` (the catalog, the check and the wording), `measure.ts` (the figures), `evaluate.ts` (opening and closing alerts).
+
+An alert is a **threshold you set on a figure a screen already shows**. Nothing is checked until a threshold is set, and the app suggests none (the box
+shows an example number, not a recommendation). Each figure is taken from the same loader the screen uses, so an alert and its screen cannot disagree.
+
+| Alert | Figure | Window | Crossed when |
+|---|---|---|---|
+| Net revenue falls | Net revenue (Revenue) | latest 7 days of orders, against the 7 before | the fall is more than the threshold (a percent) |
+| Cancellation rate | Cancelled orders ÷ orders placed (Orders) | latest 7 days of orders | above the threshold |
+| Ad spend rises | Meta + Google spend (Channel Performance) | latest 7 days the ad reports cover, against the 7 before | the rise is more than the threshold |
+| MER | Shopify net revenue ÷ ad spend | latest 7 days the orders and the ad reports share | below the threshold |
+| CAC | Ad spend ÷ first-time customers | latest 30 days the orders and the ad reports share | above the threshold (rupees) |
+| RTO rate | Returned ÷ journeys ended (RTO) | latest 30 days of pickups | above the threshold |
+| Payment success rate | Successful ÷ (successful + failed + backed out) | latest 7 days of payments | below the threshold |
+| Gateway fee rate | Fees with GST ÷ collected | latest 30 days of payments | above the threshold |
+| Contribution margin | Contribution ÷ revenue kept (Contribution Margin) | latest 30 days of orders | below the threshold (0 is allowed: "when it goes negative") |
+| Data age | Days from the last day a source has figures for to today, for Shopify, Meta, Google, Prozo and PayU separately | n/a | more than the threshold (whole days) |
+
+**The window ends on the last day the files cover, not on today.** A week with no file would otherwise read as a week with no sales. The data-age alert is
+what says a file is old. A blended figure (MER, CAC) uses the days both the orders and the ad reports cover, and the ad reports of the platforms that have a
+file (the same rule the Channel Performance screen uses).
+
+**An alert is never raised or closed from a figure that can't be trusted.** If the screen labels the figure Partial or Missing (a day in the window with no
+file, a missing cost, no earlier period to compare with), the alert is "Not checked", says why, and an alert already open stays open exactly as it was. An
+Estimated figure is checked, and the alert carries the label. A fall or rise needs both periods whole.
+
+**The check and the wording agree.** The figure is rounded as it is shown (a percent to a tenth, a ratio to a hundredth, rupees and days whole) before it is
+compared, and a figure on the line itself is not over it. An alert states what was measured, over which days, what it came to and the threshold, and never
+guesses a cause: *"Payment success rate for 25–31 Oct 2026 was 87.2%, below your threshold of 90%."*
+
+**Lifecycle.** The first check that finds a figure over its threshold opens one alert for it (one per source for data age). While it stays over, that alert
+stays open with the latest wording and keeps the time it was raised. The first check that finds it back inside closes it, saying so; removing the threshold
+closes it with that reason. Crossing again later is a new alert. Checks run when a file is imported or rolled back, when a threshold changes, when the Alerts
+screen opens and, while the worker is running, every 15 minutes; they take a per-business lock and the database allows one open alert per rule and thing.
+
+**Who sees what.** Each alert needs the dashboard its figure is on (Revenue, Orders, Marketing, Operations, Payments, Profitability; data age needs only
+Alerts). A person sees, counts and downloads only the alerts their role allows, and can set a threshold only if they hold Alert thresholds and can see the figure.
+
+**How these are verified.** `npm run test:db` imports the sample files through the real pipeline and compares each alert's figure with the generated records
+(net revenue, cancellation rate, spend, MER, payment success, RTO) or with the screen's own tile for the same days (CAC, fee rate, margin); sets thresholds on
+the wrong side and checks the exact wording; keeps, rewords, closes and reopens alerts; rolls the ad files back and checks the open MER alert is left alone;
+checks who sees which alert, the downloads, and six checks at once opening each alert once. A browser run did the same through the screen.
+
 ## Attribution note (important, see brief §9)
 
 Platform-reported revenue (Meta/Google "purchase conversion value") is **not** the same as

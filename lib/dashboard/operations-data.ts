@@ -1,7 +1,7 @@
 import { periodCoverage, type Coverage, type KpiItem } from "@/lib/metrics/kpis";
 import { shipmentCoverage, shipmentSummary, type ShipmentCoverage, type ShipmentSummary } from "@/lib/metrics/operations";
 import { shipmentTiles } from "@/lib/metrics/operations-kpis";
-import type { DashboardContext } from "./context";
+import type { MetricsContext } from "./context";
 
 export type ShipmentData = {
   coverage: ShipmentCoverage;
@@ -15,7 +15,7 @@ export type ShipmentData = {
 };
 
 /** The shipment summary for the chosen period and for the one to compare with, and the tiles built from them. */
-export async function loadShipments(ctx: DashboardContext): Promise<ShipmentData> {
+export async function loadShipments(ctx: MetricsContext): Promise<ShipmentData> {
   const businessId = ctx.user.businessId;
   const [coverage, current, previous] = await Promise.all([shipmentCoverage(businessId, ctx.timeZone), shipmentSummary(businessId, ctx.current), shipmentSummary(businessId, ctx.previous)]);
   const covered = periodCoverage(ctx.scope.range, coverage);

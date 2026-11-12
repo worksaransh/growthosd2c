@@ -100,6 +100,13 @@ export function describeAudit({ action, before, after, entityId }: AuditEntry): 
     }
     case "cost.removed":
       return `Removed a period of the ${text(before, "subject", "cost")} (${text(before, "amountText", "an amount")} from ${text(before, "from", "a date")})`;
+    case "alert_rule.set": {
+      const was = text(before, "amount", "");
+      const rule = text(after, "rule", "an alert");
+      return was ? `Changed the alert "${rule}" from ${was} to ${text(after, "amount", "a new amount")}` : `Set the alert "${rule}" to ${text(after, "amount", "an amount")}`;
+    }
+    case "alert_rule.removed":
+      return `Removed the alert "${text(before, "rule", "an alert")}" (it was ${text(before, "amount", "set")})`;
     case "expense.created":
       return `Added the expense ${text(after, "text", "an expense")}`;
     case "expense.updated":

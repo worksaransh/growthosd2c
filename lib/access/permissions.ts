@@ -60,6 +60,12 @@ export const PERMISSIONS = [
     description: "Upload, confirm and roll back files from any other source, and see their history.",
   },
   {
+    key: "manage.alerts",
+    label: "Alert thresholds",
+    group: "Dashboards",
+    description: "Set and remove the thresholds that raise alerts. Seeing an alert still needs Alerts and the dashboard it is about.",
+  },
+  {
     key: "manage.costs",
     label: "Costs and expenses",
     group: "Finance",

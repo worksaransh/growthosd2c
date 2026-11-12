@@ -28,7 +28,7 @@ describe("reading the activity filters from the address", () => {
   });
 
   it("knows its kinds", () => {
-    expect(ACTIVITY_KINDS.map((kind) => kind.key)).toEqual(["all", "access", "settings", "imports", "costs", "downloads"]);
+    expect(ACTIVITY_KINDS.map((kind) => kind.key)).toEqual(["all", "access", "settings", "imports", "costs", "alerts", "downloads"]);
     expect(isActivityKind("costs")).toBe(true);
     expect(isActivityKind("nope")).toBe(false);
     expect(isActivityKind(undefined)).toBe(false);
@@ -52,6 +52,15 @@ describe("the wording of the entries the full log adds", () => {
     expect(entry("export.downloaded", null, { format: "csv", from: "2026-10-01", to: "2026-10-31", rows: 31, sampleData: false }, "revenue-daily")).toBe("Downloaded revenue-daily as CSV for 2026-10-01 to 2026-10-31");
     expect(entry("export.downloaded", null, { format: "xlsx", sampleData: true }, "pnl")).toBe("Downloaded pnl as XLSX (it included sample data)");
     expect(entry("export.downloaded")).toBe("Downloaded an export as A FILE");
+  });
+
+  it("says which alert threshold was set, changed or removed", () => {
+    expect(entry("alert_rule.set", null, { rule: "Payment success rate falls below", amount: "90%" })).toBe('Set the alert "Payment success rate falls below" to 90%');
+    expect(entry("alert_rule.set", { rule: "Payment success rate falls below", amount: "85%" }, { rule: "Payment success rate falls below", amount: "90%" })).toBe(
+      'Changed the alert "Payment success rate falls below" from 85% to 90%',
+    );
+    expect(entry("alert_rule.removed", { rule: "RTO rate goes above", amount: "15%" })).toBe('Removed the alert "RTO rate goes above" (it was 15%)');
+    expect(entry("alert_rule.removed")).toBe('Removed the alert "an alert" (it was set)');
   });
 
   it("describes the steps of an import", () => {

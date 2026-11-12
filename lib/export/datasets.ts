@@ -9,6 +9,8 @@ import { shipmentList, shipmentsBy, type ShipmentCoverage, type ShipmentDimensio
 import { paymentList, paymentsBy, refundList, settlementList, type PaymentCoverage } from "@/lib/metrics/payments";
 import type { Window } from "@/lib/metrics/period";
 import { customerList, orderList, salesByDay, salesByProduct, salesByState, type OrderCoverage } from "@/lib/metrics/sales";
+import type { PermissionKey } from "@/lib/access/permissions";
+import { ALERT_BUILDERS } from "./alert-datasets";
 import { COST_BUILDERS } from "./cost-datasets";
 import { PROFIT_BUILDERS } from "./profit-datasets";
 import { QUALITY_BUILDERS } from "./quality-datasets";
@@ -25,6 +27,8 @@ export type ExportContext = {
   window: Window;
   /** The person asking may see customers' names and emails. */
   personal: boolean;
+  /** Everything the person asking may see: an export of alerts leaves out those about figures they may not. */
+  granted: ReadonlySet<PermissionKey>;
   requestedBy: string;
   generatedAt: Date;
   coverage: OrderCoverage;
@@ -548,6 +552,7 @@ async function paymentSettlements(ctx: ExportContext): Promise<ExportDocument> {
 }
 
 const BUILDERS: Record<ExportId, (ctx: ExportContext) => Promise<ExportDocument>> = {
+  ...ALERT_BUILDERS,
   ...COST_BUILDERS,
   ...PROFIT_BUILDERS,
   ...QUALITY_BUILDERS,

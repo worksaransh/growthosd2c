@@ -382,17 +382,11 @@ export const NAV: NavItem[] = [
   },
   {
     path: "/alerts",
-    soon: true,
     title: "Alerts",
     icon: Bell,
     description: "Threshold-based alerts on revenue, spend, RTO, stock and more.",
     tool: true,
     noFilters: true,
-    unlocks: [
-      "Thresholds you set for revenue, ad spend, RTO rate and stock",
-      "An alert in the app when one is crossed",
-      "Plain wording about what changed, never a guess at why",
-    ],
   },
   {
     title: "Settings",

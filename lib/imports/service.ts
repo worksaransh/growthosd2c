@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Prisma, type DataSourceType } from "@/generated/prisma/client";
+import { refreshAlerts } from "@/lib/alerts/evaluate";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { SOURCES, getSource, isImportSource, isReportTypeOf, reportTypeLabel } from "./catalog";
@@ -507,6 +508,8 @@ export async function rollbackImport(businessId: string, importId: string, userI
     }
     await recordAudit(tx, { userId, action: "import.rolled_back", entity: "import", entityId: importId, before: { fileName: row.fileName } });
   }, { timeout: 300_000 }); // undoing a big import can take a while; the default five seconds is for small work
+  // The figures just changed back: an alert they had raised may no longer hold. Never fails the rollback.
+  await refreshAlerts(businessId);
 }
 
 // ── Listings ───────────────────────────────────────────────────────────────────────────────────

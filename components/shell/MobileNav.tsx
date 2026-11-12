@@ -7,7 +7,7 @@ import type { PermissionKey } from "@/lib/access/permissions";
 import { SidebarContent } from "./Sidebar";
 
 /** Hamburger plus slide-in drawer for screens below the desktop breakpoint. */
-export function MobileNav({ businessName, permissions }: { businessName: string; permissions: readonly PermissionKey[] }) {
+export function MobileNav({ businessName, permissions, counts }: { businessName: string; permissions: readonly PermissionKey[]; counts?: Readonly<Record<string, number>> }) {
   const pathname = usePathname();
   // Remember which page the drawer was opened on: navigating elsewhere closes it with no effect needed.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function MobileNav({ businessName, permissions }: { businessName: string;
             >
               <X size={18} aria-hidden />
             </button>
-            <SidebarContent businessName={businessName} permissions={permissions} onNavigate={() => setOpen(false)} />
+            <SidebarContent businessName={businessName} permissions={permissions} counts={counts} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}

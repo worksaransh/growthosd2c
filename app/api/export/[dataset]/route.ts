@@ -53,6 +53,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
       range,
       window: windowOf(range, business.timezone),
       personal: hasAccess(user.permissions, "view.customers"),
+      granted: user.permissions,
       requestedBy: user.email,
       generatedAt: new Date(),
       coverage,

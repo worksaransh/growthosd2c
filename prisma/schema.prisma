@@ -919,16 +919,22 @@ enum AlertSeverity {
   critical
 }
 
+// One row per time a threshold was crossed: `type` is the rule's key, `entityRef` names what it was crossed for when a rule
+// covers several things (a data source), `message` is the wording at the latest check and `details` the figures behind it.
+// It stays open until a later check finds the figure back inside the threshold (or the threshold is removed), then gets a
+// `resolvedAt` and the reason. A partial unique index (see the alerts migration) allows one open row per type and entity.
 model Alert {
-  id          String        @id @default(cuid())
-  businessId  String        @map("business_id")
-  type        String
-  severity    AlertSeverity
-  message     String
-  entityRef   String?       @map("entity_ref")
-  ruleId      String?       @map("rule_id")
-  triggeredAt DateTime      @default(now()) @map("triggered_at")
-  resolvedAt  DateTime?     @map("resolved_at")
+  id             String        @id @default(cuid())
+  businessId     String        @map("business_id")
+  type           String
+  severity       AlertSeverity
+  message        String
+  entityRef      String?       @map("entity_ref")
+  ruleId         String?       @map("rule_id")
+  triggeredAt    DateTime      @default(now()) @map("triggered_at")
+  resolvedAt     DateTime?     @map("resolved_at")
+  details        Json?
+  resolvedReason String?       @map("resolved_reason")
 
   business Business @relation(fields: [businessId], references: [id])
 

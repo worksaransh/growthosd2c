@@ -8,7 +8,7 @@ import { buildStatement, type Statement } from "@/lib/metrics/profit-statement";
 import { profitTiles } from "@/lib/metrics/profit-kpis";
 import { EMPTY_PROFIT, profitSummary, type ProfitSummary } from "@/lib/metrics/profitability";
 import { orderCoverage, type OrderCoverage } from "@/lib/metrics/sales";
-import type { DashboardContext } from "./context";
+import type { MetricsContext } from "./context";
 
 export type ProfitData = {
   orderCoverage: OrderCoverage;
@@ -30,7 +30,7 @@ export type ProfitData = {
  * costs, the ad spend and expenses for the same days, the statement built from them (what each line is and how far to trust it)
  * and the tiles. Nothing is worked out for a period no imported orders cover: the statement says so.
  */
-export async function loadProfit(ctx: DashboardContext): Promise<ProfitData> {
+export async function loadProfit(ctx: MetricsContext): Promise<ProfitData> {
   const businessId = ctx.user.businessId;
   const [orders, ads, shipments, expenses] = await Promise.all([orderCoverage(businessId, ctx.timeZone), adCoverage(businessId), shipmentCoverage(businessId, ctx.timeZone), listExpenses(businessId)]);
 

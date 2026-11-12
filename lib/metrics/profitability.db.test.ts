@@ -1,6 +1,7 @@
 // Loads the sample orders, parcels and payments through the real pipeline, gives the business a made-up set of costs, then asks the
 // profitability queries for several periods and compares every figure with what the sample's own order-by-order logic
 // (lib/samples/costs.ts, written out again in plain TypeScript) says each order earned and cost.
+import { ALL_PERMISSIONS } from "@/lib/access/permissions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { expensesInRange } from "@/lib/costs/expenses";
@@ -112,6 +113,7 @@ describe("profitability, against the database and the sample's own logic", () =>
       range,
       window: windowOf(range, TZ),
       personal: true,
+      granted: new Set(ALL_PERMISSIONS),
       requestedBy: "tester@example.com",
       generatedAt: new Date("2026-11-05T10:00:00Z"),
       coverage: await orderCoverage(tenant.businessId, TZ),

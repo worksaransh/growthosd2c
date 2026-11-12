@@ -80,6 +80,12 @@ describe("built-in roles", () => {
     }
   });
 
+  it("let only Owner and Admin set alert thresholds", () => {
+    for (const role of BUILT_IN_ROLES) {
+      expect(role.permissions.includes("manage.alerts"), role.name).toBe(["Owner", "Admin"].includes(role.name));
+    }
+  });
+
   it("match names regardless of case", () => {
     expect(isBuiltInRoleName("owner")).toBe(true);
     expect(isBuiltInRoleName("  MARKETING ")).toBe(true);

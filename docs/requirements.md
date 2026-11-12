@@ -202,6 +202,13 @@ same unified model first.
   and a download is itself an entry. **Still open:** which platforms you want connected directly (each needs API access and a safe
   place for its credentials), and how long the audit log should be kept.
 
+- **2026-11-12 (and then)** — **Alerts are done.** Decisions made without asking: alerts are thresholds *you* set, none is on by default and none is
+  suggested; each looks at the latest days the files cover (not today) so a gap in the files is never read as a collapse; one rule is about how old each
+  source's last file is, because every screen here depends on imports; a figure the screen labels Partial or Missing never raises or closes an alert; alerts
+  stay inside the app (no email or WhatsApp); a person sees only alerts about dashboards their role holds, and setting a threshold is a new permission held
+  by Owner and Admin. **Still open:** which thresholds and numbers you actually want (the boxes show examples only), whether you want alerts sent out of the
+  app (that needs a sender and who gets what), and whether stock alerts should share these screens when Inventory arrives.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

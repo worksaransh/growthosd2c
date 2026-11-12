@@ -1,5 +1,6 @@
 // The business settings, the activity log and the integrations status against the database: who may change what, what is refused, that
 // every change is written to the audit log in words, that the log filters and pages correctly and never shows another business's entries.
+import { ALL_PERMISSIONS } from "@/lib/access/permissions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ACTIVITY_PAGE_SIZE, listActivity, parseActivityFilter } from "@/lib/access/activity";
 import { AccessError } from "@/lib/access/errors";
@@ -182,6 +183,7 @@ describe("the activity log", () => {
       range,
       window: windowOf(range, TZ),
       personal: true,
+      granted: new Set(ALL_PERMISSIONS),
       requestedBy: "admin@example.com",
       generatedAt: new Date("2026-11-05T10:00:00Z"),
       coverage: null,

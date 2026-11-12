@@ -1,6 +1,7 @@
 // Builds every export from real, imported data, then proves the formulas work: the workbook is read back, every derived
 // cell is recalculated from the cells it points at, and the results must equal the export's own rows and totals; and the
 // totals must equal figures worked out independently from the generated source files.
+import { ALL_PERMISSIONS } from "@/lib/access/permissions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adsTruth, generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
 import { generatePayu, payuTruth, refundsCsv, settlementsCsv, transactionsCsv } from "@/lib/samples/payu";
@@ -18,6 +19,7 @@ import { expectWorkbookToAgree } from "@/tests/export-workbook";
 import { EXPORTS, isPeriodless, type ExportId } from "./catalog";
 import { sheetToCsv, totalsOf } from "./csv";
 import { buildExport, type ExportContext } from "./datasets";
+import { ALERT_BUILDERS } from "./alert-datasets";
 import { SETTINGS_BUILDERS } from "./settings-datasets";
 import type { ExportDocument } from "./types";
 import { documentToXlsx } from "./xlsx";
@@ -55,6 +57,7 @@ describe("exports, built from imported data", () => {
       range: RANGE,
       window: windowOf(RANGE, TZ),
       personal: true,
+      granted: new Set(ALL_PERMISSIONS),
       requestedBy: "tester@example.com",
       generatedAt: new Date("2026-11-05T10:00:00Z"),
       coverage: await orderCoverage(tenant.businessId, TZ),
@@ -214,7 +217,8 @@ describe("exports, built from imported data", () => {
   });
 
   describe("the cost exports", () => {
-    const COST_IDS = (Object.keys(EXPORTS) as ExportId[]).filter((id) => isPeriodless(id));
+    // The setup exports of Cost Master; the alert exports are periodless too, and have their own checks (lib/alerts/alerts.db.test.ts).
+    const COST_IDS = (Object.keys(EXPORTS) as ExportId[]).filter((id) => isPeriodless(id) && !(id in ALERT_BUILDERS));
 
     beforeAll(async () => {
       const actor: CostActor = { id: tenant.userId, businessId: tenant.businessId, permissions: ["manage.costs"] };

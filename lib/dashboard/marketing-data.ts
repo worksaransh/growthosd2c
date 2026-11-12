@@ -2,7 +2,7 @@ import { blendedTiles, channelTiles } from "@/lib/metrics/marketing-kpis";
 import { periodCoverage, type Coverage, type KpiItem } from "@/lib/metrics/kpis";
 import { adCoverage, adsByChannel, adsSummary, type AdChannelKey, type AdCoverage, type AdsSummary } from "@/lib/metrics/marketing";
 import { customerSummary, orderCoverage, salesSummary, type OrderCoverage, type SalesSummary } from "@/lib/metrics/sales";
-import type { DashboardContext } from "./context";
+import type { MetricsContext } from "./context";
 
 export type ChannelData = {
   coverage: AdCoverage;
@@ -14,7 +14,7 @@ export type ChannelData = {
 };
 
 /** One channel's figures for the chosen period and the one to compare with, and the tiles built from them. */
-export async function loadChannel(ctx: DashboardContext, channel: AdChannelKey): Promise<ChannelData> {
+export async function loadChannel(ctx: MetricsContext, channel: AdChannelKey): Promise<ChannelData> {
   const businessId = ctx.user.businessId;
   const [coverage, current, previous] = await Promise.all([
     adCoverage(businessId, [channel]),
@@ -42,7 +42,7 @@ export type BlendedData = {
  * Everything the cross-channel screens need: the ad figures of both platforms, Shopify's, and the blended tiles (MER, CAC,
  * cost per purchase). The Shopify side is left out when no orders have been imported, and the tiles say so.
  */
-export async function loadBlended(ctx: DashboardContext): Promise<BlendedData> {
+export async function loadBlended(ctx: MetricsContext): Promise<BlendedData> {
   const businessId = ctx.user.businessId;
   const [ads, orders, current, previous, byChannel] = await Promise.all([
     adCoverage(businessId),

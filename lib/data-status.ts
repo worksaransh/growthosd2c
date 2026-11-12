@@ -2,6 +2,8 @@
 export const DATA_STATUSES = ["actual", "calculated", "estimated", "partial", "missing"] as const;
 export type DataStatus = (typeof DATA_STATUSES)[number];
 
+export const isDataStatus = (value: unknown): value is DataStatus => typeof value === "string" && (DATA_STATUSES as readonly string[]).includes(value);
+
 export const DATA_STATUS_LABEL: Record<DataStatus, string> = {
   actual: "Actual",
   calculated: "Calculated",

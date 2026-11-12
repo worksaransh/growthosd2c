@@ -24,6 +24,8 @@ export const EXPORTS = {
   "contribution-daily": { title: "Contribution by day", access: "view.profitability", description: "Revenue kept, each cost, marketing and contribution for each day, with the notes on what is estimated or left out." },
   "product-profitability": { title: "Product profitability", access: "view.profitability", description: "Contribution before marketing for each SKU, with its margin and break-even ROAS." },
   pnl: { title: "Profit and loss", access: "view.profitability", description: "Revenue to contribution to operating profit, month by month, with where each line comes from." },
+  alerts: { title: "Alerts", access: "view.alerts", periodless: true, description: "Every alert raised, open or closed, with what it said, when it was raised and closed, and why it closed." },
+  "alert-rules": { title: "Alert thresholds", access: "view.alerts", periodless: true, description: "Every alert the app can raise, the threshold set for it (blank when none), the days it looks at and the screen that shows the figure." },
   "product-costs": { title: "Product costs", access: "view.profitability", periodless: true, description: "The cost per unit of every SKU that has sold, with the sales it covers." },
   "cost-periods": { title: "Cost history", access: "view.profitability", periodless: true, description: "Every period of every cost (product costs, packaging, fees, shipping), with when it applied and who entered it." },
   expenses: { title: "Expenses", access: "view.profitability", periodless: true, description: "Fixed overheads and other expenses, with how often each repeats." },

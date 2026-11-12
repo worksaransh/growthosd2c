@@ -1,6 +1,7 @@
 // The work the import worker does. Plain Node: nothing here may import Next.js or React.
 import path from "node:path";
 import { Prisma } from "@/generated/prisma/client";
+import { refreshAlerts } from "@/lib/alerts/evaluate";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { iterateRows } from "./readers";
@@ -292,6 +293,8 @@ export async function runImport(importId: string): Promise<void> {
     }
     await recordAudit(tx, { userId: row.uploadedById, action: "import.completed", entity: "import", entityId: importId, after: result });
   });
+  // New figures may cross a threshold (or bring one back inside it). Never fails the import.
+  await refreshAlerts(row.businessId);
 }
 
 export async function markFailed(importId: string, error: unknown): Promise<void> {

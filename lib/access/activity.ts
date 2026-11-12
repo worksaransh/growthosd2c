@@ -12,6 +12,7 @@ export const ACTIVITY_KINDS = [
   { key: "settings", label: "Business settings", prefixes: ["business."] },
   { key: "imports", label: "Imports", prefixes: ["import."] },
   { key: "costs", label: "Costs and expenses", prefixes: ["cost.", "expense."] },
+  { key: "alerts", label: "Alert thresholds", prefixes: ["alert_rule."] },
   { key: "downloads", label: "Downloads", prefixes: ["export."] },
 ] as const;
 
