@@ -12,6 +12,7 @@ import { customerList, orderList, salesByDay, salesByProduct, salesByState, type
 import { COST_BUILDERS } from "./cost-datasets";
 import { PROFIT_BUILDERS } from "./profit-datasets";
 import { QUALITY_BUILDERS } from "./quality-datasets";
+import { SETTINGS_BUILDERS } from "./settings-datasets";
 import { localText } from "./csv";
 import { CSV_ROW_LIMIT, EXPORTS, type ExportId } from "./catalog";
 import type { Cell, ExportColumn, ExportDocument, ExportSheet } from "./types";
@@ -550,6 +551,7 @@ const BUILDERS: Record<ExportId, (ctx: ExportContext) => Promise<ExportDocument>
   ...COST_BUILDERS,
   ...PROFIT_BUILDERS,
   ...QUALITY_BUILDERS,
+  ...SETTINGS_BUILDERS,
   "payment-transactions": paymentTransactions,
   "payment-modes": paymentModes,
   "payment-refunds": paymentRefunds,

@@ -144,6 +144,20 @@ use, a role you may not give) stays in the form with the reason while the rest a
 the page: the server never keeps them, so copy them before leaving. The address starts as the one you opened the page
 from; if that is `localhost` the page warns that your team can't use it, and you replace it with the address they will use.
 
+The rest of **Settings** is also for people who manage accounts:
+
+- **Business** — the name (shown in the sidebar and on every export), the time zone and the month the financial year starts.
+  The time zone decides where one day ends and the next begins, so changing it moves orders, parcels and payments between days
+  on every screen (nothing imported is altered); the financial-year month moves *Year to date* and the quarters. The currency is
+  shown and fixed at rupees: the app has no exchange rates. A change is saved in one step, validated (a real time zone from the
+  list, a month from one to twelve, a name of 2–80 characters), and written to the activity log.
+- **Integrations** — what is connected to what, as it really is: every source is a file you import, so for each of Shopify, Meta
+  Ads, Google Ads, Prozo and PayU it shows the files imported, the last one (when, by whom, how many rows, which dates), the reports
+  the app reads and those it can only store, and says a direct connection is not built. No credential is asked for or stored.
+- **Activity log** — every audit entry of the business in plain words (accounts and roles, settings, costs and expenses, imports,
+  downloads), newest first, fifty to a page, filtered by kind, person, a word and dates (days in the business's time zone), with a
+  CSV or Excel download for the dates chosen. It shows only this business's people's entries; passwords and codes are never recorded.
+
 - What each built-in role may do is `lib/access/permissions.ts`. Which permission opens which screen is
   one table, `lib/access/routes.ts`; a screen added to `lib/nav.ts` without a rule there is admin-only
   until someone decides, and a test fails until it has one.

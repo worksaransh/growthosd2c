@@ -21,7 +21,7 @@ function count(value: Json, key: string): number {
   return typeof found === "number" ? found : 0;
 }
 
-export type AuditEntry = { action: string; before: Json; after: Json };
+export type AuditEntry = { action: string; before: Json; after: Json; /** What the entry is about (an export's name, an import's id), when the wording needs it. */ entityId?: string };
 
 /** The actions the activity feed shows. */
 export const ACTIVITY_ACTIONS = {
@@ -29,7 +29,17 @@ export const ACTIVITY_ACTIONS = {
   exact: ["import.completed", "import.rolled_back"],
 } as const;
 
-export function describeAudit({ action, before, after }: AuditEntry): string {
+/** The fields of a business's settings that differ between two snapshots, as "name: A → B" pieces. */
+function settingChanges(before: Json, after: Json): string[] {
+  const labels: Record<string, string> = { name: "name", timezone: "time zone", financialYearStart: "financial year starts in" };
+  return Object.entries(labels).flatMap(([key, label]) => {
+    const was = field(before, key);
+    const now = field(after, key);
+    return was !== now ? [`${label} ${String(was ?? "?")} → ${String(now ?? "?")}`] : [];
+  });
+}
+
+export function describeAudit({ action, before, after, entityId }: AuditEntry): string {
   switch (action) {
     case "user.created":
       return `Created the account ${text(after, "email")} (${list(after, "roles")})`;
@@ -65,6 +75,23 @@ export function describeAudit({ action, before, after }: AuditEntry): string {
       return `Updated the role ${text(after, "name", "a role")}`;
     case "role.deleted":
       return `Deleted the role ${text(before, "name", "a role")}`;
+    case "business.settings_changed": {
+      const changes = settingChanges(before, after);
+      return changes.length > 0 ? `Changed the business settings: ${changes.join("; ")}` : "Changed the business settings";
+    }
+    case "export.downloaded": {
+      const format = text(after, "format", "a file").toUpperCase();
+      const period = typeof field(after, "from") === "string" && typeof field(after, "to") === "string" ? ` for ${field(after, "from")} to ${field(after, "to")}` : "";
+      return `Downloaded ${entityId ?? "an export"} as ${format}${period}${field(after, "sampleData") === true ? " (it included sample data)" : ""}`;
+    }
+    case "import.upload_started":
+      return `Started uploading ${text(after, "fileName", "a file")} (${text(after, "source", "a source")}, ${text(after, "reportType", "a report").replace(/_/g, " ")})`;
+    case "import.validation_requested":
+      return "Asked for a file to be checked";
+    case "import.confirmed":
+      return `Confirmed an import (${count(after, "validRows")} valid row${count(after, "validRows") === 1 ? "" : "s"})`;
+    case "import.cancelled":
+      return `Cancelled the upload of ${text(before, "fileName", "a file")}`;
     case "cost.set":
       return `Set the ${text(after, "subject", "cost")} to ${text(after, "amountText", "a new amount")} from ${text(after, "from", "a date")}`;
     case "cost.products_set": {

@@ -40,7 +40,9 @@ arithmetic is `lib/metrics/formulas.ts`, and the wording shown on screens and wr
 "About this export" sheet is `lib/metrics/definitions.ts`: change one, change all three.
 
 **Which day an order belongs to.** The day it was placed, in the business's time zone (Asia/Kolkata unless
-changed), not UTC: an order at 11:30 pm IST on the 31st is the 31st's. A period is a whole number of those days.
+changed, on Settings → Business), not UTC: an order at 11:30 pm IST on the 31st is the 31st's. A period is a whole number of
+those days. Changing the time zone moves records between days on every screen and export; nothing imported is altered. The
+month the financial year starts (April unless changed) is what *Year to date* and the quarters count from.
 
 **Per order**, from its line items and the order's own columns:
 

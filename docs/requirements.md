@@ -195,6 +195,13 @@ same unified model first.
   checks you want as alerts (the Alerts screen is next), and whether orders with no email or phone are expected (some stores export without
   contact columns).
 
+- **2026-11-12 (and then)** — **Settings → Business, Integrations and Activity log are done.** Decisions made without asking: the time zone
+  may be changed (it re-buckets days on every screen and alters nothing imported) but the currency may not (no exchange rates exist);
+  the financial-year month drives *Year to date* and the quarters; Integrations reports honestly that every source is a manual file
+  import and asks for no credential; the activity log shows the whole audit trail of the business's people in words, newest first,
+  and a download is itself an entry. **Still open:** which platforms you want connected directly (each needs API access and a safe
+  place for its credentials), and how long the audit log should be kept.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

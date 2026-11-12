@@ -19,6 +19,7 @@ export const EXPORTS = {
   "payment-refunds": { title: "Refunds", access: "view.payments", description: "Every refund the gateway made in the period, with the payment it was for." },
   "payment-settlements": { title: "Payouts", access: "view.payments", description: "Every payout the gateway made to your bank in the period, with its fees and refunds." },
   "shipping-by-state": { title: "Shipping by state", access: "view.operations", description: "Shipments, delivery and return rates, delivery time and cost for each state." },
+  "activity-log": { title: "Activity log", access: "admin.users", description: "Every change to accounts, roles, settings, costs and expenses, every import and every download, with who made it." },
   reconciliation: { title: "Reconciliation gaps", access: "view.data_quality", description: "Every place Shopify's orders, the courier's parcels and the gateway's payments disagree in the period, one row each, with what disagrees." },
   "contribution-daily": { title: "Contribution by day", access: "view.profitability", description: "Revenue kept, each cost, marketing and contribution for each day, with the notes on what is estimated or left out." },
   "product-profitability": { title: "Product profitability", access: "view.profitability", description: "Contribution before marketing for each SKU, with its margin and break-even ROAS." },

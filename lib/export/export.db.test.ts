@@ -18,6 +18,7 @@ import { expectWorkbookToAgree } from "@/tests/export-workbook";
 import { EXPORTS, isPeriodless, type ExportId } from "./catalog";
 import { sheetToCsv, totalsOf } from "./csv";
 import { buildExport, type ExportContext } from "./datasets";
+import { SETTINGS_BUILDERS } from "./settings-datasets";
 import type { ExportDocument } from "./types";
 import { documentToXlsx } from "./xlsx";
 
@@ -70,8 +71,9 @@ describe("exports, built from imported data", () => {
   const build = (id: ExportId) => buildExport(id, context);
   const total = (document: ExportDocument, key: string): number => Number(totalsOf(document.sheets[0])[key]);
 
-  // The exports of a period. The cost exports describe the setup as it is now and have their own checks below.
-  describe.each((Object.keys(EXPORTS) as ExportId[]).filter((id) => !isPeriodless(id)))("%s", (id) => {
+  // The exports of a period's imported data. The cost exports describe the setup as it is now and the activity log is the audit trail, not imported data:
+  // both have their own checks (below, and in lib/settings/settings.db.test.ts).
+  describe.each((Object.keys(EXPORTS) as ExportId[]).filter((id) => !isPeriodless(id) && !(id in SETTINGS_BUILDERS)))("%s", (id) => {
     it("has a workbook whose every formula works out to the figures in its rows and totals", async () => {
       const document = await build(id);
       expect(document.sheets[0].rows.length).toBeGreaterThan(0);

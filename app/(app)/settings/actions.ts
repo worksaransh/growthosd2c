@@ -6,6 +6,7 @@ import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
 import { createTeam } from "@/lib/access/team";
+import { updateBusiness } from "@/lib/settings/business";
 import { MAX_TEAM_BATCH, type TeamPerson } from "@/lib/access/team-batch";
 import type { ActionResult, CreatedAccount, TeamResult } from "@/lib/access/types";
 import { requireUser } from "@/lib/session";
@@ -44,6 +45,15 @@ const teamPeople = (value: unknown): TeamPerson[] =>
 /** Several accounts at once. The answer lists each person in the order sent: their temporary password, or why they weren't made. */
 export async function createTeamAction(input: { people: unknown }): Promise<ActionResult<TeamResult[]>> {
   return run((actor) => createTeam(actor, teamPeople(input?.people)));
+}
+
+/** The business's name, time zone and financial-year start. Every screen reads them, so every screen is worked out again. */
+export async function updateBusinessAction(input: { name: unknown; timezone: unknown; financialYearStart: unknown }): Promise<ActionResult<{ changed: boolean }>> {
+  return run(async (actor) => {
+    const result = await updateBusiness(actor, { name: field(input, "name"), timezone: field(input, "timezone"), financialYearStart: field(input, "financialYearStart") });
+    revalidatePath("/", "layout");
+    return result;
+  });
 }
 
 export async function changeRolesAction(userId: unknown, roles: unknown): Promise<ActionResult<null>> {
