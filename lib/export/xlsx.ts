@@ -88,10 +88,10 @@ export async function documentToXlsx(doc: ExportDocument): Promise<Buffer> {
     stickyRowsCount: 1,
   }));
   sheets.push({
-    sheet: "About this export",
+    sheet: doc.aboutName ?? "About this export",
     data: [
       [
-        { value: "About this export", ...HEADER },
+        { value: doc.aboutName ?? "About this export", ...HEADER },
         { value: "", ...HEADER },
       ],
       ...doc.notes.map(([label, value]): SheetCell[] => [{ value: label, fontWeight: "bold" }, { value, type: String, wrap: true }]),

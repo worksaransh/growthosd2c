@@ -209,6 +209,12 @@ same unified model first.
   by Owner and Admin. **Still open:** which thresholds and numbers you actually want (the boxes show examples only), whether you want alerts sent out of the
   app (that needs a sender and who gets what), and whether stock alerts should share these screens when Inventory arrives.
 
+- **2026-11-12 (and then)** — **Reports are done.** Decisions made without asking: a report is a single Excel workbook of the exports that belong together (the
+  daily, marketing, product, shipping and RTO reports from the original list, plus payments, profit and loss and data trust), for the dates chosen in the header;
+  a role gets only the sheets it may see and the workbook says which were left out; each report says how far the imported files reach and what is missing; it holds
+  summaries, never every order or customer. **Still open:** whether you want any report emailed or scheduled (that needs a sender), the inventory report (it waits
+  for Inventory), and whether other sheets should be combined differently.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

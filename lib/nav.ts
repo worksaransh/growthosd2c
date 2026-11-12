@@ -369,16 +369,10 @@ export const NAV: NavItem[] = [
   },
   {
     path: "/reports",
-    soon: true,
     title: "Reports",
     icon: FileText,
-    description: "Export daily, marketing, product, inventory and RTO reports.",
+    description: "Ready-made Excel workbooks: daily, marketing, product, shipping and RTO, payments, profit and loss, and data trust.",
     tool: true,
-    unlocks: [
-      "Ready-made daily, marketing, product, inventory and RTO reports",
-      "Any period, downloaded as CSV or Excel",
-      "Each report says which data is missing or incomplete",
-    ],
   },
   {
     path: "/alerts",

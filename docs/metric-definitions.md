@@ -428,6 +428,41 @@ Alerts). A person sees, counts and downloads only the alerts their role allows, 
 the wrong side and checks the exact wording; keeps, rewords, closes and reopens alerts; rolls the ad files back and checks the open MER alert is left alone;
 checks who sees which alert, the downloads, and six checks at once opening each alert once. A browser run did the same through the screen.
 
+## Reports (exact rules)
+
+Source: `lib/reports/catalog.ts` (which report holds which sheets), `build.ts` (the workbook and its notes), `app/api/reports/[id]` (the download).
+
+A report is **one Excel workbook made of exports that belong together**, for the dates chosen in the header. Every sheet is the export of the same name, built by the
+same code as the screen's Export menu, so a sheet is exactly what the screen shows, with the same live formulas (totals and derived columns recalculate when a
+figure is edited). A last sheet, *About this report*, says what is in it, for which dates, who made it, how far each kind of imported file reaches, what is
+missing, and how each figure is worked out.
+
+| Report | Sheets |
+|---|---|
+| Daily business report | Daily revenue, Daily ad spend, Contribution by day |
+| Marketing report | Daily ad spend, Meta campaigns, Google campaigns |
+| Product report | Revenue by product, Product profitability |
+| Shipping and RTO report | Shipping by courier, Shipping by state |
+| Payments report | Payments by mode, Refunds, Payouts |
+| Profit and loss report | Profit and loss, Contribution by day, Product profitability |
+| Data trust report | Reconciliation gaps |
+
+**Only what the person may see.** Each sheet needs the permission of the export it is (Revenue, Marketing, Operations, Payments, Profitability, Data quality), and the
+report as a whole needs Reports. A role that can't see a sheet gets the report without it, and the About sheet says which sheet was left out. A role that can see no
+sheet of a report is not offered it and is refused if it asks (403). A report never holds a list of every order, customer, parcel or payment, and never the cost setup.
+
+**Missing data is said, not hidden.** For each kind of file the report stands on (Shopify orders, ad reports, Prozo shipments, PayU payments) the About sheet says the
+days it was imported for and whether that covers every day chosen; if it doesn't, it names the days with nothing and says the figures are partial; if nothing was ever
+imported it says so. The Reports screen shows the same, for the dates chosen, beside each report. A sheet over the workbook's row limit is left out with the reason and
+where its CSV is. Downloads are in the activity log ("Downloaded the Daily business report for 2026-10-01 to 2026-10-31 (3 sheets)"), and a download of sample data
+carries `SAMPLE-` in its file name and says so on its About sheet.
+
+**How these are verified.** `npm run test:db` builds every report from the sample files imported through the real pipeline, checks each workbook's formulas all
+work out, that the sheet totals equal the generated records' own (net revenue, orders, ad spend, payment attempts and successes), that a role gets exactly its
+sheets and is told what was left out (with no figure from a left-out sheet anywhere in the file), what is said when the dates run past the files, are outside
+them or nothing is imported, and what is done with a sheet that is too long. A browser run downloaded each report as an Owner, Finance, Operations and an Analyst
+and read the workbooks' sheets and About sheets.
+
 ## Attribution note (important, see brief §9)
 
 Platform-reported revenue (Meta/Google "purchase conversion value") is **not** the same as

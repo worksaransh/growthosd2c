@@ -36,4 +36,6 @@ export type ExportDocument = {
   sheets: ExportSheet[];
   /** Label and value pairs for the "About this export" sheet. */
   notes: [label: string, value: string][];
+  /** What the last sheet is called: "About this export" unless a report says otherwise. */
+  aboutName?: string;
 };

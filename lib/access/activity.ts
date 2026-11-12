@@ -13,7 +13,7 @@ export const ACTIVITY_KINDS = [
   { key: "imports", label: "Imports", prefixes: ["import."] },
   { key: "costs", label: "Costs and expenses", prefixes: ["cost.", "expense."] },
   { key: "alerts", label: "Alert thresholds", prefixes: ["alert_rule."] },
-  { key: "downloads", label: "Downloads", prefixes: ["export."] },
+  { key: "downloads", label: "Downloads", prefixes: ["export.", "report."] },
 ] as const;
 
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]["key"];

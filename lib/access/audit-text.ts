@@ -84,6 +84,12 @@ export function describeAudit({ action, before, after, entityId }: AuditEntry): 
       const period = typeof field(after, "from") === "string" && typeof field(after, "to") === "string" ? ` for ${field(after, "from")} to ${field(after, "to")}` : "";
       return `Downloaded ${entityId ?? "an export"} as ${format}${period}${field(after, "sampleData") === true ? " (it included sample data)" : ""}`;
     }
+    case "report.downloaded": {
+      const title = text(after, "title", "a report");
+      const period = typeof field(after, "from") === "string" && typeof field(after, "to") === "string" ? ` for ${field(after, "from")} to ${field(after, "to")}` : "";
+      const sheets = typeof field(after, "sheets") === "number" ? ` (${field(after, "sheets")} sheet${field(after, "sheets") === 1 ? "" : "s"})` : "";
+      return `Downloaded the ${title}${period}${sheets}${field(after, "sampleData") === true ? ", including sample data" : ""}`;
+    }
     case "import.upload_started":
       return `Started uploading ${text(after, "fileName", "a file")} (${text(after, "source", "a source")}, ${text(after, "reportType", "a report").replace(/_/g, " ")})`;
     case "import.validation_requested":
