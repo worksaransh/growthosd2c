@@ -1,0 +1,272 @@
+// The profitability exports: contribution by day, contribution by product, and the profit and loss month by month. They are built from the
+// same queries as the screens, so a download is what was on screen. Derived columns (revenue kept, contribution, margin, break-even ROAS)
+// carry formulas in the workbook, so it recomputes if someone edits a figure. What was left out, estimated or only partly known is in the
+// notes, because a margin that doesn't say what it leaves out is worse than none.
+import { expensesInRange } from "@/lib/costs/expenses";
+import { listExpenses } from "@/lib/costs/queries";
+import { profitByMonth } from "@/lib/dashboard/profit-months";
+import { DATA_STATUS_LABEL } from "@/lib/data-status";
+import { instantOf } from "@/lib/imports/date-time";
+import { PROFIT_DEFINITIONS } from "@/lib/metrics/definitions";
+import { periodCoverage } from "@/lib/metrics/kpis";
+import { adsByDay, adsSummary } from "@/lib/metrics/marketing";
+import { buildStatement, type Statement } from "@/lib/metrics/profit-statement";
+import { EMPTY_PROFIT, profitByDay, profitByProduct, profitSummary, type ProfitSummary } from "@/lib/metrics/profitability";
+import { col, notes, type ExportContext } from "./datasets";
+import type { ExportId } from "./catalog";
+import type { Cell, ExportColumn, ExportDocument } from "./types";
+
+const definitions = (...labels: string[]): [string, string][] => PROFIT_DEFINITIONS.filter(([label]) => labels.includes(label)).map(([label, text]): [string, string] => [label, text]);
+
+/** The statement for the whole period, for the notes: what the figures include, estimate and leave out. */
+async function periodStatement(ctx: ExportContext): Promise<{ statement: Statement; profit: ProfitSummary; expensesEntered: boolean }> {
+  const covered = periodCoverage(ctx.range, ctx.coverage);
+  const [profit, spend, expenses] = await Promise.all([
+    covered === "none" ? Promise.resolve(EMPTY_PROFIT) : profitSummary(ctx.businessId, ctx.window, ctx.timeZone),
+    adsSummary(ctx.businessId, ctx.range),
+    listExpenses(ctx.businessId),
+  ]);
+  const statement = buildStatement({
+    profit,
+    ordersCovered: covered,
+    shipmentsImported: ctx.shipmentCoverage !== null,
+    ads: { spend: spend.spend, covered: periodCoverage(ctx.range, ctx.adCoverage) },
+    expenses: expenses.length === 0 ? null : expensesInRange(expenses, ctx.range),
+  });
+  return { statement, profit, expensesEntered: expenses.length > 0 };
+}
+
+const list = (names: readonly string[]): string => (names.length === 0 ? "Nothing" : names.join(", "));
+
+/** What the period's figures rest on, as notes a forwarded file carries with it. */
+function profitNotes(ctx: ExportContext, id: ExportId, statement: Statement, more: [string, string][]): ExportDocument["notes"] {
+  return notes(ctx, id, [
+    ["Trust in the contribution", `${DATA_STATUS_LABEL[statement.status]}. Actual: read from a report. Calculated: worked out from those. Estimated: a Cost Master rule stands in where no report has the figure. Partial: known for some orders only. Missing: left out.`],
+    ["Costs not included (no figure at all)", list(statement.notIncluded)],
+    ["Costs known for some orders only", list(statement.partial)],
+    ["Costs estimated from Cost Master rules", list(statement.estimated)],
+    ["Orders that came back (RTO)", ctx.shipmentCoverage === null ? "No shipments report is imported, so none could be taken out of revenue." : "Taken out of revenue: their net revenue is shown in its own column."],
+    ...more,
+  ]);
+}
+
+const kept = "={net}-{rtoRevenue}";
+const BEFORE = "={kept}-{cogs}-{handling}-{shipping}-{rtoCost}-{fees}";
+const MARGIN = '=IF({kept}=0,"",{contribution}/{kept})';
+
+// ── By day ─────────────────────────────────────────────────────────────────────────────────────
+
+async function contributionDaily(ctx: ExportContext): Promise<ExportDocument> {
+  const covered = periodCoverage(ctx.range, ctx.coverage);
+  const [days, ads, { statement }] = await Promise.all([
+    covered === "none" ? Promise.resolve([]) : profitByDay(ctx.businessId, ctx.window, ctx.range, ctx.timeZone),
+    adsByDay(ctx.businessId, ctx.range),
+    periodStatement(ctx),
+  ]);
+  const spend = new Map(ads.map((day) => [day.day, day.spend]));
+  const columns: ExportColumn[] = [
+    col("day", "Date", "date"),
+    col("orders", "Orders that stood", "integer", { total: "sum" }),
+    col("rto", "Came back (RTO)", "integer", { total: "sum" }),
+    col("net", "Net revenue (₹)", "money", { total: "sum" }),
+    col("rtoRevenue", "Taken out: orders that came back (₹)", "money", { total: "sum" }),
+    col("kept", "Revenue kept (₹)", "money", { formula: kept, total: "formula" }),
+    col("cogs", "Product cost (₹)", "money", { total: "sum" }),
+    col("handling", "Packaging, warehouse and other (₹)", "money", { total: "sum" }),
+    col("shipping", "Shipping (₹)", "money", { total: "sum" }),
+    col("rtoCost", "Cost of orders that came back (₹)", "money", { total: "sum" }),
+    col("fees", "Payment gateway fees (₹)", "money", { total: "sum" }),
+    col("before", "Contribution before marketing (₹)", "money", { formula: BEFORE, total: "formula" }),
+    col("marketing", "Marketing spend (₹)", "money", { total: "sum" }),
+    col("contribution", "Contribution (₹)", "money", { formula: "={before}-{marketing}", total: "formula" }),
+    col("margin", "Contribution margin", "percent", { formula: MARGIN, total: "formula" }),
+  ];
+  const rows = days.map((day): Record<string, Cell> => {
+    const keptRevenue = Math.round((day.netRevenue - day.rtoRevenue) * 100) / 100;
+    const cogs = day.cogs.actual + day.cogs.estimated;
+    const handling = day.packaging.cost + day.warehouse.cost + day.other.cost;
+    const shipping = day.shipping.actual + day.shipping.estimated;
+    const rtoCost = day.rtoCost.actual + day.rtoCost.estimated;
+    const fees = day.paymentFees.actual + day.paymentFees.estimated;
+    const before = Math.round((keptRevenue - cogs - handling - shipping - rtoCost - fees) * 100) / 100;
+    const marketing = spend.get(day.day) ?? 0;
+    const contribution = Math.round((before - marketing) * 100) / 100;
+    return {
+      day: instantOf({ date: day.day }, ctx.timeZone),
+      orders: day.orders,
+      rto: day.rtoOrders,
+      net: day.netRevenue,
+      rtoRevenue: day.rtoRevenue,
+      kept: keptRevenue,
+      cogs: Math.round(cogs * 100) / 100,
+      handling: Math.round(handling * 100) / 100,
+      shipping: Math.round(shipping * 100) / 100,
+      rtoCost: Math.round(rtoCost * 100) / 100,
+      fees: Math.round(fees * 100) / 100,
+      before,
+      marketing,
+      contribution,
+      margin: keptRevenue === 0 ? null : contribution / keptRevenue,
+    };
+  });
+  return {
+    baseName: "contribution-daily",
+    timeZone: ctx.timeZone,
+    sheets: [{ name: "Contribution by day", totals: true, columns, rows }],
+    notes: profitNotes(ctx, "contribution-daily", statement, definitions("Revenue kept", "Product cost (COGS)", "Shipping", "Payment gateway fees", "Marketing spend", "Contribution before marketing", "Contribution", "Contribution margin", "GST")),
+  };
+}
+
+// ── By product ─────────────────────────────────────────────────────────────────────────────────
+
+async function productProfitability(ctx: ExportContext): Promise<ExportDocument> {
+  const covered = periodCoverage(ctx.range, ctx.coverage);
+  const [products, { statement }] = await Promise.all([covered === "none" ? Promise.resolve([]) : profitByProduct(ctx.businessId, ctx.window, ctx.timeZone, 100_000), periodStatement(ctx)]);
+  const columns: ExportColumn[] = [
+    col("sku", "SKU", "text"),
+    col("title", "Product", "text", { width: 36 }),
+    col("units", "Units kept", "integer", { total: "sum" }),
+    col("returned", "Units that came back", "integer", { total: "sum" }),
+    col("revenue", "Revenue kept (₹)", "money", { total: "sum" }),
+    col("cogs", "Product cost (₹)", "money", { total: "sum" }),
+    col("uncosted", "Sales with no product cost (₹)", "money", { total: "sum" }),
+    col("handling", "Packaging, warehouse and other (₹)", "money", { total: "sum" }),
+    col("shipping", "Shipping (₹)", "money", { total: "sum" }),
+    col("rtoCost", "Cost of orders that came back (₹)", "money", { total: "sum" }),
+    col("fees", "Payment gateway fees (₹)", "money", { total: "sum" }),
+    col("contribution", "Contribution before marketing (₹)", "money", { formula: "={revenue}-{cogs}-{handling}-{shipping}-{rtoCost}-{fees}", total: "formula" }),
+    col("margin", "Margin", "percent", { formula: '=IF({revenue}=0,"",{contribution}/{revenue})', total: "formula" }),
+    col("roas", "Break-even ROAS", "ratio", { formula: '=IF({contribution}<=0,"",{revenue}/{contribution})', total: "formula" }),
+  ];
+  const rows = products.map((row): Record<string, Cell> => {
+    // Worked out from the figures as written, so the workbook's formula and the row agree to the paisa.
+    const cogs = Math.round((row.cogs + row.cogsEstimated) * 100) / 100;
+    const contribution = Math.round((row.revenue - cogs - row.packaging - row.shipping - row.rtoCost - row.paymentFees) * 100) / 100;
+    return {
+      sku: row.sku ?? "",
+      title: row.title ?? row.key,
+      units: row.units,
+      returned: row.returnedUnits,
+      revenue: row.revenue,
+      cogs,
+      uncosted: row.uncostedValue,
+      handling: row.packaging,
+      shipping: row.shipping,
+      rtoCost: row.rtoCost,
+      fees: row.paymentFees,
+      contribution,
+      margin: row.revenue === 0 ? null : contribution / row.revenue,
+      roas: contribution > 0 ? row.revenue / contribution : null,
+    };
+  });
+  return {
+    baseName: "product-profitability",
+    timeZone: ctx.timeZone,
+    sheets: [{ name: "Product profitability", totals: true, columns, rows }],
+    notes: profitNotes(ctx, "product-profitability", statement, definitions("Product contribution", "Break-even ROAS", "Product cost (COGS)", "Revenue kept", "Contribution before marketing")),
+  };
+}
+
+// ── Profit and loss ────────────────────────────────────────────────────────────────────────────
+
+async function pnl(ctx: ExportContext): Promise<ExportDocument> {
+  const expenses = await listExpenses(ctx.businessId);
+  const [months, { statement }] = await Promise.all([
+    periodCoverage(ctx.range, ctx.coverage) === "none"
+      ? Promise.resolve([])
+      : profitByMonth({ businessId: ctx.businessId, timeZone: ctx.timeZone, range: ctx.range, orders: ctx.coverage, ads: ctx.adCoverage, shipmentsImported: ctx.shipmentCoverage !== null, expenses }),
+    periodStatement(ctx),
+  ]);
+  const hasExpenses = expenses.length > 0;
+  const amount = (s: Statement, key: string): number => s.lines.find((line) => line.key === key)?.amount ?? 0;
+  const columns: ExportColumn[] = [
+    col("month", "Month", "text"),
+    col("days", "Days covered", "text"),
+    col("net", "Net revenue (₹)", "money", { total: "sum" }),
+    col("rtoRevenue", "Taken out: orders that came back (₹)", "money", { total: "sum" }),
+    col("kept", "Revenue kept (₹)", "money", { formula: kept, total: "formula" }),
+    col("cogs", "Product cost (₹)", "money", { total: "sum" }),
+    col("grossMargin", "Gross margin (₹)", "money", { formula: "={kept}-{cogs}", total: "formula" }),
+    col("handling", "Packaging, warehouse and other (₹)", "money", { total: "sum" }),
+    col("shipping", "Shipping (₹)", "money", { total: "sum" }),
+    col("rtoCost", "Cost of orders that came back (₹)", "money", { total: "sum" }),
+    col("fees", "Payment gateway fees (₹)", "money", { total: "sum" }),
+    col("before", "Contribution before marketing (₹)", "money", { formula: BEFORE, total: "formula" }),
+    col("marketing", "Marketing spend (₹)", "money", { total: "sum" }),
+    col("contribution", "Contribution (₹)", "money", { formula: "={before}-{marketing}", total: "formula" }),
+    col("margin", "Contribution margin", "percent", { formula: MARGIN, total: "formula" }),
+    ...(hasExpenses
+      ? [
+          col("fixed", "Fixed expenses (₹)", "money", { total: "sum" }),
+          col("other", "Other expenses (₹)", "money", { total: "sum" }),
+          col("profit", "Operating profit (₹)", "money", { formula: "={contribution}-{fixed}-{other}", total: "formula" }),
+        ]
+      : []),
+    col("trust", "Trust", "text"),
+  ];
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const rows = months.map((month): Record<string, Cell> => {
+    const s = month.statement;
+    const keptRevenue = round(amount(s, "net_revenue") - amount(s, "rto_revenue"));
+    const cogs = amount(s, "cogs");
+    const handling = round(amount(s, "packaging") + amount(s, "warehouse") + amount(s, "other"));
+    const shipping = amount(s, "shipping");
+    const rtoCost = amount(s, "rto_cost");
+    const fees = amount(s, "payment_fees");
+    const before = round(keptRevenue - cogs - handling - shipping - rtoCost - fees);
+    const marketing = amount(s, "marketing");
+    const contribution = round(before - marketing);
+    const fixed = amount(s, "fixed_expenses");
+    const other = amount(s, "other_expenses");
+    return {
+      month: month.month,
+      days: month.partial ? `${month.range.from} to ${month.range.to}` : "Whole month",
+      net: amount(s, "net_revenue"),
+      rtoRevenue: amount(s, "rto_revenue"),
+      kept: keptRevenue,
+      cogs,
+      grossMargin: round(keptRevenue - cogs),
+      handling,
+      shipping,
+      rtoCost,
+      fees,
+      before,
+      marketing,
+      contribution,
+      margin: keptRevenue === 0 ? null : contribution / keptRevenue,
+      fixed,
+      other,
+      profit: round(contribution - fixed - other),
+      trust: DATA_STATUS_LABEL[hasExpenses && month.statement.operatingProfit !== null ? month.statement.profitStatus : month.statement.status],
+    };
+  });
+
+  const lines = statement.lines.map((line): Record<string, Cell> => ({ line: line.label, amount: line.amount, trust: DATA_STATUS_LABEL[line.status], basis: line.basis }));
+  return {
+    baseName: "pnl",
+    timeZone: ctx.timeZone,
+    sheets: [
+      { name: "Profit and loss by month", totals: true, columns, rows },
+      {
+        name: "Where each line comes from",
+        columns: [col("line", "Line", "text", { width: 36 }), col("amount", "Amount for the whole period (₹)", "money"), col("trust", "Trust", "text"), col("basis", "How it is worked out", "text", { width: 90 })],
+        rows: lines,
+      },
+    ],
+    notes: profitNotes(
+      ctx,
+      "pnl",
+      statement,
+      [
+        ["Operating profit", hasExpenses ? "Contribution less fixed and other expenses (Cost Master); a monthly expense is spread evenly over the days of each month. Before tax, interest and depreciation." : "Not worked out: no expenses are entered in Cost Master, so the profit columns are left out. Contribution is not profit."],
+        ...definitions("Revenue kept", "Contribution", "GST"),
+      ],
+    ),
+  };
+}
+
+export const PROFIT_BUILDERS: Record<"contribution-daily" | "product-profitability" | "pnl", (ctx: ExportContext) => Promise<ExportDocument>> = {
+  "contribution-daily": contributionDaily,
+  "product-profitability": productProfitability,
+  pnl,
+};

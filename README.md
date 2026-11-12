@@ -100,7 +100,7 @@ the rejected rows as a downloadable CSV).
 Revenue, Orders, Customers and Products are live once Shopify orders are imported, and Meta Ads, Google Ads,
 Channel Performance (spend, MER, CAC, cost per purchase) and Attribution once ad reports are imported, and
 Shipping, Delivery, RTO, NDR and Returns once Prozo shipments are imported, and Transactions, Payment Success, Refunds and
-Gateway Fees once PayU reports are imported; the Overview shows the sales, marketing and RTO tiles. **Profitability → Cost Master** is where product costs, packaging, fee and shipping rules and expenses are kept (the rules are in [docs/metric-definitions.md](docs/metric-definitions.md#cost-master-the-inputs-to-every-margin)). Each screen has the global date range and comparison from the header, KPI tiles with the change
+Gateway Fees once PayU reports are imported; the Overview shows the sales, marketing and RTO tiles. **Profitability** has Cost Master (where product costs, packaging, fee and shipping rules and expenses are kept) and, once orders are imported, Contribution Margin, Product Profitability and the P&L, each line marked actual, estimated, partial or missing, with what is left out listed (the rules are in [docs/metric-definitions.md](docs/metric-definitions.md#cost-master-the-inputs-to-every-margin)). Each screen has the global date range and comparison from the header, KPI tiles with the change
 against the comparison period and a label for how far to trust each figure (*Actual*, *Calculated*,
 *Partial*), and says plainly when the period is only partly covered by the imported orders: before the first
 file, after the last, **or in a gap between files** (import January and March, look at February). A change
@@ -210,7 +210,7 @@ from; if that is `localhost` the page warns that your team can't use it, and you
   (parsing, type inference, mapping, validation, the job runner and service layer); a source
   importer is an `ImportDefinition` (in `lib/imports/definitions/`) registered in `lib/imports/registry.ts`.
 - `lib/metrics/` — the metrics: `formulas.ts` (pure arithmetic, each formula readable and tested on its own),
-  `sales.ts` and `marketing.ts` (the SQL), `definitions.ts` (the wording shown on screens and in exports),
+  `sales.ts`, `marketing.ts` and `profitability.ts` (the SQL; `profit-statement.ts` decides what each profit line is and how far to trust it), `definitions.ts` (the wording shown on screens and in exports),
   `kpis.ts` and `marketing-kpis.ts` (tiles and how far to trust them). `lib/export/` — one `ExportDocument` becomes a CSV or an Excel workbook with live
   formulas (`csv.ts`, `xlsx.ts`, `formula.ts`, the datasets in `datasets.ts`, who may download what in
   `catalog.ts`). `lib/dashboard/` — what a dashboard screen needs from the request (period, comparison,

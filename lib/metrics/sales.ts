@@ -19,10 +19,10 @@ import { eachDay, type Window } from "./period";
 
 // The orders of the period, each with what its line items add up to. The one place that decides what "an order in
 // the period" means; every query below starts from it.
-const ORDERS = (businessId: string, w: Window) => Prisma.sql`
+export const ORDERS = (businessId: string, w: Window) => Prisma.sql`
   w AS (
-    SELECT id, order_number, customer_id, cancelled_at, discount_total, refunded_total, shipping_total, tax_total, total,
-           payment_type, order_date, shipping_state, shipping_city, financial_status, fulfillment_status
+    SELECT id, shopify_order_id, order_number, customer_id, cancelled_at, discount_total, refunded_total, shipping_total, tax_total, total,
+           payment_type, payment_reference, source_channel, order_date, shipping_state, shipping_city, financial_status, fulfillment_status
     FROM orders
     WHERE business_id = ${businessId} AND order_date >= ${w.start} AND order_date < ${w.end}
   ),

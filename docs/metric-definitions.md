@@ -13,10 +13,10 @@ than a number.
 | Net Revenue | Gross Revenue − Discounts − Cancellations − Refunds (returns after delivery have no source yet) | orders, refunds | Shopify | **LIVE** — refunds are dated to the order (the export has no refund date), so a refund never moves revenue between days |
 | AOV | Net Revenue / Orders that stood | orders | Shopify | **LIVE** |
 | Units Per Transaction (UPT) | Units on orders that stood / Orders that stood | order line items | Shopify | **LIVE** |
-| Contribution Margin | Net Revenue − COGS − Marketing Allocation − Payment Fees − Shipping Cost − RTO Cost − Return Cost | orders, cost master, ad spend, gateway fees, shipping cost, RTO/return cost | Shopify + Cost Master + Ads + Gateway + Shipping | MISSING — the inputs exist now ([Cost Master](#cost-master-the-inputs-to-every-margin)); the margin screens are the next milestone |
-| Contribution Margin % | Contribution Margin / Net Revenue | — | derived | MISSING |
-| Gross Margin | Net Revenue − COGS | orders, product COGS | Shopify + Product Master | MISSING — COGS not yet provided |
-| Net Profit / EBITDA-style | Contribution Margin − Fixed Operating Expenses | contribution margin, fixed costs | Cost Master (fixed) | NOT CALCULABLE until fixed costs are provided — will not be labeled "Net Profit" until then, per project rule |
+| Contribution Margin | Revenue kept − COGS − packaging/warehouse/other − Shipping − RTO Cost − Payment Fees − Marketing | orders, cost master, ad spend, gateway fees, shipping cost, RTO cost | Shopify + Cost Master + Ads + Gateway + Shipping | **LIVE** ([rules](#live-profitability-metrics-exact-rules)): revenue kept is net revenue less orders whose parcel came back; marketing is the period's ad spend, not shared among orders. *Return cost* (customer returns after delivery) has no source yet |
+| Contribution Margin % | Contribution Margin / Revenue kept | — | derived | **LIVE** |
+| Gross Margin | Net Revenue − COGS | orders, product COGS | Shopify + Product Master | **LIVE** — on revenue kept (net revenue less orders that came back), with the product cost from [Cost Master](#cost-master-the-inputs-to-every-margin); Missing, and said so, for SKUs with no cost |
+| Net Profit / EBITDA-style | Contribution Margin − Fixed Operating Expenses | contribution margin, fixed costs | Cost Master (fixed) | **LIVE as "Operating profit"** (before tax, interest and depreciation), worked out only once some expense is entered in Cost Master; never labelled "Net Profit" |
 | Marketing Spend | Σ ad platform spend | ad platform exports | Meta + Google | **LIVE** (Meta campaign / ad set / ad reports, Google campaign report) |
 | CAC (blended) | Marketing Spend / New (first-time) Customers | orders w/ customer first-order flag, ad spend | Shopify (full history) + Ads | **LIVE** — only as complete as the imported order history |
 | Cost per Purchase | Marketing Spend / Orders that stood | orders, ad spend | Shopify + Ads | **LIVE** — distinct from CAC; one customer can order many times |
@@ -291,6 +291,54 @@ changes (no overlap, nothing outside the span changes, the span gets the new amo
 products file through the real pipeline and checks every period, the ledger, updates, thinner files and rollbacks; changes the
 costs through the service as people with and without the permission; makes two people edit one cost at once; and compares what
 Cost Master lists for the sample shop with sales worked out from the generated orders. A browser run drove every form.
+
+## Live profitability metrics (exact rules)
+
+Source: the orders, the courier's and the gateway's reports and the ad reports already imported, plus [Cost Master](#cost-master-the-inputs-to-every-margin).
+The SQL is `lib/metrics/profitability.ts`, the statement that decides what each line is and how far to trust it
+`lib/metrics/profit-statement.ts`, the tiles `lib/metrics/profit-kpis.ts`, the arithmetic of expenses `lib/costs/expenses.ts`, and the
+wording shown on screens and in exports `PROFIT_DEFINITIONS` in `lib/metrics/definitions.ts`.
+
+**The cohort.** The orders **placed in the period** (on the day, in the business's time zone) are the cohort. Each order is given what
+it earned and what it cost; the period's figures are the sum over its orders, so every screen and export agrees by construction. A
+parcel or a payment is tied to its order when the figures are worked out (by the order number the report names, or by Shopify's order
+id, or by the payment reference Shopify prints), each to one order, so it doesn't matter which file was imported first. Marketing is a
+figure for the days of the period and is **not** shared among orders.
+
+| Line | Rule |
+|---|---|
+| Net revenue | Shopify's net revenue of the orders that stood (see the sales rules above; it includes the GST in prices) |
+| Orders that came back (RTO) | The net revenue of orders whose parcel is returned to origin in the shipments report: Shopify still counts them, but the money was never kept. Shown only when a shipments report is imported |
+| Revenue kept | Net revenue − the orders that came back |
+| Product cost | For each unit kept: the SKU's cost on the day the order was placed (Cost Master); a store-wide cost only for a SKU with none, marked Estimated. An order that came back has none (its goods are assumed back in stock), nor has a cancelled order |
+| Packaging, warehouse, other | The Cost Master rule on that day (the sales channel's own, else the store-wide one), on every order that stood, returned orders included |
+| Shipping | What the courier charged for the order's parcels (the report's total for each, so the COD fee is in it), else the Shipping estimate (+ the COD fee estimate for a cash-on-delivery order). An order with neither is **left out and counted**, never taken as free |
+| Cost of orders that came back | The same for orders that came back: the charges out and back, else the estimates (+ the return-shipping estimate) |
+| Payment fees | The gateway's fee + the GST on it for the order's successful payment, else the payment-fee estimate for an order paid online; none for cash on delivery |
+| Contribution before marketing | Revenue kept − every cost above that is known |
+| Marketing | All ad spend (Meta + Google) over the days of the period |
+| Contribution | Contribution before marketing − marketing. **Not profit**: fixed expenses haven't been taken off |
+| Contribution margin | Contribution ÷ revenue kept |
+| Break-even ROAS | Revenue kept ÷ contribution before marketing, when that is positive: the return on ad spend at which ads use up all of it |
+| Operating profit | Contribution − fixed and other expenses (monthly ones spread evenly over each month's days), before tax, interest and depreciation. Not worked out until some expense is entered |
+
+**By product.** An order's revenue and its packaging, shipping, return and payment costs are shared among its lines in proportion to what each
+line sold for; a line's own product cost goes to it alone. A cancelled order has no revenue or product cost, but what it still cost (a gateway
+fee, a parcel that went out) goes to its products, so **the products add up to the same totals as the orders**. The Product Profitability
+screen is before marketing.
+
+**Honesty rules.** Every line is *Actual* (read from a report), *Calculated*, *Estimated* (a Cost Master rule stands in where no report has the
+figure), *Partial* (known for some orders only) or *Missing* (nothing to go on: left out, shown as a dash, and listed). The contribution is
+**Partial** whenever a cost that matters is missing or partly known, and says which; the unset packaging and handling costs are listed but don't
+alone make it Partial. While no SKU that sold has a product cost, the contribution, margin, break-even ROAS, per-order and operating-profit tiles show nothing and ask for the costs (a margin would only repeat the revenue, however it were labelled); the walk below them still shows every line. A change against another period is shown only when both are whole. The RTO adjustment says when orders have no parcel in
+the report yet. GST is shown apart: if prices include it, the true margin is lower by about that much.
+
+**How these are verified.** `lib/samples/costs.ts` writes the order-by-order logic out again in plain TypeScript for the sample shop, with a made-up
+set of costs (a product cost that rises on 1 Oct, packaging that goes up on 15 Oct, a channel that needs none, percentage and estimate rules,
+four expenses). `npm run test:db` imports the sample orders, parcels, payments and ad spend through the real pipeline and checks every figure of
+the summary for ten periods (including the days a cost changes), by day, by payment type and by product, the statements, the months, and the three
+exports (workbooks recomputed from their formulas) against it; and checks what happens with no shipments report, no payments report, no costs and
+only a store-wide product cost. A browser run compared every tile, statement line, table and download with the same figures.
 
 ## Attribution note (important, see brief §9)
 

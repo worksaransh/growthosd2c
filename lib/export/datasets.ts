@@ -10,6 +10,7 @@ import { paymentList, paymentsBy, refundList, settlementList, type PaymentCovera
 import type { Window } from "@/lib/metrics/period";
 import { customerList, orderList, salesByDay, salesByProduct, salesByState, type OrderCoverage } from "@/lib/metrics/sales";
 import { COST_BUILDERS } from "./cost-datasets";
+import { PROFIT_BUILDERS } from "./profit-datasets";
 import { localText } from "./csv";
 import { CSV_ROW_LIMIT, EXPORTS, type ExportId } from "./catalog";
 import type { Cell, ExportColumn, ExportDocument, ExportSheet } from "./types";
@@ -39,7 +40,7 @@ const SHIPMENT_EXPORTS = new Set<ExportId>(["shipments", "shipping-by-courier", 
 const PAYMENT_EXPORTS = new Set<ExportId>(["payment-transactions", "payment-modes", "payment-refunds", "payment-settlements"]);
 
 /** What every export says about itself: what it is, for which period, how fresh and how complete the data is, and how the figures are worked out. */
-function notes(ctx: ExportContext, id: ExportId, definitions: [string, string][]): ExportDocument["notes"] {
+export function notes(ctx: ExportContext, id: ExportId, definitions: [string, string][]): ExportDocument["notes"] {
   const rows: ExportDocument["notes"] = [
     ["Export", EXPORTS[id].title],
     ["Business", ctx.businessName],
@@ -71,7 +72,7 @@ function notes(ctx: ExportContext, id: ExportId, definitions: [string, string][]
   return rows;
 }
 
-const col = (key: string, label: string, kind: ExportColumn["kind"], extra: Partial<ExportColumn> = {}): ExportColumn => ({ key, label, kind, ...extra });
+export const col = (key: string, label: string, kind: ExportColumn["kind"], extra: Partial<ExportColumn> = {}): ExportColumn => ({ key, label, kind, ...extra });
 const doc = (ctx: ExportContext, id: ExportId, sheet: ExportSheet, definitions: [string, string][]): ExportDocument => ({
   baseName: id,
   timeZone: ctx.timeZone,
@@ -546,6 +547,7 @@ async function paymentSettlements(ctx: ExportContext): Promise<ExportDocument> {
 
 const BUILDERS: Record<ExportId, (ctx: ExportContext) => Promise<ExportDocument>> = {
   ...COST_BUILDERS,
+  ...PROFIT_BUILDERS,
   "payment-transactions": paymentTransactions,
   "payment-modes": paymentModes,
   "payment-refunds": paymentRefunds,

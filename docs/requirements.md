@@ -167,7 +167,7 @@ same unified model first.
   reports if you use them); which gateway fields PayU's export really carries (fee, GST, settlement date) decides how much
   of the Gateway Fees screen can be filled; Razorpay or another gateway would need its own importer.
 
-- **2026-11-13** — **Cost Master and the Shopify products importer are done** (Profitability → Cost Master; the margin screens are
+- **2026-11-12 (later still)** — **Cost Master and the Shopify products importer are done** (Profitability → Cost Master; the margin screens are
   next). Decisions made without asking: product cost is per SKU and held **from the start** the first time, and a later
   change starts **from the day it is entered** so earlier months keep their cost; packaging, handling and other per-order costs
   count on every order that stood; shipping, COD and payment-fee rules are **estimates used only while no courier or gateway
@@ -177,6 +177,16 @@ same unified model first.
   *Cost per item* column is only filled if the costs were entered in Shopify), say whether your selling prices include GST
   (it decides how the margin screens show GST), and whether returned (RTO) goods go back into sellable stock, which decides
   whether their product cost is counted.
+
+- **2026-11-12 (and after that)** — **The profitability screens are done** (Contribution Margin, Product Profitability, P&L; exports). Decisions
+  made without asking: margins are worked out **order by order** for the orders placed in the period, so every screen agrees; **an
+  order whose parcel came back (RTO) is taken out of revenue and its goods assumed back in stock** (so no product cost), while its
+  shipping both ways and its packaging still count; shipping and payment fees are the **real charge where a report has it, else the
+  estimate rule, else left out and listed** (never zero); contribution is revenue kept less every known cost, then marketing, and is **not
+  profit**; operating profit appears only once an expense is entered; GST is shown beside the margin, not taken off. **Still open:** do
+  returned (RTO) goods really go back into sellable stock (the assumption above), do your selling prices include GST (if they do, the true
+  margin is lower by the GST shown), and is there any cost per order we don't have yet (the courier's weight slabs, a customer-care
+  cost, packing labour).
 
 ## Confirmed Systems in Use
 

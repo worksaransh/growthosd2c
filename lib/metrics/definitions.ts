@@ -57,3 +57,22 @@ export const PAYMENTS_DEFINITIONS: [label: string, definition: string][] = [
   ["Paid out to you", "The net amount of the payouts in the gateway's settlement report, counted on the day they were settled."],
   ["Chargebacks", "Payments the gateway's report marks as charged back or disputed."],
 ];
+
+export const PROFIT_DEFINITIONS: [label: string, definition: string][] = [
+  ["Orders in the period", "Each order is judged on the day it was placed (in your time zone) and given what it earned and what it cost. Parcels and payments are tied to their orders by order number or Shopify's payment reference when the figures are worked out, so it doesn't matter which file was imported first."],
+  ["Revenue kept", "Net revenue less the net revenue of orders whose parcel came back to you (RTO). Shopify keeps counting an order that came back, but the money was never kept, so it is taken out. Without a shipments report no order can be known to have come back."],
+  ["Product cost (COGS)", "Units × the SKU's cost on the day the order was placed (Cost Master). A store-wide cost, marked as an estimate, is used only for SKUs with none. An order that came back has none: its goods return to stock (damaged or lost goods aren't tracked). Orders that were cancelled have none."],
+  ["Packaging, warehouse and other costs", "Rules from Cost Master, on every order that stood (including orders that came back, which were packed and shipped)."],
+  ["Shipping", "What the courier charged for the order's parcels (the report's total for each), else the Shipping estimate from Cost Master (plus the COD fee estimate for a cash-on-delivery order). An order with neither is left out and counted, never taken as free."],
+  ["Cost of orders that came back", "The same for orders whose parcel came back to you: the charges going out and coming back, else the estimates (plus the return-shipping estimate)."],
+  ["Payment gateway fees", "The gateway's fee and the GST on it for the order's payment, else the payment-fee estimate for an order paid online. A cash-on-delivery order has none: the courier's COD fee is in its charge."],
+  ["Marketing spend", "All ad spend over the days of the period, from the Meta and Google reports. It is not shared among orders: product contribution is shown before it."],
+  ["Contribution before marketing", "Revenue kept less product cost, packaging, warehouse and other costs, shipping, the cost of orders that came back and payment fees."],
+  ["Contribution", "Contribution before marketing less marketing spend. It is not profit: fixed expenses haven't been taken off."],
+  ["Contribution margin", "Contribution ÷ revenue kept."],
+  ["Break-even ROAS", "Revenue kept ÷ contribution before marketing: the return on ad spend at which the ads use up all of the contribution. Below it, each rupee of ads loses money. It doesn't exist when the contribution before marketing isn't positive."],
+  ["Product contribution", "Each product's share of an order's revenue and of its packaging, shipping, return and payment costs is in proportion to what its lines sold for; its own product cost goes to it alone. The products add up to the same totals as the orders. Marketing isn't shared out."],
+  ["Operating profit", "Contribution less fixed and other expenses (Cost Master), a monthly expense spread evenly over the days of each month. Worked out only when expenses are entered, and before tax, interest and depreciation."],
+  ["Data status", "Actual: read straight from a report. Calculated: worked out from those. Estimated: a Cost Master rule stands in for a figure no report carries. Partial: known for some orders only. Missing: nothing to go on, so it is left out and listed. A total is Partial whenever a cost that matters is missing or partly known."],
+  ["GST", "Prices in India normally include GST, so net revenue and the contribution do too. The GST printed on the orders is shown apart: if your prices include it, that part of revenue belongs to the government and the true margin is lower by about that much."],
+];

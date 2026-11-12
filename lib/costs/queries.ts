@@ -87,6 +87,21 @@ export type CostSetup = {
   hasOrders: boolean;
 };
 
+/** Every expense entered, newest first: what the P&L takes off contribution. */
+export async function listExpenses(businessId: string): Promise<ExpenseRow[]> {
+  const rows = await db.expense.findMany({ where: { businessId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+  return rows.map((expense) => ({
+    id: expense.id,
+    category: expense.category,
+    amount: Number(expense.amount),
+    date: day(expense.date),
+    endDate: expense.endDate ? day(expense.endDate) : null,
+    recurrence: expense.recurrence,
+    isFixed: expense.isFixed,
+    note: expense.note,
+  }));
+}
+
 const MAX_SKUS = 1000;
 
 type SoldRow = { sku: string; title: string | null; units: number; revenue: number; last_sold: Date | null };

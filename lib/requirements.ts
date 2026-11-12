@@ -33,8 +33,9 @@ export function checkRequirements(requirement: Requirement, coverage: Coverage):
     checks.push({ label: `${any.map((source) => SOURCE_LABELS[source]).join(" or ")} data`, met, source: any[0] });
   }
 
-  // Cost rules and expenses aren't modelled as inputs yet, and the tables are empty, so these
-  // are honestly unmet. Wire this to the cost master when that screen exists.
+  // Costs and expenses live in Cost Master, not in a file, so there is no import to tick off here: a screen that needs them lists them
+  // as "also needs" and checks for itself (and says on the page) what is set and what is left out. They only show while the screen's
+  // files are missing, which is when this list is shown at all.
   for (const need of requirement.alsoNeeds ?? []) {
     checks.push({ label: need, met: false });
   }
