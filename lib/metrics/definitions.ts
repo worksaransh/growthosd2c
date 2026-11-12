@@ -44,3 +44,16 @@ export const OPERATIONS_DEFINITIONS: [label: string, definition: string][] = [
   ["Cost of returned parcels", "The charges (going out and coming back) of the parcels that came back."],
   ["COD collected, paid back, still owed", "Cash collected on delivery for COD parcels that arrived; how much of it the courier has paid back (the report has a remittance date for it); and the difference."],
 ];
+
+export const PAYMENTS_DEFINITIONS: [label: string, definition: string][] = [
+  ["Payment attempts", "Every payment the gateway's transaction report lists, counted on the day it was made (in your time zone): the ones that worked, the ones that failed, the ones the buyer backed out of, and the ones not yet resolved."],
+  ["Payment success rate", "Successful ÷ (successful + failed + backed out). Payments still pending are in neither count until the gateway settles them one way or the other."],
+  ["Collected online", "The amount of the successful payments. A payment that was later refunded or charged back is still in it: refunds and chargebacks are shown apart."],
+  ["Gateway fees", "What the gateway charged on the successful payments, and the GST on it, over the payments whose report carried a fee. The screen says how many that is. A fee the report didn't give is \"not reported\", never zero."],
+  ["Effective fee rate", "(Fees + GST on them) ÷ the amount collected, over the same payments. Cards cost more than UPI, so the rate moves with the mix of how people pay."],
+  ["Collected, less fees", "Collected online minus the gateway's fees and the GST on them: what reaches your bank before refunds."],
+  ["Refunded", "Refunds from the gateway's refund report, counted on the day they were refunded. They can be for payments made in an earlier period, so the refund rate is refunds in the period ÷ money collected in the same period."],
+  ["Not yet paid out to you", "Successful payments the gateway hasn't settled to your bank yet, by the settlement date in its reports. Shown only when a report carries settlement dates."],
+  ["Paid out to you", "The net amount of the payouts in the gateway's settlement report, counted on the day they were settled."],
+  ["Chargebacks", "Payments the gateway's report marks as charged back or disputed."],
+];

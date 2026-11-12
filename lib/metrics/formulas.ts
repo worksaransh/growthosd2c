@@ -88,3 +88,12 @@ export const costPerShipment = (cost: number, shipmentsWithCost: number): number
 };
 /** What couriers charged as a share of the value of the orders they carried. */
 export const shippingCostShare = (cost: number, orderValue: number): number | null => ratio(cost, orderValue);
+
+// ── Payments ───────────────────────────────────────────────────────────────────────────────────
+
+/** Of the attempts that were settled one way or the other (it worked, failed, or the buyer backed out), the share that worked. Attempts still pending are in neither count. */
+export const paymentSuccessRate = (success: number, failed: number, cancelled: number): number | null => ratio(success, success + failed + cancelled);
+/** What the gateway charged, with the GST on it, as a share of the money it collected. */
+export const effectiveFeeRate = (fees: number, tax: number, collected: number): number | null => ratio(fees + tax, collected);
+/** Refunds as a share of the money collected in the same period (not of the same payments: a refund can be for an earlier month). */
+export const gatewayRefundRate = (refunded: number, collected: number): number | null => ratio(refunded, collected);

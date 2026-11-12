@@ -2,6 +2,7 @@ import { apiUser, assertCanImport, errorResponse } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
 import { generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
 import { sampleFileById } from "@/lib/samples/files";
+import { generatePayu, refundsCsv, settlementsCsv, transactionsCsv } from "@/lib/samples/payu";
 import { generateShipments, prozoCsv } from "@/lib/samples/prozo";
 import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
 
@@ -14,6 +15,9 @@ const BUILDERS: Record<string, () => string> = {
   "meta-ad-sets": () => metaCsv(generateAds().meta, "ad_set"),
   "google-campaigns": () => googleCsv(generateAds().google),
   "prozo-shipments": () => prozoCsv(generateShipments(generateOrders().orders).shipments),
+  "payu-transactions": () => transactionsCsv(generatePayu(generateOrders().orders).transactions),
+  "payu-refunds": () => refundsCsv(generatePayu(generateOrders().orders).refunds),
+  "payu-settlement": () => settlementsCsv(generatePayu(generateOrders().orders).settlements),
 };
 const built = new Map<string, string>();
 

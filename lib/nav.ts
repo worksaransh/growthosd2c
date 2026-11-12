@@ -307,7 +307,6 @@ export const NAV: NavItem[] = [
     children: [
       {
         path: "/payments/transactions",
-        soon: true,
         title: "Transactions",
         description: "Every payment attempt and its outcome.",
         requires: ["payu"],
@@ -315,7 +314,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/payments/payment-success",
-        soon: true,
         title: "Payment Success",
         description: "How often payments go through.",
         requires: ["payu"],
@@ -323,7 +321,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/payments/refunds",
-        soon: true,
         title: "Refunds",
         description: "Money refunded to customers.",
         requires: ["payu"],
@@ -331,7 +328,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/payments/gateway-fees",
-        soon: true,
         title: "Gateway Fees",
         description: "What the payment gateway charges.",
         requires: ["payu"],

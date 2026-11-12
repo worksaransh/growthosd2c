@@ -3,10 +3,12 @@
 // totals must equal figures worked out independently from the generated source files.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adsTruth, generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
+import { generatePayu, payuTruth, refundsCsv, settlementsCsv, transactionsCsv } from "@/lib/samples/payu";
 import { generateShipments, prozoCsv, shipmentsTruth } from "@/lib/samples/prozo";
 import { generateOrders, salesTruth, shopifyCsv } from "@/lib/samples/shopify";
 import { adCoverage } from "@/lib/metrics/marketing";
 import { shipmentCoverage } from "@/lib/metrics/operations";
+import { paymentCoverage } from "@/lib/metrics/payments";
 import { windowOf } from "@/lib/metrics/period";
 import { orderCoverage } from "@/lib/metrics/sales";
 import { createTenant, importFile, type Tenant } from "@/tests/db/harness";
@@ -27,6 +29,8 @@ const metaTruth = adsTruth(metaCampaigns, RANGE.from, RANGE.to);
 const googleTruth = adsTruth(google, RANGE.from, RANGE.to);
 const { shipments } = generateShipments(orders);
 const shipmentTruth = shipmentsTruth(shipments, RANGE.from, RANGE.to);
+const payu = generatePayu(orders);
+const payuOctober = payuTruth(payu, RANGE.from, RANGE.to);
 
 describe("exports, built from imported data", () => {
   let tenant: Tenant;
@@ -38,6 +42,9 @@ describe("exports, built from imported data", () => {
     await importFile(tenant, { source: "meta_ads", reportType: "campaign_performance", fileName: "SAMPLE-meta-campaigns.csv", content: metaCsv(metaCampaigns, "campaign") });
     await importFile(tenant, { source: "google_ads", reportType: "campaign_performance", fileName: "SAMPLE-google-campaigns.csv", content: googleCsv(google) });
     await importFile(tenant, { source: "prozo", reportType: "shipments", fileName: "SAMPLE-prozo-shipments.csv", content: prozoCsv(shipments) });
+    await importFile(tenant, { source: "payu", reportType: "transactions", fileName: "SAMPLE-payu-transactions.csv", content: transactionsCsv(payu.transactions) });
+    await importFile(tenant, { source: "payu", reportType: "refunds", fileName: "SAMPLE-payu-refunds.csv", content: refundsCsv(payu.refunds) });
+    await importFile(tenant, { source: "payu", reportType: "settlement", fileName: "SAMPLE-payu-settlement.csv", content: settlementsCsv(payu.settlements) });
     context = {
       businessId: tenant.businessId,
       businessName: "TEST exports",
@@ -50,7 +57,8 @@ describe("exports, built from imported data", () => {
       coverage: await orderCoverage(tenant.businessId, TZ),
       adCoverage: await adCoverage(tenant.businessId),
       shipmentCoverage: await shipmentCoverage(tenant.businessId, TZ),
-      sampleImports: 4,
+      paymentCoverage: await paymentCoverage(tenant.businessId, TZ),
+      sampleImports: 7,
     };
   }, 300_000);
   afterAll(async () => {
@@ -170,6 +178,34 @@ describe("exports, built from imported data", () => {
     expect(total(document, "cost")).toBeCloseTo(shipmentTruth.cost, 2);
     expect(total(document, "costPer")).toBeCloseTo(shipmentTruth.cost / shipmentTruth.shipments, 2);
     expect(total(document, "rtoCost")).toBeCloseTo(shipmentTruth.rtoCost, 2);
+  });
+
+  it("payment-transactions: one row per attempt, and the amounts and fees add up", async () => {
+    const document = await build("payment-transactions");
+    expect(document.sheets[0].rows).toHaveLength(payuOctober.attempts);
+    const worked = document.sheets[0].rows.filter((row) => row.status === "success");
+    expect(worked.reduce((sum, row) => sum + Number(row.amount), 0)).toBeCloseTo(payuOctober.successAmount, 2);
+    expect(worked.reduce((sum, row) => sum + Number(row.fee ?? 0), 0)).toBeCloseTo(payuOctober.fees, 2);
+  });
+
+  it("payment-modes: the modes add up, and the success rate and fee rate are worked out from the totals", async () => {
+    const document = await build("payment-modes");
+    expect(total(document, "attempts")).toBe(payuOctober.attempts);
+    expect(total(document, "success")).toBe(payuOctober.success);
+    expect(total(document, "collected")).toBeCloseTo(payuOctober.successAmount, 2);
+    expect(total(document, "fees")).toBeCloseTo(payuOctober.fees, 2);
+    expect(total(document, "successRate")).toBeCloseTo(payuOctober.success / (payuOctober.success + payuOctober.failed + payuOctober.cancelled), 6);
+    expect(total(document, "feeRate")).toBeCloseTo((payuOctober.fees + payuOctober.tax) / payuOctober.successAmount, 6);
+  });
+
+  it("payment-refunds and payment-settlements: the totals are the refunds and payouts of the period", async () => {
+    const refunds = await build("payment-refunds");
+    expect(refunds.sheets[0].rows).toHaveLength(payuOctober.refundCount);
+    expect(total(refunds, "amount")).toBeCloseTo(payuOctober.refundAmount, 2);
+    const payouts = await build("payment-settlements");
+    expect(payouts.sheets[0].rows).toHaveLength(payuOctober.settlementCount);
+    expect(total(payouts, "gross")).toBeCloseTo(payuOctober.settledGross, 2);
+    expect(total(payouts, "net")).toBeCloseTo(payuOctober.settledNet, 2);
   });
 
   it("leaves the platform's claims out of a campaign export when the files never reported them", async () => {

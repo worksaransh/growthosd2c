@@ -19,6 +19,8 @@ export type LedgerEntity =
   | "warehouse"
   | "shipment"
   | "transaction"
+  | "paymentRefund"
+  | "paymentSettlement"
   | "inventory"
   | "costRule";
 

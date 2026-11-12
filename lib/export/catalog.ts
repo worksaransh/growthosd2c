@@ -14,6 +14,10 @@ export const EXPORTS = {
   "ad-spend-daily": { title: "Daily ad spend", access: "view.marketing", description: "Spend for each day by channel, with impressions, clicks and the cost of a click." },
   shipments: { title: "Shipments", access: "view.operations", description: "Every parcel picked up in the period, with its courier, status, dates and charges." },
   "shipping-by-courier": { title: "Shipping by courier", access: "view.operations", description: "Shipments, delivery and return rates, delivery time and cost for each courier." },
+  "payment-transactions": { title: "Payments", access: "view.payments", description: "Every payment attempt in the period, with its mode, status, gateway fee and payout." },
+  "payment-modes": { title: "Payments by mode", access: "view.payments", description: "Attempts, success rate, money collected and gateway fees for UPI, cards, net banking and the rest." },
+  "payment-refunds": { title: "Refunds", access: "view.payments", description: "Every refund the gateway made in the period, with the payment it was for." },
+  "payment-settlements": { title: "Payouts", access: "view.payments", description: "Every payout the gateway made to your bank in the period, with its fees and refunds." },
   "shipping-by-state": { title: "Shipping by state", access: "view.operations", description: "Shipments, delivery and return rates, delivery time and cost for each state." },
 } as const satisfies Record<string, { title: string; access: Access; description: string }>;
 

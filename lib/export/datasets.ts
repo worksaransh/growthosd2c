@@ -3,9 +3,10 @@
 import { formatRange, type DateRange } from "@/lib/date-range";
 import { instantOf } from "@/lib/imports/date-time";
 import { missingSpans, rangeCoverage } from "@/lib/metrics/coverage";
-import { MARKETING_DEFINITIONS, OPERATIONS_DEFINITIONS, PRODUCT_DEFINITIONS, SALES_DEFINITIONS } from "@/lib/metrics/definitions";
+import { MARKETING_DEFINITIONS, OPERATIONS_DEFINITIONS, PAYMENTS_DEFINITIONS, PRODUCT_DEFINITIONS, SALES_DEFINITIONS } from "@/lib/metrics/definitions";
 import { adsByCampaign, adsByDay, type AdChannelKey, type AdCoverage } from "@/lib/metrics/marketing";
 import { shipmentList, shipmentsBy, type ShipmentCoverage, type ShipmentDimension } from "@/lib/metrics/operations";
+import { paymentList, paymentsBy, refundList, settlementList, type PaymentCoverage } from "@/lib/metrics/payments";
 import type { Window } from "@/lib/metrics/period";
 import { customerList, orderList, salesByDay, salesByProduct, salesByState, type OrderCoverage } from "@/lib/metrics/sales";
 import { localText } from "./csv";
@@ -27,11 +28,14 @@ export type ExportContext = {
   adCoverage: AdCoverage;
   /** The pickup days shipments were imported for, for the operations exports. */
   shipmentCoverage: ShipmentCoverage;
+  /** The days payments were made on, for the payment exports. */
+  paymentCoverage: PaymentCoverage;
   sampleImports: number;
 };
 
 const AD_EXPORTS = new Set<ExportId>(["meta-campaigns", "google-campaigns", "ad-spend-daily"]);
 const SHIPMENT_EXPORTS = new Set<ExportId>(["shipments", "shipping-by-courier", "shipping-by-state"]);
+const PAYMENT_EXPORTS = new Set<ExportId>(["payment-transactions", "payment-modes", "payment-refunds", "payment-settlements"]);
 
 /** What every export says about itself: what it is, for which period, how fresh and how complete the data is, and how the figures are worked out. */
 function notes(ctx: ExportContext, id: ExportId, definitions: [string, string][]): ExportDocument["notes"] {
@@ -48,7 +52,9 @@ function notes(ctx: ExportContext, id: ExportId, definitions: [string, string][]
     ? ([ctx.adCoverage, "Ad figures imported"] as const)
     : SHIPMENT_EXPORTS.has(id)
       ? ([ctx.shipmentCoverage, "Shipments imported"] as const)
-      : ([ctx.coverage, "Orders imported"] as const);
+      : PAYMENT_EXPORTS.has(id)
+        ? ([ctx.paymentCoverage, "Payments imported"] as const)
+        : ([ctx.coverage, "Orders imported"] as const);
   if (imported) {
     const state = rangeCoverage(ctx.range, imported);
     const except = imported.gaps.length > 0 ? `, except ${imported.gaps.map((gap) => (gap.from === gap.to ? gap.from : `${gap.from} to ${gap.to}`)).join(", ")}` : "";
@@ -412,7 +418,136 @@ async function shippingBy(ctx: ExportContext, id: "shipping-by-courier" | "shipp
   return doc(ctx, id, sheet, OPERATIONS_DEFINITIONS);
 }
 
+// ── Payments ───────────────────────────────────────────────────────────────────────────────────
+
+async function paymentTransactions(ctx: ExportContext): Promise<ExportDocument> {
+  const rows = await paymentList(ctx.businessId, ctx.window, { limit: CSV_ROW_LIMIT });
+  const sheet: ExportSheet = {
+    name: "Payments",
+    totals: true,
+    columns: [
+      col("at", "Paid at", "datetime"),
+      col("payuId", "Gateway transaction ID", "text", { width: 22 }),
+      col("merchantId", "Merchant transaction ID", "text", { width: 20 }),
+      col("order", "Order", "text"),
+      col("mode", "Mode", "text"),
+      col("bank", "Bank", "text", { width: 20 }),
+      col("status", "Status", "text"),
+      col("gatewayStatus", "Gateway's status", "text"),
+      col("amount", "Amount (₹)", "money", { total: "sum" }),
+      col("fee", "Gateway fee (₹)", "money", { total: "sum" }),
+      col("gst", "GST on the fee (₹)", "money", { total: "sum" }),
+      col("settled", "Paid out on", "datetime"),
+      col("reference", "Payout reference", "text", { width: 20 }),
+      col("reason", "Failure reason", "text", { width: 26 }),
+      col("matched", "Order found in Shopify", "text"),
+    ],
+    rows: rows.map(
+      (row): Record<string, Cell> => ({
+        at: row.at,
+        payuId: row.gatewayTransactionId,
+        merchantId: row.merchantTxnId,
+        order: row.orderNumber ?? row.orderRef,
+        mode: row.mode,
+        bank: row.bank,
+        status: row.status,
+        gatewayStatus: row.rawStatus,
+        amount: row.amount,
+        fee: row.fee,
+        gst: row.tax,
+        settled: row.settledAt,
+        reference: row.settlementRef,
+        reason: row.failureReason,
+        matched: row.matched ? "Yes" : "No",
+      }),
+    ),
+  };
+  return doc(ctx, "payment-transactions", sheet, [PAYMENTS_DEFINITIONS[0], PAYMENTS_DEFINITIONS[3]]);
+}
+
+async function paymentModes(ctx: ExportContext): Promise<ExportDocument> {
+  const rows = await paymentsBy(ctx.businessId, ctx.window, "mode", 100_000);
+  const sheet: ExportSheet = {
+    name: "Payments by mode",
+    totals: true,
+    columns: [
+      col("mode", "Mode", "text", { width: 22 }),
+      col("attempts", "Attempts", "integer", { total: "sum" }),
+      col("success", "Successful", "integer", { total: "sum" }),
+      col("failed", "Failed", "integer", { total: "sum" }),
+      col("backedOut", "Buyer backed out", "integer", { total: "sum" }),
+      col("pending", "Not yet resolved", "integer", { total: "sum" }),
+      col("successRate", "Success rate", "percent", { formula: '=IF({success}+{failed}+{backedOut}=0,"",{success}/({success}+{failed}+{backedOut}))', total: "formula" }),
+      col("collected", "Collected (₹)", "money", { total: "sum" }),
+      col("fees", "Gateway fees (₹)", "money", { total: "sum" }),
+      col("gst", "GST on the fees (₹)", "money", { total: "sum" }),
+      col("withFee", "Payments with a fee", "integer", { total: "sum" }),
+      col("feeRate", "Effective fee rate", "percent", { formula: '=IF({collected}=0,"",({fees}+{gst})/{collected})', total: "formula" }),
+    ],
+    rows: rows.map(
+      (row): Record<string, Cell> => ({
+        mode: row.key,
+        attempts: row.attempts,
+        success: row.success,
+        failed: row.failed,
+        backedOut: row.cancelled,
+        pending: row.pending,
+        successRate: row.success + row.failed + row.cancelled === 0 ? null : row.success / (row.success + row.failed + row.cancelled),
+        collected: row.successAmount,
+        fees: row.fees,
+        gst: row.tax,
+        withFee: row.successWithFee,
+        feeRate: row.successAmount === 0 ? null : (row.fees + row.tax) / row.successAmount,
+      }),
+    ),
+  };
+  return doc(ctx, "payment-modes", sheet, PAYMENTS_DEFINITIONS.slice(0, 5));
+}
+
+async function paymentRefunds(ctx: ExportContext): Promise<ExportDocument> {
+  const rows = await refundList(ctx.businessId, ctx.window, { limit: CSV_ROW_LIMIT });
+  const sheet: ExportSheet = {
+    name: "Refunds",
+    totals: true,
+    columns: [
+      col("at", "Refunded at", "datetime"),
+      col("refundId", "Refund ID", "text", { width: 20 }),
+      col("payuId", "Gateway transaction ID", "text", { width: 22 }),
+      col("order", "Order", "text"),
+      col("amount", "Amount (₹)", "money", { total: "sum" }),
+      col("status", "Status", "text"),
+      col("reason", "Reason", "text", { width: 26 }),
+    ],
+    rows: rows.map((row): Record<string, Cell> => ({ at: row.at, refundId: row.refundKey, payuId: row.gatewayTransactionId, order: row.orderRef, amount: row.amount, status: row.status, reason: row.reason })),
+  };
+  return doc(ctx, "payment-refunds", sheet, [PAYMENTS_DEFINITIONS[6]]);
+}
+
+async function paymentSettlements(ctx: ExportContext): Promise<ExportDocument> {
+  const rows = await settlementList(ctx.businessId, ctx.window, { limit: CSV_ROW_LIMIT });
+  const sheet: ExportSheet = {
+    name: "Payouts",
+    totals: true,
+    columns: [
+      col("at", "Settled on", "datetime"),
+      col("reference", "Payout reference", "text", { width: 24 }),
+      col("gross", "Gross (₹)", "money", { total: "sum" }),
+      col("fees", "Fees (₹)", "money", { total: "sum" }),
+      col("gst", "GST on the fees (₹)", "money", { total: "sum" }),
+      col("refunds", "Refunds adjusted (₹)", "money", { total: "sum" }),
+      col("net", "Paid out (₹)", "money", { total: "sum" }),
+      col("count", "Payments", "integer", { total: "sum" }),
+    ],
+    rows: rows.map((row): Record<string, Cell> => ({ at: row.settledAt, reference: row.settlementKey, gross: row.gross, fees: row.fees, gst: row.tax, refunds: row.refunds, net: row.net, count: row.count })),
+  };
+  return doc(ctx, "payment-settlements", sheet, [PAYMENTS_DEFINITIONS[8]]);
+}
+
 const BUILDERS: Record<ExportId, (ctx: ExportContext) => Promise<ExportDocument>> = {
+  "payment-transactions": paymentTransactions,
+  "payment-modes": paymentModes,
+  "payment-refunds": paymentRefunds,
+  "payment-settlements": paymentSettlements,
   shipments: shipmentsExport,
   "shipping-by-courier": (ctx) => shippingBy(ctx, "shipping-by-courier", "courier", "Courier"),
   "shipping-by-state": (ctx) => shippingBy(ctx, "shipping-by-state", "state", "State"),

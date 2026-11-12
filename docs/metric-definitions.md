@@ -28,8 +28,8 @@ than a number.
 | RTO Cost | Forward Shipping Cost + Reverse Shipping Cost for RTO'd orders | shipment cost, RTO flag | Shipping partner | **LIVE**, over the returned parcels whose report carried a charge |
 | NDR % | NDR Orders / Total Shipped Orders | delivery attempt events | Shipping partner | **LIVE**: parcels with a failed attempt ÷ parcels that weren't cancelled (needs the report's attempt count or status) |
 | Return Rate | Returned Orders / Delivered Orders | returns | Shopify/Returns source | MISSING: no report carries returns after delivery. Shopify's *refund rate* (orders with a refund ÷ orders that stood) is live, under its own name, on the Returns screen |
-| Payment Success Rate | Successful Transactions / Attempted Transactions | payment transactions | Payment gateway | MISSING |
-| Gateway Fee | Σ gateway-charged fee per transaction | payment settlement data | Payment gateway | MISSING |
+| Payment Success Rate | Successful Transactions / Attempted Transactions | payment transactions | Payment gateway | **LIVE** (PayU transaction report): attempted = successful + failed + backed out; pending attempts are in neither |
+| Gateway Fee | Σ gateway-charged fee per transaction | payment settlement data | Payment gateway | **LIVE**, over the payments whose report carried a fee (the settlement report's fees are shown apart) |
 | Days of Inventory | Available Stock / Avg Daily Sales Velocity | current stock, sales velocity | Inventory + Shopify | MISSING |
 | Sell-Through Rate | Units Sold / (Opening Stock + Received) | stock movements, sales | Inventory + Shopify | MISSING |
 
@@ -189,6 +189,51 @@ parcels, with couriers, delivery times, failed attempts, returns, charges and CO
 independently. `npm run test:db` imports it through the real pipeline and checks every figure above for seven periods
 (including the latest days), every status the sample prints, a thin report that leaves charges out, updates and rollbacks;
 browser runs checked the five Operations screens, the Overview tile and the exports against the same numbers.
+
+## Live payment metrics (exact rules)
+
+Source: PayU's merchant reports, three of them: **transactions** (every payment attempt), **refunds** and **settlement**
+(the payouts to the bank). The SQL is `lib/metrics/payments.ts`, the tiles `lib/metrics/payments-kpis.ts`, the arithmetic
+`lib/metrics/formulas.ts`, and the wording shown on screens and in exports `PAYMENTS_DEFINITIONS` in
+`lib/metrics/definitions.ts`.
+
+**Which period a record is in.** A payment, on the day it was **made**; a refund, on the day it was **refunded** (so
+"refunds in October" can be for September's payments); a payout, on the day it was **settled**. All in the business's time
+zone. A payment is known by PayU's own id, else by the merchant's id, and is never loaded twice under both.
+
+**Status.** A gateway names statuses its own way, so the text is read by rules (`classifyPaymentStatus`): *successful*,
+*failed* (failure, bounced, declined, dropped, timed out), *buyer backed out* (cancelled), *not yet resolved* (pending,
+initiated), *refunded*, *chargeback* (or dispute). "Unsuccessful" is a failure, not a success. A status it doesn't recognise
+is left **pending**, never guessed to have worked, and the gateway's own text is always kept.
+
+| Metric | Rule |
+|---|---|
+| Payment attempts | Every payment in the transaction report in the period |
+| Payment success rate | Successful ÷ (successful + failed + backed out). Pending payments are in neither count |
+| Collected online | The amount of the successful payments (a later refund or chargeback is shown apart, not netted off) |
+| Value of failed and abandoned attempts | The amount of the failed and backed-out attempts |
+| Gateway fees | The fee the gateway charged on the successful payments, and the GST on it, **over the payments whose report carried a fee**; the screen says how many that is. A fee the report didn't give is "not reported", never zero |
+| Effective fee rate | (Fees + GST) ÷ collected, over the same payments |
+| Collected, less fees | Collected − fees − GST: what reaches the bank before refunds |
+| Refunded | The refund report's refunds in the period; the refund rate is refunds in the period ÷ collected in the same period |
+| Not yet paid out | Successful payments with no settlement date, shown only when a report carries settlement dates |
+| Paid out | The net amount of the settlement report's payouts in the period |
+
+**Tying a payment to its order.** By the order number the report names, or by the **payment reference Shopify prints** for
+the order (the merchant transaction id or PayU's id), when the figures are worked out: it doesn't matter which file was
+imported first. An attempt that never became an order is counted like any other; the Transactions screen says how many
+successful payments could not be tied to an order, and Reconciliation lists them.
+
+**Honesty rules.** A period the payments don't fully cover is "Partial", a change against another period is shown only when
+both are whole, a tile whose report (refunds, settlements) hasn't been imported says so instead of showing a zero, and a
+PayU id Excel has shortened to `4.03994E+17` is rejected with instructions. PayU's column names are a best guess; the
+mapping step is the safety net.
+
+**How these are verified.** `lib/samples/payu.ts` generates made-up PayU reports for the sample orders (about 1,000
+attempts with UPI, cards and net banking, failures, abandoned attempts, chargebacks, fees with GST, refunds and daily
+payouts) and works out the figures independently. `npm run test:db` imports them through the real pipeline and checks every
+figure above for seven periods, every status the sample prints, the order matching, a thin report that leaves fees out,
+updates and rollbacks; browser runs checked the four Payments screens and the exports against the same numbers.
 
 ## Attribution note (important, see brief §9)
 

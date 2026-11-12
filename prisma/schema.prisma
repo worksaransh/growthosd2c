@@ -38,6 +38,9 @@ model Business {
   marketingChannels MarketingChannel[]
   warehouses        Warehouse[]
   shipments         Shipment[]
+  transactions      Transaction[]
+  paymentRefunds    PaymentRefund[]
+  paymentSettlements PaymentSettlement[]
   costRules         CostRule[]
   expenses          Expense[]
   dailyMetrics      DailyMetric[]
@@ -395,6 +398,8 @@ model Order {
   shippingState     String?  @map("shipping_state")
   shippingPincode   String?  @map("shipping_pincode")
   discountCodes     String?  @map("discount_codes")
+  /// The payment reference Shopify prints for the order: how a payment from the gateway is tied back to it.
+  paymentReference  String?  @map("payment_reference")
   refundedTotal     Decimal  @default(0) @map("refunded_total") @db.Decimal(14, 2)
 
   // Rollback traceability — see "Rollback isn't always a plain delete" design note.
@@ -406,7 +411,6 @@ model Order {
   items        OrderItem[]
   refunds      Refund[]
   returns      Return[]
-  transactions Transaction[]
 
   @@unique([businessId, shopifyOrderId])
   @@index([businessId, orderDate])
@@ -680,25 +684,107 @@ model Return {
 enum TransactionStatus {
   success
   failed
+  /// Started and not finished, or not yet resolved by the gateway.
+  pending
+  /// The buyer backed out.
+  cancelled
   refunded
+  chargeback
 }
 
+/// One payment attempt, as a payment gateway's transaction report describes it. It belongs to a business, not to an order:
+/// attempts that never became an order (a failed card, an abandoned UPI) are exactly what the success rate is about, and a
+/// payment whose order isn't in Shopify's export is still kept. It is tied to its order, when the figures are worked out, by
+/// the order reference or by the payment reference Shopify prints.
 model Transaction {
-  id                   String            @id @default(cuid())
-  orderId              String            @map("order_id")
-  gateway              String // payu, razorpay, ...
-  gatewayTransactionId String            @map("gateway_transaction_id")
-  amount               Decimal           @db.Decimal(14, 2)
-  status               TransactionStatus
-  paymentMethod        String?           @map("payment_method")
-  gatewayFee           Decimal?          @map("gateway_fee") @db.Decimal(14, 2)
-  transactedAt         DateTime          @map("transacted_at")
+  id         String @id @default(cuid())
+  businessId String @map("business_id")
+  gateway    String // payu, razorpay, ...
+  /// The gateway's own id for the payment (PayU's "mihpayid"), else the merchant's transaction id.
+  gatewayTransactionId String @map("gateway_transaction_id")
+  /// The id the merchant sent the gateway (PayU's "txnid"); Shopify often prints it as the order's payment reference.
+  merchantTxnId String? @map("merchant_txn_id")
+  /// The order number the report names, as written.
+  orderRef String? @map("order_ref")
+  amount   Decimal @db.Decimal(14, 2)
+  status   TransactionStatus
+  /// The gateway's own status text, unmodified.
+  rawStatus     String? @map("raw_status")
+  paymentMethod String? @map("payment_method")
+  bank          String?
+  /// What the gateway charged for the payment, and the GST on it. Null is "the report didn't say", not zero.
+  gatewayFee    Decimal? @map("gateway_fee") @db.Decimal(14, 2)
+  gatewayTax    Decimal? @map("gateway_tax") @db.Decimal(14, 2)
+  /// What the gateway pays out for it, when it was settled, and the bank reference of that payout.
+  settlementAmount Decimal?  @map("settlement_amount") @db.Decimal(14, 2)
+  settledAt        DateTime? @map("settled_at")
+  settlementRef    String?   @map("settlement_ref")
+  failureReason    String?   @map("failure_reason")
+  customerEmail    String?   @map("customer_email")
+  transactedAt     DateTime  @map("transacted_at")
 
-  order Order @relation(fields: [orderId], references: [id])
+  createdByImportId String? @map("created_by_import_id")
+  updatedByImportId String? @map("updated_by_import_id")
 
-  @@unique([gateway, gatewayTransactionId])
-  @@index([orderId])
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, gateway, gatewayTransactionId])
+  @@index([businessId, transactedAt])
+  @@index([businessId, status])
+  @@index([businessId, orderRef])
+  @@index([businessId, merchantTxnId])
   @@map("transactions")
+}
+
+/// Money a gateway gave back to a buyer, from its refund report: one row per refund, with the payment it was for.
+model PaymentRefund {
+  id         String @id @default(cuid())
+  businessId String @map("business_id")
+  gateway    String
+  /// The gateway's id for the refund; for a report with none, the payment, the amount and the day make one.
+  refundKey  String @map("refund_key")
+  gatewayTransactionId String? @map("gateway_transaction_id")
+  merchantTxnId        String? @map("merchant_txn_id")
+  orderRef             String? @map("order_ref")
+  amount     Decimal  @db.Decimal(14, 2)
+  refundedAt DateTime @map("refunded_at")
+  rawStatus  String?  @map("raw_status")
+  reason     String?
+
+  createdByImportId String? @map("created_by_import_id")
+  updatedByImportId String? @map("updated_by_import_id")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, gateway, refundKey])
+  @@index([businessId, refundedAt])
+  @@map("payment_refunds")
+}
+
+/// A payout from a gateway to the business's bank account, from its settlement report.
+model PaymentSettlement {
+  id         String @id @default(cuid())
+  businessId String @map("business_id")
+  gateway    String
+  /// The bank reference (UTR) or settlement id.
+  settlementKey String   @map("settlement_key")
+  settledAt     DateTime @map("settled_at")
+  grossAmount   Decimal? @map("gross_amount") @db.Decimal(14, 2)
+  fees          Decimal? @db.Decimal(14, 2)
+  tax           Decimal? @db.Decimal(14, 2)
+  refundsAdjusted Decimal? @map("refunds_adjusted") @db.Decimal(14, 2)
+  netAmount     Decimal  @map("net_amount") @db.Decimal(14, 2)
+  transactionCount Int?  @map("transaction_count")
+  rawStatus     String?  @map("raw_status")
+
+  createdByImportId String? @map("created_by_import_id")
+  updatedByImportId String? @map("updated_by_import_id")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, gateway, settlementKey])
+  @@index([businessId, settledAt])
+  @@map("payment_settlements")
 }
 
 // ── Inventory ────────────────────────────────────────────────────────────────

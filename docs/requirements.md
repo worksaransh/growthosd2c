@@ -157,6 +157,16 @@ same unified model first.
   treatment (whether the courier's total includes GST) decides whether shipping cost is before or after tax; returns after
   delivery (by product and reason) need a returns report.
 
+- **2026-11-12 (later)** — **PayU importers and the Payments screens are done** (Transactions, Payment Success, Refunds,
+  Gateway Fees; exports; sample files). Decisions made without asking: a payment counts on the day it was made, a refund on
+  its refund day, a payout on its settlement day; the success rate is successful ÷ (successful + failed + backed out), with
+  pending attempts in neither; gateway fees are summed only over payments whose report carried a fee, with how many that is
+  shown, and GST on the fee is shown both with and without; a payment is tied to its order by the order number the report
+  names or by the payment reference Shopify prints (so Shopify's "Payment Reference" column is now kept on the order). **Still
+  open:** PayU's columns are a best guess, so please send one real PayU transaction report (and the refund and settlement
+  reports if you use them); which gateway fields PayU's export really carries (fee, GST, settlement date) decides how much
+  of the Gateway Fees screen can be filled; Razorpay or another gateway would need its own importer.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

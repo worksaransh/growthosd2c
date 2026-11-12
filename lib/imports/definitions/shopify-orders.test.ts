@@ -49,6 +49,7 @@ describe("column mapping for a standard Shopify orders export", () => {
     ["discount_code", "Discount Code"],
     ["discount_amount", "Discount Amount"],
     ["payment_method", "Payment Method"],
+    ["payment_ref", "Payment Reference"],
     ["refunded_amount", "Refunded Amount"],
     ["cancelled_at", "Cancelled at"],
     ["source", "Source"],

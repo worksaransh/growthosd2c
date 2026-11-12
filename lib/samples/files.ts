@@ -44,6 +44,27 @@ export const SAMPLE_FILES: readonly SampleFile[] = [
     about: "About 1,700 made-up parcels for the sample orders: couriers, delivery times, failed attempts, returns to origin, courier charges and COD paid back.",
   },
   {
+    id: "payu-transactions",
+    source: "payu",
+    reportType: "transactions",
+    fileName: "SAMPLE-payu-transactions.csv",
+    about: "Made-up payment attempts for the sample orders: UPI, cards and net banking, failed and abandoned attempts, a few chargebacks, the fee and GST on each payment, and the payout it was settled in.",
+  },
+  {
+    id: "payu-refunds",
+    source: "payu",
+    reportType: "refunds",
+    fileName: "SAMPLE-payu-refunds.csv",
+    about: "The refunds for the sample prepaid orders that Shopify shows as refunded, a few days after each payment.",
+  },
+  {
+    id: "payu-settlement",
+    source: "payu",
+    reportType: "settlement",
+    fileName: "SAMPLE-payu-settlement.csv",
+    about: "A payout for each working day: gross, fees, GST, refunds adjusted and the net amount paid to the bank.",
+  },
+  {
     id: "google-campaigns",
     source: "google_ads",
     reportType: "campaign_performance",

@@ -12,6 +12,7 @@ import { apiUser, errorResponse } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
 import { adCoverage } from "@/lib/metrics/marketing";
 import { shipmentCoverage } from "@/lib/metrics/operations";
+import { paymentCoverage } from "@/lib/metrics/payments";
 import { windowOf } from "@/lib/metrics/period";
 import { sampleImportCount } from "@/lib/metrics/sample";
 import { orderCoverage } from "@/lib/metrics/sales";
@@ -38,10 +39,11 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
     const filters = parseFilters(Object.fromEntries(request.nextUrl.searchParams));
     const { range } = resolveFilters(filters, todayInTimezone(business.timezone), business.financialYearStart);
 
-    const [coverage, ads, shipments, sampleImports] = await Promise.all([
+    const [coverage, ads, shipments, payments, sampleImports] = await Promise.all([
       orderCoverage(user.businessId, business.timezone),
       adCoverage(user.businessId),
       shipmentCoverage(user.businessId, business.timezone),
+      paymentCoverage(user.businessId, business.timezone),
       sampleImportCount(user.businessId),
     ]);
     const document = await buildExport(dataset, {
@@ -56,6 +58,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
       coverage,
       adCoverage: ads,
       shipmentCoverage: shipments,
+      paymentCoverage: payments,
       sampleImports,
     });
 

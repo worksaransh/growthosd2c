@@ -23,6 +23,7 @@ export const ORDER_FIELDS: FieldDef[] = [
   { key: "discount_code", label: "Discount code", type: "string", aliases: ["discount code", "discount codes", "coupon", "coupon code"] },
   { key: "discount_amount", label: "Discount amount", type: "currency", aliases: ["discount amount", "total discount", "discounts"] },
   { key: "payment_method", label: "Payment method", type: "string", aliases: ["payment method", "payment gateway", "payment gateway names", "gateway"] },
+  { key: "payment_ref", label: "Payment reference", type: "string", aliases: ["payment reference", "payment id", "payment references", "payment gateway reference"] },
   { key: "refunded_amount", label: "Refunded amount", type: "currency", aliases: ["refunded amount", "total refunded", "refund amount"] },
   { key: "cancelled_at", label: "Cancelled at", type: "datetime", aliases: ["cancelled at", "canceled at", "cancel date"] },
   { key: "source", label: "Sales channel", type: "string", aliases: ["source", "sales channel", "channel"] },
@@ -89,6 +90,8 @@ export type OrderDraft = {
   refundedTotal: number;
   sourceChannel: string | null;
   paymentMethod: string | null;
+  /** What Shopify prints as the payment's reference: how the gateway's own report is tied back to this order. */
+  paymentReference: string | null;
   paymentType: PaymentType;
   shippingCity: string | null;
   shippingState: string | null;
@@ -212,6 +215,7 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
       refundedTotal: pickMoney("refunded_amount") ?? 0,
       sourceChannel: pickText("source"),
       paymentMethod,
+      paymentReference: pickText("payment_ref"),
       paymentType: classifyPayment(paymentMethod),
       shippingCity: pickText("shipping_city"),
       shippingState: pickText("shipping_state"),
@@ -241,6 +245,7 @@ function orderData(draft: OrderDraft, customerId: string | null) {
     sourceChannel: draft.sourceChannel,
     cancelledAt: draft.cancelledAt,
     paymentMethod: draft.paymentMethod,
+    paymentReference: draft.paymentReference,
     paymentType: draft.paymentType,
     shippingCity: draft.shippingCity,
     shippingState: draft.shippingState,
