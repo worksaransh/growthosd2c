@@ -23,6 +23,13 @@ export const SAMPLE_FILES: readonly SampleFile[] = [
     about: "About 1,600 made-up orders over 90 days, in the same columns as Shopify's Export orders file.",
   },
   {
+    id: "shopify-products",
+    source: "shopify",
+    reportType: "products",
+    fileName: "SAMPLE-shopify-products.csv",
+    about: "The twelve made-up products behind the sample orders, in the same columns as Shopify's Export products file, with each one's cost per item.",
+  },
+  {
     id: "meta-campaigns",
     source: "meta_ads",
     reportType: "campaign_performance",

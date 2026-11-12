@@ -13,7 +13,7 @@ than a number.
 | Net Revenue | Gross Revenue − Discounts − Cancellations − Refunds (returns after delivery have no source yet) | orders, refunds | Shopify | **LIVE** — refunds are dated to the order (the export has no refund date), so a refund never moves revenue between days |
 | AOV | Net Revenue / Orders that stood | orders | Shopify | **LIVE** |
 | Units Per Transaction (UPT) | Units on orders that stood / Orders that stood | order line items | Shopify | **LIVE** |
-| Contribution Margin | Net Revenue − COGS − Marketing Allocation − Payment Fees − Shipping Cost − RTO Cost − Return Cost | orders, cost master, ad spend, gateway fees, shipping cost, RTO/return cost | Shopify + Cost Master + Ads + Gateway + Shipping | MISSING — needs cost master (none defined yet) |
+| Contribution Margin | Net Revenue − COGS − Marketing Allocation − Payment Fees − Shipping Cost − RTO Cost − Return Cost | orders, cost master, ad spend, gateway fees, shipping cost, RTO/return cost | Shopify + Cost Master + Ads + Gateway + Shipping | MISSING — the inputs exist now ([Cost Master](#cost-master-the-inputs-to-every-margin)); the margin screens are the next milestone |
 | Contribution Margin % | Contribution Margin / Net Revenue | — | derived | MISSING |
 | Gross Margin | Net Revenue − COGS | orders, product COGS | Shopify + Product Master | MISSING — COGS not yet provided |
 | Net Profit / EBITDA-style | Contribution Margin − Fixed Operating Expenses | contribution margin, fixed costs | Cost Master (fixed) | NOT CALCULABLE until fixed costs are provided — will not be labeled "Net Profit" until then, per project rule |
@@ -234,6 +234,63 @@ attempts with UPI, cards and net banking, failures, abandoned attempts, chargeba
 payouts) and works out the figures independently. `npm run test:db` imports them through the real pipeline and checks every
 figure above for seven periods, every status the sample prints, the order matching, a thin report that leaves fees out,
 updates and rollbacks; browser runs checked the four Payments screens and the exports against the same numbers.
+
+## Cost Master (the inputs to every margin)
+
+The **Profitability → Cost Master** screen holds what the margins are worked out from. The code is `lib/costs/`: `types.ts`
+(the cost types, in words), `series.ts` (the arithmetic that keeps a cost's history in order), `validate.ts` (what a form
+may send), `service.ts` (the changes, each in one locked transaction and written to the audit log) and `queries.ts` (what
+the screen reads). The margins themselves are not on this screen: it only stores and explains costs.
+
+**What can be entered.**
+
+| Cost | A rupee amount means | A percentage means | Used |
+|---|---|---|---|
+| Product cost (COGS), per SKU or, as a fallback for SKUs with none, for everything | ₹ per unit | % of what the unit sold for, after discount | on every unit sold; a SKU's own cost first, the store-wide one only where there is none, and marked as an estimate |
+| Packaging, Warehouse and handling, Other cost per order | ₹ per order | % of the order's value (items less discount) | on every order that stood |
+| Shipping, Return shipping (estimates) | ₹ per order, ₹ per returned order | % of the order's value | for an order **only while no courier report gives its real charge**; the real charge replaces it |
+| COD fee, Payment gateway fee (estimates) | ₹ per cash-on-delivery order, ₹ per online payment | % of the order total | for an order only while the courier or gateway report has no real figure |
+
+A cost can apply to everything or to one sales channel (a SKU only for product cost). **Percentages are stored as percentages**
+(2.5 means 2.5%), never as fractions. A cost you haven't set is **left out and said to be left out**, never counted as zero.
+
+**A cost has a history.** Each cost is a series of periods (one per stretch of days) that never overlap, so "what applied on
+this day" always has one answer. "From this date the cost is X" gives every day from that date to the next change the new
+amount and leaves earlier days alone; it never rewrites history. A first cost can hold **from the start** (stored as 2000-01-01),
+which covers every order however old; a change normally starts **today**, so last month's orders keep last month's cost.
+Correcting a mistake means setting the cost from the day the period began, which changes that period in place. Removing a
+period leaves those days with no cost until one is set. The rule that picks between several matching costs is: the SKU's
+own first, then the sales channel's, then the store-wide cost; within one of those, the period that covers the day.
+
+**Product costs from Shopify.** The products file (**Import product costs**, or Import Center → Shopify → Products) is Shopify's
+"Export products" CSV, read for one column: *Cost per item* (also recognised as Variant cost, Unit cost, Cost price, COGS), tied to
+sales by *Variant SKU*, never by name. A SKU with no cost yet gets it from the start; a SKU whose cost is different gets a **new
+period from the day of the import**; the same cost again changes nothing; a blank cost is "not reported" and never blanks or
+zeroes an existing one. Rows of extra images (no SKU) are ignored. A SKU Excel has turned into `1.2E+12`, a cost with no SKU and a
+negative cost are rejected at review with the reason; a cost of 0 is a warning, since it counts the item as free. The same SKU
+twice with different costs keeps the first and reports the clash. Rolling the import back removes the periods it created and
+puts back the ones it ended; it is refused while a later import changed the same costs.
+
+**Expenses** (rent, salaries, software, a photoshoot): one-off on a date, or **monthly** from a start date to an optional end
+date. Each is marked a *fixed overhead* or *other*. The P&L takes them off contribution; a monthly amount is spread evenly
+over the days of each month, so a half month carries half the rent.
+
+**Who may change them.** Anyone with *Profitability* can see the screen; changing costs and expenses needs the **Costs and
+expenses** permission (Owner, Admin and Finance have it; a custom role can be given it). Every change is in the audit log and
+the activity feed in words ("Set the product cost of PEN-GEL-BLU to ₹70 per unit from 13 Nov 2026"). Costs can be exported
+as CSV or Excel (product costs, the full history, expenses).
+
+**GST.** Enter product costs without GST if you claim the GST back. The Revenue screen's net revenue includes the GST in your
+prices (see above); the margin screens say so next to the margin rather than hide it.
+
+**What isn't here yet.** Reverse-logistics cost of customer returns after delivery (no report carries it), a cost that depends on
+weight or zone, supplier price lists, and landed-cost allocation of freight on purchases.
+
+**How this is verified.** `lib/costs/series.test.ts` checks the history arithmetic against a model, across thousands of random
+changes (no overlap, nothing outside the span changes, the span gets the new amount). `npm run test:db` imports a made-up
+products file through the real pipeline and checks every period, the ledger, updates, thinner files and rollbacks; changes the
+costs through the service as people with and without the permission; makes two people edit one cost at once; and compares what
+Cost Master lists for the sample shop with sales worked out from the generated orders. A browser run drove every form.
 
 ## Attribution note (important, see brief §9)
 

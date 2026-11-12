@@ -841,26 +841,46 @@ model CostRule {
   scope         CostScope
   scopeRef      String?        @map("scope_ref") // SKU or channel name, null when scope = global
   amountType    CostAmountType @map("amount_type")
+  /// A rupee amount when fixed; a PERCENT (2.5 means 2.5%) when percentage. Never a fraction.
   value         Decimal        @db.Decimal(14, 4)
   effectiveFrom DateTime       @map("effective_from") @db.Date
+  /// The last day the rule applies; null means it still does.
   effectiveTo   DateTime?      @map("effective_to") @db.Date
+  note          String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  /// Set when a product-costs import created the rule (a hand-typed rule has none).
+  createdByImportId String?    @map("created_by_import_id")
 
   business Business @relation(fields: [businessId], references: [id])
 
   // Resolution order when multiple rules match the same SKU + date is
   // sku-specific -> channel-specific -> global (see design notes) — enforced
-  // in the metrics engine, not the DB.
+  // in the metrics engine, not the DB. Rules for one (type, scope, ref) never overlap in time: the cost service
+  // keeps them that way, so "which rule applied on this day" always has one answer.
   @@index([businessId, costType, scope, scopeRef])
   @@map("cost_rules")
 }
 
+enum ExpenseRecurrence {
+  once
+  monthly
+}
+
 model Expense {
-  id         String   @id @default(cuid())
-  businessId String   @map("business_id")
+  id         String            @id @default(cuid())
+  businessId String            @map("business_id")
   category   String
-  amount     Decimal  @db.Decimal(14, 2)
-  date       DateTime @db.Date
-  isFixed    Boolean  @map("is_fixed")
+  /// Once: the amount spent on `date`. Monthly: the amount per month, spread evenly over each month's days.
+  amount     Decimal           @db.Decimal(14, 2)
+  /// Once: the day it was spent. Monthly: the first day it applies.
+  date       DateTime          @db.Date
+  /// Fixed overheads (rent, salaries, software) against other one-off or occasional spending.
+  isFixed    Boolean           @map("is_fixed")
+  recurrence ExpenseRecurrence @default(once)
+  /// Monthly only: the last day it applies; null means it still does.
+  endDate    DateTime?         @map("end_date") @db.Date
+  note       String?
+  createdAt  DateTime          @default(now()) @map("created_at")
 
   business Business @relation(fields: [businessId], references: [id])
 

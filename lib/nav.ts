@@ -168,9 +168,8 @@ export const NAV: NavItem[] = [
     children: [
       {
         path: "/profitability/cost-master",
-        soon: true,
         title: "Cost Master",
-        description: "Product costs, shipping and payment-fee rules and fixed expenses: the inputs every margin depends on.",
+        description: "Product costs, packaging, shipping and payment-fee rules and fixed expenses: the inputs every margin depends on.",
         tool: true,
         noFilters: true,
         unlocks: [

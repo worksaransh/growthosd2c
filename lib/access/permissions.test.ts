@@ -74,6 +74,12 @@ describe("built-in roles", () => {
     }
   });
 
+  it("let only Owner, Admin and Finance edit costs", () => {
+    for (const role of BUILT_IN_ROLES) {
+      expect(role.permissions.includes("manage.costs"), role.name).toBe(["Owner", "Admin", "Finance"].includes(role.name));
+    }
+  });
+
   it("match names regardless of case", () => {
     expect(isBuiltInRoleName("owner")).toBe(true);
     expect(isBuiltInRoleName("  MARKETING ")).toBe(true);

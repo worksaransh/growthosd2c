@@ -36,6 +36,22 @@ describe("describeAudit", () => {
     expect(entry("role.deleted", { name: "Team lead" })).toBe("Deleted the role Team lead");
   });
 
+  it("describes cost and expense changes", () => {
+    expect(entry("cost.set", { subject: "product cost of PEN-1", amountText: "₹62 per unit" }, { subject: "product cost of PEN-1", amountText: "₹70 per unit", from: "1 Nov 2026" })).toBe(
+      "Set the product cost of PEN-1 to ₹70 per unit from 1 Nov 2026",
+    );
+    expect(entry("cost.set", null, { subject: "packaging cost for everything", amountText: "₹12 per order", from: "the start" })).toBe("Set the packaging cost for everything to ₹12 per order from the start");
+    expect(entry("cost.products_set", null, { count: 3 })).toBe("Changed the product cost of 3 SKUs");
+    expect(entry("cost.products_set", null, { count: 1 })).toBe("Changed the product cost of 1 SKU");
+    expect(entry("cost.removed", { subject: "product cost of PEN-1", amountText: "₹70 per unit", from: "1 Nov 2026" })).toBe(
+      "Removed a period of the product cost of PEN-1 (₹70 per unit from 1 Nov 2026)",
+    );
+    expect(entry("expense.created", null, { text: "Rent, ₹45,000 a month" })).toBe("Added the expense Rent, ₹45,000 a month");
+    expect(entry("expense.updated", { text: "Rent, ₹45,000 a month" }, { text: "Rent, ₹48,000 a month" })).toBe("Changed the expense Rent, ₹45,000 a month to Rent, ₹48,000 a month");
+    expect(entry("expense.deleted", { text: "Photoshoot, ₹30,000" })).toBe("Deleted the expense Photoshoot, ₹30,000");
+    expect(entry("cost.set")).toBe("Set the cost to a new amount from a date");
+  });
+
   it("describes import events", () => {
     expect(entry("import.completed", null, { created: 6, updated: 0, skipped: 0 })).toBe("Finished an import (6 rows stored)");
     expect(entry("import.completed", null, { created: 1, updated: 0 })).toBe("Finished an import (1 row stored)");
@@ -54,7 +70,7 @@ describe("describeAudit", () => {
   });
 
   it("lists exactly the actions the feed shows", () => {
-    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business."]);
+    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "cost.", "expense."]);
     expect(ACTIVITY_ACTIONS.exact).toContain("import.completed");
   });
 });

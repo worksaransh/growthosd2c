@@ -11,9 +11,11 @@ import { shipmentCoverage } from "@/lib/metrics/operations";
 import { paymentCoverage } from "@/lib/metrics/payments";
 import { windowOf } from "@/lib/metrics/period";
 import { orderCoverage } from "@/lib/metrics/sales";
+import { saveExpense, setCost, setProductCosts, type CostActor } from "@/lib/costs/service";
+import { SAMPLE_PRODUCTS } from "@/lib/samples/catalog";
 import { createTenant, importFile, type Tenant } from "@/tests/db/harness";
 import { expectWorkbookToAgree } from "@/tests/export-workbook";
-import { EXPORTS, type ExportId } from "./catalog";
+import { EXPORTS, isPeriodless, type ExportId } from "./catalog";
 import { sheetToCsv, totalsOf } from "./csv";
 import { buildExport, type ExportContext } from "./datasets";
 import type { ExportDocument } from "./types";
@@ -68,7 +70,8 @@ describe("exports, built from imported data", () => {
   const build = (id: ExportId) => buildExport(id, context);
   const total = (document: ExportDocument, key: string): number => Number(totalsOf(document.sheets[0])[key]);
 
-  describe.each(Object.keys(EXPORTS) as ExportId[])("%s", (id) => {
+  // The exports of a period. The cost exports describe the setup as it is now and have their own checks below.
+  describe.each((Object.keys(EXPORTS) as ExportId[]).filter((id) => !isPeriodless(id)))("%s", (id) => {
     it("has a workbook whose every formula works out to the figures in its rows and totals", async () => {
       const document = await build(id);
       expect(document.sheets[0].rows.length).toBeGreaterThan(0);
@@ -206,6 +209,77 @@ describe("exports, built from imported data", () => {
     expect(payouts.sheets[0].rows).toHaveLength(payuOctober.settlementCount);
     expect(total(payouts, "gross")).toBeCloseTo(payuOctober.settledGross, 2);
     expect(total(payouts, "net")).toBeCloseTo(payuOctober.settledNet, 2);
+  });
+
+  describe("the cost exports", () => {
+    const COST_IDS = (Object.keys(EXPORTS) as ExportId[]).filter((id) => isPeriodless(id));
+
+    beforeAll(async () => {
+      const actor: CostActor = { id: tenant.userId, businessId: tenant.businessId, permissions: ["manage.costs"] };
+      await setProductCosts(actor, SAMPLE_PRODUCTS.map((product) => ({ sku: product.sku, value: String(product.cost), effectiveFrom: "2000-01-01" })));
+      await setCost(actor, { costType: "cogs", scope: "sku", scopeRef: "PEN-GEL-BLU", amountType: "fixed", value: "70", effectiveFrom: "2026-10-01" });
+      await setCost(actor, { costType: "packaging", scope: "global", scopeRef: null, amountType: "fixed", value: "12", effectiveFrom: "2000-01-01", note: "boxes" });
+      await setCost(actor, { costType: "payment_fee", scope: "global", scopeRef: null, amountType: "percentage", value: "2", effectiveFrom: "2000-01-01" });
+      await saveExpense(actor, null, { category: "Rent", amount: "45000", date: "2026-08-01", recurrence: "monthly", isFixed: true });
+      await saveExpense(actor, null, { category: "Photoshoot", amount: "30000", date: "2026-10-12", recurrence: "once", isFixed: false });
+    });
+
+    it("are the three setup exports, and they are the only ones without a period", () => {
+      expect(COST_IDS.sort()).toEqual(["cost-periods", "expenses", "product-costs"]);
+    });
+
+    it.each(["product-costs", "cost-periods", "expenses"] as const)("%s: a workbook that works out, and a CSV with a heading and a line per row", async (id) => {
+      const document = await build(id);
+      expect(document.sheets[0].rows.length).toBeGreaterThan(0);
+      expectWorkbookToAgree(await documentToXlsx(document), document);
+      const lines = sheetToCsv(document.sheets[0], TZ, document.notes).replace(/^﻿/, "").trimEnd().split("\r\n");
+      expect(lines.length).toBeGreaterThanOrEqual(1 + document.sheets[0].rows.length);
+    });
+
+    it("say what they are and the day they describe, with no period", async () => {
+      for (const id of COST_IDS) {
+        const notes = new Map((await build(id)).notes);
+        expect(notes.get("Export"), id).toBe(EXPORTS[id].title);
+        expect(notes.get("As of"), id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(notes.get("Business"), id).toBe("TEST exports");
+        expect(notes.has("Period"), id).toBe(false);
+      }
+    });
+
+    it("product-costs: every SKU that sold, with the cost in force today and what it sold for", async () => {
+      const document = await build("product-costs");
+      const rows = document.sheets[0].rows;
+      expect(rows).toHaveLength(SAMPLE_PRODUCTS.length);
+      const pen = rows.find((row) => row.sku === "PEN-GEL-BLU")!;
+      expect(pen.cost).toBe(70);
+      expect(pen.since).toBe("2026-10-01");
+      const notebook = rows.find((row) => row.sku === "NB-A5-RUL")!;
+      expect(notebook.cost).toBe(48);
+      expect(notebook.since).toBe("the start");
+      expect(rows.every((row) => typeof row.units === "number" && (row.units as number) > 0)).toBe(true);
+      expect(new Map(document.notes).get("Coverage")).toMatch(new RegExp(`^${SAMPLE_PRODUCTS.length} of ${SAMPLE_PRODUCTS.length} SKUs`));
+    });
+
+    it("cost-periods: one row for every period of every cost, including both periods of the SKU that changed", async () => {
+      const document = await build("cost-periods");
+      const rows = document.sheets[0].rows;
+      expect(rows).toHaveLength(SAMPLE_PRODUCTS.length + 1 + 2);
+      const pen = rows.filter((row) => row.appliesTo === "SKU: PEN-GEL-BLU");
+      expect(pen.map((row) => [row.amount, row.from, row.until])).toEqual([
+        [62, "the start", "2026-09-30"],
+        [70, "2026-10-01", "no end"],
+      ]);
+      expect(rows.find((row) => row.cost === "Packaging")).toMatchObject({ appliesTo: "Everything", how: "Rupees", amount: 12, from: "the start", note: "boxes" });
+      expect(rows.find((row) => row.cost === "Payment gateway fee (estimate)")).toMatchObject({ how: "Percentage", amount: 2, meaning: "2%" });
+    });
+
+    it("expenses: monthly and one-off, with the amount per month for the monthly one", async () => {
+      const rows = (await build("expenses")).sheets[0].rows;
+      expect(rows.map((row) => [row.category, row.kind, row.often, row.amount, row.from, row.until])).toEqual([
+        ["Photoshoot", "Other", "Once", 30000, "2026-10-12", null],
+        ["Rent", "Fixed overhead", "Every month", 45000, "2026-08-01", "no end"],
+      ]);
+    });
   });
 
   it("leaves the platform's claims out of a campaign export when the files never reported them", async () => {

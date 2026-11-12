@@ -25,7 +25,7 @@ export type AuditEntry = { action: string; before: Json; after: Json };
 
 /** The actions the activity feed shows. */
 export const ACTIVITY_ACTIONS = {
-  prefixes: ["user.", "role.", "business."],
+  prefixes: ["user.", "role.", "business.", "cost.", "expense."],
   exact: ["import.completed", "import.rolled_back"],
 } as const;
 
@@ -65,6 +65,20 @@ export function describeAudit({ action, before, after }: AuditEntry): string {
       return `Updated the role ${text(after, "name", "a role")}`;
     case "role.deleted":
       return `Deleted the role ${text(before, "name", "a role")}`;
+    case "cost.set":
+      return `Set the ${text(after, "subject", "cost")} to ${text(after, "amountText", "a new amount")} from ${text(after, "from", "a date")}`;
+    case "cost.products_set": {
+      const n = count(after, "count");
+      return `Changed the product cost of ${n} SKU${n === 1 ? "" : "s"}`;
+    }
+    case "cost.removed":
+      return `Removed a period of the ${text(before, "subject", "cost")} (${text(before, "amountText", "an amount")} from ${text(before, "from", "a date")})`;
+    case "expense.created":
+      return `Added the expense ${text(after, "text", "an expense")}`;
+    case "expense.updated":
+      return `Changed the expense ${text(before, "text", "an expense")} to ${text(after, "text", "a new amount")}`;
+    case "expense.deleted":
+      return `Deleted the expense ${text(before, "text", "an expense")}`;
     case "import.completed": {
       const rows = count(after, "created") + count(after, "updated");
       return `Finished an import (${rows} row${rows === 1 ? "" : "s"} stored)`;

@@ -1,7 +1,7 @@
 // What a signed-in person may see and do. Pure and free of server imports, so the sidebar and the
 // admin screens can use it in the browser too. Enforcement always happens again on the server.
 
-export type PermissionGroup = "Dashboards" | "Data imports" | "Administration";
+export type PermissionGroup = "Dashboards" | "Data imports" | "Finance" | "Administration";
 
 export type PermissionDef = {
   key: string;
@@ -60,6 +60,12 @@ export const PERMISSIONS = [
     description: "Upload, confirm and roll back files from any other source, and see their history.",
   },
   {
+    key: "manage.costs",
+    label: "Costs and expenses",
+    group: "Finance",
+    description: "Edit product costs, cost rules and fixed expenses in Cost Master. Seeing the margins needs Profitability.",
+  },
+  {
     key: "admin.users",
     label: "Accounts and roles",
     group: "Administration",
@@ -69,7 +75,7 @@ export const PERMISSIONS = [
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 
-export const PERMISSION_GROUPS: readonly PermissionGroup[] = ["Dashboards", "Data imports", "Administration"];
+export const PERMISSION_GROUPS: readonly PermissionGroup[] = ["Dashboards", "Data imports", "Finance", "Administration"];
 
 export const ALL_PERMISSIONS: readonly PermissionKey[] = PERMISSIONS.map((permission) => permission.key);
 
@@ -141,8 +147,8 @@ export const BUILT_IN_ROLES: readonly BuiltInRole[] = [
   },
   {
     name: "Finance",
-    description: "Revenue, orders, payments, profitability, reports and data quality. Imports PayU files.",
-    permissions: ["view.revenue", "view.orders", "view.payments", "view.profitability", "view.reports", "view.data_quality", "import.payu"],
+    description: "Revenue, orders, payments, profitability, reports and data quality. Edits costs and expenses. Imports PayU files.",
+    permissions: ["view.revenue", "view.orders", "view.payments", "view.profitability", "view.reports", "view.data_quality", "import.payu", "manage.costs"],
   },
   {
     name: "Analyst",

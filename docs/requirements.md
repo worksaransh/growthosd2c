@@ -167,6 +167,17 @@ same unified model first.
   reports if you use them); which gateway fields PayU's export really carries (fee, GST, settlement date) decides how much
   of the Gateway Fees screen can be filled; Razorpay or another gateway would need its own importer.
 
+- **2026-11-13** — **Cost Master and the Shopify products importer are done** (Profitability → Cost Master; the margin screens are
+  next). Decisions made without asking: product cost is per SKU and held **from the start** the first time, and a later
+  change starts **from the day it is entered** so earlier months keep their cost; packaging, handling and other per-order costs
+  count on every order that stood; shipping, COD and payment-fee rules are **estimates used only while no courier or gateway
+  report has the real figure**; a monthly expense is spread evenly over the days of each month; costs not set are left out and
+  said to be, never counted as zero. **Who may edit costs** is now its own permission, *Costs and expenses* (Owner, Admin and
+  Finance have it); *Profitability* alone is view-only. **Still open:** please send a real Shopify products export (the
+  *Cost per item* column is only filled if the costs were entered in Shopify), say whether your selling prices include GST
+  (it decides how the margin screens show GST), and whether returned (RTO) goods go back into sellable stock, which decides
+  whether their product cost is counted.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

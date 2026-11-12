@@ -4,7 +4,7 @@ import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { parseFilters, resolveFilters, todayInTimezone } from "@/lib/date-range";
 import { db } from "@/lib/db";
-import { EXPORTS, XLSX_ROW_LIMIT, isExportFormat, isExportId } from "@/lib/export/catalog";
+import { EXPORTS, XLSX_ROW_LIMIT, isExportFormat, isExportId, isPeriodless } from "@/lib/export/catalog";
 import { sheetToCsv } from "@/lib/export/csv";
 import { buildExport } from "@/lib/export/datasets";
 import { documentToXlsx } from "@/lib/export/xlsx";
@@ -71,7 +71,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
     await recordAudit(db, { userId: user.id, action: "export.downloaded", entity: "export", entityId: dataset, after: { format, from: range.from, to: range.to, rows, sampleData: sampleImports > 0 } });
 
     // Made-up figures say so in the file's own name as well as in its notes, so a forwarded copy can't pass for real data.
-    const fileName = `${sampleImports > 0 ? "SAMPLE-" : ""}${slug(business.name)}-${dataset}-${range.from}_to_${range.to}.${format}`;
+    const stamp = isPeriodless(dataset) ? todayInTimezone(business.timezone) : `${range.from}_to_${range.to}`;
+    const fileName = `${sampleImports > 0 ? "SAMPLE-" : ""}${slug(business.name)}-${dataset}-${stamp}.${format}`;
     return new Response(typeof body === "string" ? body : new Uint8Array(body), {
       headers: {
         "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

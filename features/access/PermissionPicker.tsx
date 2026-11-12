@@ -9,7 +9,7 @@ type Props = {
   disabled?: boolean;
 };
 
-/** What a role allows, grouped the way the navigation is: dashboards, data imports, administration. */
+/** What a role allows, grouped: dashboards, data imports, finance, administration. */
 export function PermissionPicker({ value, onChange, disabled }: Props) {
   function toggle(key: PermissionKey, checked: boolean) {
     onChange(checked ? [...value, key] : value.filter((existing) => existing !== key));

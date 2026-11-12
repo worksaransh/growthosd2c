@@ -3,6 +3,7 @@ import { ImportError } from "@/lib/imports/errors";
 import { generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
 import { sampleFileById } from "@/lib/samples/files";
 import { generatePayu, refundsCsv, settlementsCsv, transactionsCsv } from "@/lib/samples/payu";
+import { productsCsv } from "@/lib/samples/products";
 import { generateShipments, prozoCsv } from "@/lib/samples/prozo";
 import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
 
@@ -11,6 +12,7 @@ export const runtime = "nodejs";
 // The sample files are the same every time, so each is built once per server process.
 const BUILDERS: Record<string, () => string> = {
   "shopify-orders": () => shopifyCsv(generateOrders().orders),
+  "shopify-products": () => productsCsv(),
   "meta-campaigns": () => metaCsv(rollUpToCampaigns(generateAds().meta), "campaign"),
   "meta-ad-sets": () => metaCsv(generateAds().meta, "ad_set"),
   "google-campaigns": () => googleCsv(generateAds().google),

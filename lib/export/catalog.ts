@@ -19,9 +19,15 @@ export const EXPORTS = {
   "payment-refunds": { title: "Refunds", access: "view.payments", description: "Every refund the gateway made in the period, with the payment it was for." },
   "payment-settlements": { title: "Payouts", access: "view.payments", description: "Every payout the gateway made to your bank in the period, with its fees and refunds." },
   "shipping-by-state": { title: "Shipping by state", access: "view.operations", description: "Shipments, delivery and return rates, delivery time and cost for each state." },
-} as const satisfies Record<string, { title: string; access: Access; description: string }>;
+  "product-costs": { title: "Product costs", access: "view.profitability", periodless: true, description: "The cost per unit of every SKU that has sold, with the sales it covers." },
+  "cost-periods": { title: "Cost history", access: "view.profitability", periodless: true, description: "Every period of every cost (product costs, packaging, fees, shipping), with when it applied and who entered it." },
+  expenses: { title: "Expenses", access: "view.profitability", periodless: true, description: "Fixed overheads and other expenses, with how often each repeats." },
+} as const satisfies Record<string, { title: string; access: Access; description: string; periodless?: boolean }>;
 
 export type ExportId = keyof typeof EXPORTS;
+
+/** An export that describes the setup as it is now (costs, expenses) rather than a period: it takes no date filter and is named for the day it was made. */
+export const isPeriodless = (id: ExportId): boolean => "periodless" in EXPORTS[id];
 
 export const isExportId = (value: string): value is ExportId => Object.hasOwn(EXPORTS, value);
 

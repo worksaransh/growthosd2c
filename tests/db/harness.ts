@@ -43,6 +43,8 @@ export async function createTenant(label: string): Promise<Tenant> {
       await db.transaction.deleteMany({ where: { businessId } });
       await db.paymentRefund.deleteMany({ where: { businessId } });
       await db.paymentSettlement.deleteMany({ where: { businessId } });
+      await db.costRule.deleteMany({ where: { businessId } });
+      await db.expense.deleteMany({ where: { businessId } });
       await db.importMapping.deleteMany({ where: { dataSource: { businessId } } });
       await db.dataSource.deleteMany({ where: { businessId } });
       await db.order.deleteMany({ where: { businessId } });

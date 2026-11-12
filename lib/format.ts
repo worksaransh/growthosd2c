@@ -4,11 +4,17 @@
 const LOCALE = "en-IN";
 
 const rupees = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const precise = new Intl.NumberFormat(LOCALE, { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const integers = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 const compact = new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 });
 
 export function formatInr(value: number): string {
   return rupees.format(value);
+}
+
+/** Rupees with the paise when there are any (₹62.50, ₹45,000): for costs, where rounding to the rupee would change the answer. */
+export function formatInrPrecise(value: number): string {
+  return precise.format(value);
 }
 
 export function formatInrCompact(value: number): string {

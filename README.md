@@ -80,7 +80,7 @@ the rejected rows as a downloadable CSV).
   line item); **Meta Ads → Campaign / Ad set / Ad performance** (Ads Manager export **with the Day
   breakdown**: a report whose rows each cover a date range is rejected, with instructions, because spend
   can't be spread across days without inventing it); **Google Ads → Campaign performance** (title lines and
-  a totals row are skipped); **Prozo → Shipments** (one row per parcel, by AWB: courier, status, pickup, delivery and return dates, charges, cash on delivery and its remittance; the mapping step covers a report whose column names differ). **PayU → Transactions, Refunds and Settlement** (every payment attempt with its mode, status, fee and GST and payout; the refunds; the payouts to the bank). Prozo's other reports and other payment gateways don't exist yet, so for now those uploads are
+  a totals row are skipped); **Prozo → Shipments** (one row per parcel, by AWB: courier, status, pickup, delivery and return dates, charges, cash on delivery and its remittance; the mapping step covers a report whose column names differ). **PayU → Transactions, Refunds and Settlement** (every payment attempt with its mode, status, fee and GST and payout; the refunds; the payouts to the bank); **Shopify → Products** (the *Cost per item* column becomes each SKU's product cost in Cost Master, matched by SKU). Prozo's other reports and other payment gateways don't exist yet, so for now those uploads are
   checked and stored but the screen says "No importer for this report yet" and no dashboard uses them.
   Every row an importer loads is written to a ledger, so **Roll back** in Import History puts things back
   exactly, including rows that an update had changed. A roll back is refused while a *later* import has
@@ -92,7 +92,7 @@ the rejected rows as a downloadable CSV).
   ad set or ad is matched by id or name the same way (two different ids are never merged, even with one name).
 - No export to hand? The upload step offers **Download a sample file** for each report that has an importer:
   about 1,600 made-up orders in Shopify's format, made-up Meta and Google reports over the same 90 days, a
-  made-up Prozo shipments report and made-up PayU reports for those orders, all named `SAMPLE-…`. While one is loaded, every screen and export says that some of what it shows is sample
+  made-up Prozo shipments report, made-up PayU reports and a made-up Shopify products file (with each product's cost) for those orders, all named `SAMPLE-…`. While one is loaded, every screen and export says that some of what it shows is sample
   data; roll the import back to remove it.
 
 ## Dashboards, Import and Export buttons
@@ -100,7 +100,7 @@ the rejected rows as a downloadable CSV).
 Revenue, Orders, Customers and Products are live once Shopify orders are imported, and Meta Ads, Google Ads,
 Channel Performance (spend, MER, CAC, cost per purchase) and Attribution once ad reports are imported, and
 Shipping, Delivery, RTO, NDR and Returns once Prozo shipments are imported, and Transactions, Payment Success, Refunds and
-Gateway Fees once PayU reports are imported; the Overview shows the sales, marketing and RTO tiles. Each screen has the global date range and comparison from the header, KPI tiles with the change
+Gateway Fees once PayU reports are imported; the Overview shows the sales, marketing and RTO tiles. **Profitability → Cost Master** is where product costs, packaging, fee and shipping rules and expenses are kept (the rules are in [docs/metric-definitions.md](docs/metric-definitions.md#cost-master-the-inputs-to-every-margin)). Each screen has the global date range and comparison from the header, KPI tiles with the change
 against the comparison period and a label for how far to trust each figure (*Actual*, *Calculated*,
 *Partial*), and says plainly when the period is only partly covered by the imported orders: before the first
 file, after the last, **or in a gap between files** (import January and March, look at February). A change
@@ -215,6 +215,7 @@ from; if that is `localhost` the page warns that your team can't use it, and you
   formulas (`csv.ts`, `xlsx.ts`, `formula.ts`, the datasets in `datasets.ts`, who may download what in
   `catalog.ts`). `lib/dashboard/` — what a dashboard screen needs from the request (period, comparison,
   permissions). `lib/samples/` — the made-up sample files and the independent figures they are checked against.
+- `lib/costs/` — Cost Master: the cost types, the history of a cost over time, validation, the services that change costs and expenses (with audit entries) and the queries behind the screen. `features/costs/` holds its forms.
 - `lib/access/` — accounts and roles: the permission catalog and built-in roles, the rules for who may
   change whose account, the services behind Settings, and the database lookup that turns a session
   cookie into a person. Most of it is pure and unit-tested. `features/access/` holds its screens.
