@@ -8,7 +8,7 @@ type Props = {
   /** The first and last day that was imported and the days between with nothing imported, or null when nothing has been. */
   coverage: ImportCoverage;
   /** What was imported, as the notice names it. */
-  what?: "orders" | "ad figures";
+  what?: "orders" | "ad figures" | "shipments" | "transactions";
 };
 
 const days = (span: DateRange) => (span.from === span.to ? formatDay(span.from) : `${formatDay(span.from)} to ${formatDay(span.to)}`);

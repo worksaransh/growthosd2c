@@ -215,7 +215,6 @@ export const NAV: NavItem[] = [
     children: [
       {
         path: "/operations/shipping",
-        soon: true,
         title: "Shipping",
         description: "Shipments, couriers and shipping cost.",
         requires: ["prozo"],
@@ -223,7 +222,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/delivery",
-        soon: true,
         title: "Delivery",
         description: "Delivery performance by courier and region.",
         requires: ["prozo"],
@@ -231,7 +229,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/rto",
-        soon: true,
         title: "RTO",
         description: "Orders returned to origin, and what they cost.",
         requires: ["prozo"],
@@ -244,7 +241,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/ndr",
-        soon: true,
         title: "NDR",
         description: "Failed delivery attempts and how they resolve.",
         requires: ["prozo"],
@@ -252,7 +248,6 @@ export const NAV: NavItem[] = [
       },
       {
         path: "/operations/returns",
-        soon: true,
         title: "Returns",
         description: "Customer returns and refunds after delivery.",
         requiresAny: ["shopify", "prozo"],

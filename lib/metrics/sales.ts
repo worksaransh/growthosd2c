@@ -345,3 +345,16 @@ export async function customerList(businessId: string, w: Window, limit: number)
     isNew: row.first_order !== null && row.first_order >= w.start,
   }));
 }
+
+export type RefundSummary = { netOrders: number; refundedOrders: number; refundValue: number };
+
+/** How many of the orders that stood had money refunded, and how much (the same capped amount the net revenue uses). */
+export async function refundSummary(businessId: string, w: Window): Promise<RefundSummary> {
+  const [row] = await db.$queryRaw<{ netOrders: number; refundedOrders: number; refundValue: number }[]>(Prisma.sql`
+    WITH ${ORDERS(businessId, w)}
+    SELECT COUNT(*) FILTER (WHERE cancelled_at IS NULL)::int AS "netOrders",
+           COUNT(*) FILTER (WHERE cancelled_at IS NULL AND refund_counted > 0)::int AS "refundedOrders",
+           COALESCE(SUM(refund_counted) FILTER (WHERE cancelled_at IS NULL), 0)::float8 AS "refundValue"
+    FROM o`);
+  return { netOrders: f(row.netOrders), refundedOrders: f(row.refundedOrders), refundValue: money(f(row.refundValue)) };
+}

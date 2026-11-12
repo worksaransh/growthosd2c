@@ -32,3 +32,15 @@ export const MARKETING_DEFINITIONS: [label: string, definition: string][] = [
   ["Cost per purchase", "Total ad spend ÷ orders that stood (Shopify). Repeat buyers' orders count, so it is lower than CAC."],
   ["CAC", "Total ad spend ÷ new customers: buyers with no earlier order that stood in the imported history. Only as complete as that history."],
 ];
+
+export const OPERATIONS_DEFINITIONS: [label: string, definition: string][] = [
+  ["Shipments picked up", "Parcels from the courier's report, counted on the day each was picked up (in your time zone). Parcels cancelled before pickup are in the count but not in the rates."],
+  ["Journey ended", "A parcel's journey has ended when it was delivered or came back to you (returned to origin, RTO). Parcels still on the way, or between delivery attempts, haven't ended it."],
+  ["Delivery rate", "Delivered ÷ (delivered + returned to origin). Parcels still on the way are in neither, so the rate for the latest days moves as they arrive."],
+  ["RTO rate", "Returned to origin ÷ (delivered + returned to origin). The delivery rate and the RTO rate add up to 100%."],
+  ["Failed-delivery rate (NDR)", "Parcels with at least one failed delivery attempt (or failing now) ÷ parcels that weren't cancelled. A parcel can fail an attempt and still be delivered."],
+  ["Average delivery time", "Mean days from pickup to delivery, over delivered parcels that have both dates."],
+  ["Shipping cost", "What the courier charged: the report's total for the parcel, else freight + COD fee + return charges + other charges. Only parcels whose report carried a charge are counted, and the screen says how many that is. GST is in it only if the courier's total includes it."],
+  ["Cost of returned parcels", "The charges (going out and coming back) of the parcels that came back."],
+  ["COD collected, paid back, still owed", "Cash collected on delivery for COD parcels that arrived; how much of it the courier has paid back (the report has a remittance date for it); and the difference."],
+];

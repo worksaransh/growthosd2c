@@ -12,6 +12,9 @@ export const EXPORTS = {
   "meta-campaigns": { title: "Meta campaigns", access: "view.marketing", description: "Spend, clicks and the platform's own purchase figures for each Meta campaign." },
   "google-campaigns": { title: "Google campaigns", access: "view.marketing", description: "Spend, clicks and the platform's own conversion figures for each Google campaign." },
   "ad-spend-daily": { title: "Daily ad spend", access: "view.marketing", description: "Spend for each day by channel, with impressions, clicks and the cost of a click." },
+  shipments: { title: "Shipments", access: "view.operations", description: "Every parcel picked up in the period, with its courier, status, dates and charges." },
+  "shipping-by-courier": { title: "Shipping by courier", access: "view.operations", description: "Shipments, delivery and return rates, delivery time and cost for each courier." },
+  "shipping-by-state": { title: "Shipping by state", access: "view.operations", description: "Shipments, delivery and return rates, delivery time and cost for each state." },
 } as const satisfies Record<string, { title: string; access: Access; description: string }>;
 
 export type ExportId = keyof typeof EXPORTS;

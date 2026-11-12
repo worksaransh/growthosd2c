@@ -72,3 +72,19 @@ export const costPerConversion = (spend: number, conversions: number): number | 
   const value = ratio(spend, conversions);
   return value === null ? null : money(value);
 };
+
+// ── Operations ─────────────────────────────────────────────────────────────────────────────────
+
+/** Of the parcels whose journey has ended (delivered, or came back), the share that were delivered. Parcels still on their way aren't counted either way. */
+export const deliveryRate = (delivered: number, rto: number): number | null => ratio(delivered, delivered + rto);
+/** Of the parcels whose journey has ended, the share that came back. */
+export const rtoRate = (rto: number, delivered: number): number | null => ratio(rto, delivered + rto);
+/** Parcels that had a failed delivery attempt, as a share of those that weren't cancelled. */
+export const ndrRate = (ndrShipments: number, shipments: number, cancelled: number): number | null => ratio(ndrShipments, shipments - cancelled);
+/** Average charge per parcel, over the parcels that came with one. */
+export const costPerShipment = (cost: number, shipmentsWithCost: number): number | null => {
+  const value = ratio(cost, shipmentsWithCost);
+  return value === null ? null : money(value);
+};
+/** What couriers charged as a share of the value of the orders they carried. */
+export const shippingCostShare = (cost: number, orderValue: number): number | null => ratio(cost, orderValue);

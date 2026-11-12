@@ -29,7 +29,7 @@ export function formatRatio(value: number, digits = 2): string {
   return `${value.toFixed(digits)}x`;
 }
 
-export type KpiUnit = "inr" | "integer" | "percent" | "ratio";
+export type KpiUnit = "inr" | "integer" | "percent" | "ratio" | "days";
 
 export function formatKpiValue(unit: KpiUnit, value: number): string {
   switch (unit) {
@@ -41,7 +41,15 @@ export function formatKpiValue(unit: KpiUnit, value: number): string {
       return formatPercent(value);
     case "ratio":
       return formatRatio(value);
+    case "days":
+      return formatDays(value);
   }
+}
+
+/** 3.4 -> "3.4 days" (delivery time). */
+export function formatDays(value: number, digits = 1): string {
+  const text = value.toFixed(digits);
+  return `${text} ${text === "1.0" || text === "1" ? "day" : "days"}`;
 }
 
 /** Whether a rising value is good news (revenue), bad news (CAC, RTO rate), or neither (spend). */

@@ -37,6 +37,7 @@ model Business {
   orders            Order[]
   marketingChannels MarketingChannel[]
   warehouses        Warehouse[]
+  shipments         Shipment[]
   costRules         CostRule[]
   expenses          Expense[]
   dailyMetrics      DailyMetric[]
@@ -404,7 +405,6 @@ model Order {
   customer     Customer?     @relation(fields: [customerId], references: [id])
   items        OrderItem[]
   refunds      Refund[]
-  shipments    Shipment[]
   returns      Return[]
   transactions Transaction[]
 
@@ -551,7 +551,6 @@ model Warehouse {
   business  Business            @relation(fields: [businessId], references: [id])
   inventory Inventory[]
   movements InventoryMovement[]
-  shipments Shipment[]
 
   @@unique([businessId, name])
   @@map("warehouses")
@@ -564,27 +563,61 @@ enum ShipmentStatus {
   delivered
   rto
   cancelled
+  lost
 }
 
+/// One parcel, as a courier or fulfilment report describes it. It belongs to a business, not to an order: a shipment
+/// whose order isn't in Shopify's export (yet, or at all) is still kept, and is matched to its order by `orderRef` when
+/// the figures are worked out, so it doesn't matter which of the two files was imported first.
 model Shipment {
-  id                  String         @id @default(cuid())
-  orderId             String         @map("order_id")
-  awb                 String
-  courier             String
-  warehouseId         String?        @map("warehouse_id")
-  shippedAt           DateTime?      @map("shipped_at")
-  status              ShipmentStatus
-  forwardShippingCost Decimal?       @map("forward_shipping_cost") @db.Decimal(14, 2)
-  createdByImportId   String?        @map("created_by_import_id")
+  id         String @id @default(cuid())
+  businessId String @map("business_id")
+  awb        String
+  courier    String
+  /// The order number or id the file names, as written.
+  orderRef   String? @map("order_ref")
+  status     ShipmentStatus
+  /// The courier's own status text, unmodified.
+  rawStatus  String? @map("raw_status")
+  warehouseName String? @map("warehouse_name")
+  /// When it was picked up or dispatched (or, for a report with no such date, the order's date): the day it counts in.
+  shippedAt      DateTime? @map("shipped_at")
+  deliveredAt    DateTime? @map("delivered_at")
+  rtoAt          DateTime? @map("rto_at")
+  rtoDeliveredAt DateTime? @map("rto_delivered_at")
+  /// cod or prepaid, as the file says it.
+  paymentType String?  @map("payment_type")
+  codAmount   Decimal? @map("cod_amount") @db.Decimal(14, 2)
+  orderValue  Decimal? @map("order_value") @db.Decimal(14, 2)
+  /// What the courier charged. Null is "the file didn't say", not zero.
+  forwardShippingCost Decimal? @map("forward_shipping_cost") @db.Decimal(14, 2)
+  codFee              Decimal? @map("cod_fee") @db.Decimal(14, 2)
+  rtoCost             Decimal? @map("rto_cost") @db.Decimal(14, 2)
+  otherCharges        Decimal? @map("other_charges") @db.Decimal(14, 2)
+  totalCharges        Decimal? @map("total_charges") @db.Decimal(14, 2)
+  state   String?
+  city    String?
+  pincode String?
+  zone    String?
+  /// Delivery attempts that failed (non-delivery reports), and the reason the courier gave last.
+  ndrAttempts Int     @default(0) @map("ndr_attempts")
+  ndrReason   String? @map("ndr_reason")
+  /// When the courier paid the cash it collected on delivery back to the business, and the bank reference of that payment.
+  codRemittedAt    DateTime? @map("cod_remitted_at")
+  codRemittanceRef String?   @map("cod_remittance_ref")
 
-  order          Order           @relation(fields: [orderId], references: [id])
-  warehouse      Warehouse?      @relation(fields: [warehouseId], references: [id])
+  createdByImportId String? @map("created_by_import_id")
+  updatedByImportId String? @map("updated_by_import_id")
+
+  business       Business        @relation(fields: [businessId], references: [id])
   deliveryEvents DeliveryEvent[]
   ndr            Ndr[]
   rto            Rto?
 
-  @@unique([courier, awb])
-  @@index([orderId])
+  @@unique([businessId, awb])
+  @@index([businessId, shippedAt])
+  @@index([businessId, status])
+  @@index([businessId, orderRef])
   @@map("shipments")
 }
 

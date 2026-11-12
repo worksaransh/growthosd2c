@@ -3,8 +3,10 @@
 // totals must equal figures worked out independently from the generated source files.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adsTruth, generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
+import { generateShipments, prozoCsv, shipmentsTruth } from "@/lib/samples/prozo";
 import { generateOrders, salesTruth, shopifyCsv } from "@/lib/samples/shopify";
 import { adCoverage } from "@/lib/metrics/marketing";
+import { shipmentCoverage } from "@/lib/metrics/operations";
 import { windowOf } from "@/lib/metrics/period";
 import { orderCoverage } from "@/lib/metrics/sales";
 import { createTenant, importFile, type Tenant } from "@/tests/db/harness";
@@ -23,6 +25,8 @@ const metaCampaigns = rollUpToCampaigns(meta);
 const sales = salesTruth(orders, RANGE.from, RANGE.to);
 const metaTruth = adsTruth(metaCampaigns, RANGE.from, RANGE.to);
 const googleTruth = adsTruth(google, RANGE.from, RANGE.to);
+const { shipments } = generateShipments(orders);
+const shipmentTruth = shipmentsTruth(shipments, RANGE.from, RANGE.to);
 
 describe("exports, built from imported data", () => {
   let tenant: Tenant;
@@ -33,6 +37,7 @@ describe("exports, built from imported data", () => {
     await importFile(tenant, { source: "shopify", reportType: "orders", fileName: "SAMPLE-shopify-orders.csv", content: shopifyCsv(orders) });
     await importFile(tenant, { source: "meta_ads", reportType: "campaign_performance", fileName: "SAMPLE-meta-campaigns.csv", content: metaCsv(metaCampaigns, "campaign") });
     await importFile(tenant, { source: "google_ads", reportType: "campaign_performance", fileName: "SAMPLE-google-campaigns.csv", content: googleCsv(google) });
+    await importFile(tenant, { source: "prozo", reportType: "shipments", fileName: "SAMPLE-prozo-shipments.csv", content: prozoCsv(shipments) });
     context = {
       businessId: tenant.businessId,
       businessName: "TEST exports",
@@ -44,7 +49,8 @@ describe("exports, built from imported data", () => {
       generatedAt: new Date("2026-11-05T10:00:00Z"),
       coverage: await orderCoverage(tenant.businessId, TZ),
       adCoverage: await adCoverage(tenant.businessId),
-      sampleImports: 3,
+      shipmentCoverage: await shipmentCoverage(tenant.businessId, TZ),
+      sampleImports: 4,
     };
   }, 300_000);
   afterAll(async () => {
@@ -144,6 +150,26 @@ describe("exports, built from imported data", () => {
     expect(total(document, "google")).toBeCloseTo(googleTruth.spend, 2);
     expect(total(document, "spend")).toBeCloseTo(metaTruth.spend + googleTruth.spend, 2);
     for (const row of document.sheets[0].rows) expect(Number(row.spend)).toBeCloseTo(Number(row.meta) + Number(row.google), 2);
+  });
+
+  it("shipments: one row per parcel picked up, and the charges add up to the courier totals", async () => {
+    const document = await build("shipments");
+    expect(document.sheets[0].rows).toHaveLength(shipmentTruth.shipments);
+    expect(total(document, "cost")).toBeCloseTo(shipmentTruth.cost, 2);
+    expect(total(document, "attempts")).toBe(shipments.filter((s) => s.shippedAt >= context.window.start && s.shippedAt < context.window.end).reduce((sum, s) => sum + s.ndrAttempts, 0));
+  });
+
+  it.each(["shipping-by-courier", "shipping-by-state"] as const)("%s: the groups add up, and the rates are worked out from the totals", async (id) => {
+    const document = await build(id);
+    expect(total(document, "shipments")).toBe(shipmentTruth.shipments);
+    expect(total(document, "delivered")).toBe(shipmentTruth.delivered);
+    expect(total(document, "rto")).toBe(shipmentTruth.rto);
+    expect(total(document, "ended")).toBe(shipmentTruth.delivered + shipmentTruth.rto);
+    expect(total(document, "deliveryRate")).toBeCloseTo(shipmentTruth.delivered / (shipmentTruth.delivered + shipmentTruth.rto), 6);
+    expect(total(document, "rtoRate")).toBeCloseTo(shipmentTruth.rto / (shipmentTruth.delivered + shipmentTruth.rto), 6);
+    expect(total(document, "cost")).toBeCloseTo(shipmentTruth.cost, 2);
+    expect(total(document, "costPer")).toBeCloseTo(shipmentTruth.cost / shipmentTruth.shipments, 2);
+    expect(total(document, "rtoCost")).toBeCloseTo(shipmentTruth.rtoCost, 2);
   });
 
   it("leaves the platform's claims out of a campaign export when the files never reported them", async () => {

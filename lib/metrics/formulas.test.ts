@@ -70,3 +70,28 @@ describe("marketing formulas", () => {
     expect(f.cpm(1_000, 0)).toBeNull();
   });
 });
+
+describe("operations formulas", () => {
+  it("delivery rate and return rate are shares of the parcels whose journey has ended, and add up to one", () => {
+    expect(f.deliveryRate(80, 20)).toBe(0.8);
+    expect(f.rtoRate(20, 80)).toBe(0.2);
+    expect(f.deliveryRate(7, 3)! + f.rtoRate(3, 7)!).toBeCloseTo(1, 12);
+  });
+
+  it("say nothing while no parcel has finished its journey (parcels still on the way are not 0%)", () => {
+    expect(f.deliveryRate(0, 0)).toBeNull();
+    expect(f.rtoRate(0, 0)).toBeNull();
+  });
+
+  it("failed-delivery rate leaves cancelled parcels out of what it divides by", () => {
+    expect(f.ndrRate(30, 110, 10)).toBe(0.3);
+    expect(f.ndrRate(0, 10, 10)).toBeNull();
+  });
+
+  it("cost per shipment divides by the parcels that came with a charge, not all of them", () => {
+    expect(f.costPerShipment(6_500, 100)).toBe(65);
+    expect(f.costPerShipment(0, 0)).toBeNull();
+    expect(f.shippingCostShare(6_500, 100_000)).toBe(0.065);
+    expect(f.shippingCostShare(6_500, 0)).toBeNull();
+  });
+});

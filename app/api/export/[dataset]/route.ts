@@ -11,6 +11,7 @@ import { documentToXlsx } from "@/lib/export/xlsx";
 import { apiUser, errorResponse } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
 import { adCoverage } from "@/lib/metrics/marketing";
+import { shipmentCoverage } from "@/lib/metrics/operations";
 import { windowOf } from "@/lib/metrics/period";
 import { sampleImportCount } from "@/lib/metrics/sample";
 import { orderCoverage } from "@/lib/metrics/sales";
@@ -37,7 +38,12 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
     const filters = parseFilters(Object.fromEntries(request.nextUrl.searchParams));
     const { range } = resolveFilters(filters, todayInTimezone(business.timezone), business.financialYearStart);
 
-    const [coverage, ads, sampleImports] = await Promise.all([orderCoverage(user.businessId, business.timezone), adCoverage(user.businessId), sampleImportCount(user.businessId)]);
+    const [coverage, ads, shipments, sampleImports] = await Promise.all([
+      orderCoverage(user.businessId, business.timezone),
+      adCoverage(user.businessId),
+      shipmentCoverage(user.businessId, business.timezone),
+      sampleImportCount(user.businessId),
+    ]);
     const document = await buildExport(dataset, {
       businessId: user.businessId,
       businessName: business.name,
@@ -49,6 +55,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
       generatedAt: new Date(),
       coverage,
       adCoverage: ads,
+      shipmentCoverage: shipments,
       sampleImports,
     });
 

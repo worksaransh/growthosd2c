@@ -147,6 +147,16 @@ same unified model first.
   (a new permission for Finance, or `view.profitability` as now), and whether Integrations means API sync for all five
   sources or only some.
 
+- **2026-11-12** — **Prozo shipments and the Operations screens are done** (Shipping, Delivery, RTO, NDR, Returns; the
+  Overview's RTO tile; exports; a sample file), after "continue and complete this". Decisions made without asking: a parcel
+  counts on its pickup day and is judged by the latest report; delivery and RTO rates are worked out only over parcels whose
+  journey has ended (delivered or returned), so parcels still on their way don't pull them down, and a period whose parcels are
+  mostly in transit says so; shipping cost is summed only over parcels whose report carried a charge, with how many that is
+  shown; a parcel is tied to its Shopify order by the order reference at the time the figures are worked out. **Still open:**
+  Prozo's columns are a best guess, so please send one real Prozo shipments export (a few days is enough); the report's GST
+  treatment (whether the courier's total includes GST) decides whether shipping cost is before or after tax; returns after
+  delivery (by product and reason) need a returns report.
+
 ## Confirmed Systems in Use
 
 | Function | System | Notes |

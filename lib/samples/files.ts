@@ -37,6 +37,13 @@ export const SAMPLE_FILES: readonly SampleFile[] = [
     about: "The same four campaigns split into eight ad sets, one row per ad set and day.",
   },
   {
+    id: "prozo-shipments",
+    source: "prozo",
+    reportType: "shipments",
+    fileName: "SAMPLE-prozo-shipments.csv",
+    about: "About 1,700 made-up parcels for the sample orders: couriers, delivery times, failed attempts, returns to origin, courier charges and COD paid back.",
+  },
+  {
     id: "google-campaigns",
     source: "google_ads",
     reportType: "campaign_performance",

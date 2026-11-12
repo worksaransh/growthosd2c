@@ -80,7 +80,7 @@ the rejected rows as a downloadable CSV).
   line item); **Meta Ads → Campaign / Ad set / Ad performance** (Ads Manager export **with the Day
   breakdown**: a report whose rows each cover a date range is rejected, with instructions, because spend
   can't be spread across days without inventing it); **Google Ads → Campaign performance** (title lines and
-  a totals row are skipped). The Prozo and PayU importers don't exist yet, so for now those uploads are
+  a totals row are skipped); **Prozo → Shipments** (one row per parcel, by AWB: courier, status, pickup, delivery and return dates, charges, cash on delivery and its remittance; the mapping step covers a report whose column names differ). The PayU importers and Prozo's other reports don't exist yet, so for now those uploads are
   checked and stored but the screen says "No importer for this report yet" and no dashboard uses them.
   Every row an importer loads is written to a ledger, so **Roll back** in Import History puts things back
   exactly, including rows that an update had changed. A roll back is refused while a *later* import has
@@ -91,15 +91,15 @@ the rejected rows as a downloadable CSV).
   two are tied together, so exports with and without the Id column don't store an order twice. A campaign,
   ad set or ad is matched by id or name the same way (two different ids are never merged, even with one name).
 - No export to hand? The upload step offers **Download a sample file** for each report that has an importer:
-  about 1,600 made-up orders in Shopify's format, and made-up Meta and Google reports over the same 90 days,
-  all named `SAMPLE-…`. While one is loaded, every screen and export says that some of what it shows is sample
+  about 1,600 made-up orders in Shopify's format, made-up Meta and Google reports over the same 90 days, and a
+  made-up Prozo shipments report for those orders, all named `SAMPLE-…`. While one is loaded, every screen and export says that some of what it shows is sample
   data; roll the import back to remove it.
 
 ## Dashboards, Import and Export buttons
 
 Revenue, Orders, Customers and Products are live once Shopify orders are imported, and Meta Ads, Google Ads,
-Channel Performance (spend, MER, CAC, cost per purchase) and Attribution once ad reports are imported; the
-Overview shows both sets of tiles. Each screen has the global date range and comparison from the header, KPI tiles with the change
+Channel Performance (spend, MER, CAC, cost per purchase) and Attribution once ad reports are imported, and
+Shipping, Delivery, RTO, NDR and Returns once Prozo shipments are imported; the Overview shows all three sets of tiles. Each screen has the global date range and comparison from the header, KPI tiles with the change
 against the comparison period and a label for how far to trust each figure (*Actual*, *Calculated*,
 *Partial*), and says plainly when the period is only partly covered by the imported orders: before the first
 file, after the last, **or in a gap between files** (import January and March, look at February). A change

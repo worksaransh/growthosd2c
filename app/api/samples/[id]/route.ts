@@ -2,6 +2,7 @@ import { apiUser, assertCanImport, errorResponse } from "@/lib/imports/api";
 import { ImportError } from "@/lib/imports/errors";
 import { generateAds, googleCsv, metaCsv, rollUpToCampaigns } from "@/lib/samples/ads";
 import { sampleFileById } from "@/lib/samples/files";
+import { generateShipments, prozoCsv } from "@/lib/samples/prozo";
 import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
 
 export const runtime = "nodejs";
@@ -12,6 +13,7 @@ const BUILDERS: Record<string, () => string> = {
   "meta-campaigns": () => metaCsv(rollUpToCampaigns(generateAds().meta), "campaign"),
   "meta-ad-sets": () => metaCsv(generateAds().meta, "ad_set"),
   "google-campaigns": () => googleCsv(generateAds().google),
+  "prozo-shipments": () => prozoCsv(generateShipments(generateOrders().orders).shipments),
 };
 const built = new Map<string, string>();
 

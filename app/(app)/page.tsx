@@ -10,6 +10,7 @@ import { canOpen } from "@/lib/access/routes";
 import { getCoverage } from "@/lib/coverage";
 import { dashboardContext } from "@/lib/dashboard/context";
 import { loadBlended, type BlendedData } from "@/lib/dashboard/marketing-data";
+import { loadShipments, type ShipmentData } from "@/lib/dashboard/operations-data";
 import { loadSales, type SalesData } from "@/lib/dashboard/sales-data";
 import { COMPARE_LABELS, comparedWith } from "@/lib/date-range";
 import { hrefWithFilters } from "@/lib/filter-links";
@@ -27,6 +28,7 @@ function missingReason(kpi: KpiDef, coverage: Coverage): string {
 // The Overview's sales and marketing tiles come from their metrics; the others stay empty until their data and metrics exist.
 const SALES_KEYS = new Set(["revenue", "net_revenue", "orders", "units", "aov"]);
 const MARKETING_KEYS = new Set(["ad_spend", "roas", "cac", "mer"]);
+const OPERATIONS_KEYS = new Set(["rto_rate"]);
 
 export default async function OverviewPage(props: PageProps<"/">) {
   const ctx = await dashboardContext("/", props.searchParams);
@@ -44,6 +46,8 @@ export default async function OverviewPage(props: PageProps<"/">) {
   const sales: SalesData | null = showsSales && coverage.shopify ? await loadSales(ctx) : null;
   const showsMarketing = groups.some((group) => group.kpis.some((kpi) => MARKETING_KEYS.has(kpi.key)));
   const marketing: BlendedData | null = showsMarketing && (coverage.meta_ads || coverage.google_ads) ? await loadBlended(ctx) : null;
+  const showsOperations = groups.some((group) => group.kpis.some((kpi) => OPERATIONS_KEYS.has(kpi.key)));
+  const operations: ShipmentData | null = showsOperations && coverage.prozo ? await loadShipments(ctx) : null;
   const carried = filtersToSearchParams(filters);
 
   return (
@@ -57,10 +61,11 @@ export default async function OverviewPage(props: PageProps<"/">) {
       {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}
       {can(user, "admin.users") && <SetupChecklist coverage={coverage} business={business} />}
 
-      {(sales || marketing) && (
+      {(sales || marketing || operations) && (
         <div className="mb-6 flex flex-col gap-3">
           {sales && <PeriodNotice range={scope.range} coverage={sales.coverage} />}
           {marketing && <PeriodNotice range={scope.range} coverage={marketing.adCoverage} what="ad figures" />}
+          {operations && <PeriodNotice range={scope.range} coverage={operations.coverage} what="shipments" />}
         </div>
       )}
 
@@ -78,7 +83,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
             </h2>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
               {group.kpis.map((kpi) => {
-                const tile = SALES_KEYS.has(kpi.key) ? sales?.tiles[kpi.key] : MARKETING_KEYS.has(kpi.key) ? marketing?.tiles[kpi.key] : undefined;
+                const tile = SALES_KEYS.has(kpi.key) ? sales?.tiles[kpi.key] : MARKETING_KEYS.has(kpi.key) ? marketing?.tiles[kpi.key] : OPERATIONS_KEYS.has(kpi.key) ? operations?.tiles[kpi.key] : undefined;
                 return (
                   <KpiCard
                     key={kpi.key}

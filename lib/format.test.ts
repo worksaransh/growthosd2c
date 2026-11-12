@@ -37,6 +37,8 @@ describe("currency and number formatting", () => {
     expect(formatKpiValue("integer", 1024)).toBe("1,024");
     expect(formatKpiValue("percent", 0.158)).toBe("15.8%");
     expect(formatKpiValue("ratio", 3)).toBe("3.00x");
+    expect(formatKpiValue("days", 3.44)).toBe("3.4 days");
+    expect(formatKpiValue("days", 1)).toBe("1.0 day");
   });
 });
 

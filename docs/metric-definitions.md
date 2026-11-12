@@ -24,10 +24,10 @@ than a number.
 | MER | Total Net Revenue / Total Marketing Spend | net revenue, total spend | Shopify + Ads | **LIVE** |
 | LTV | Cumulative Net Revenue per Customer (period-bounded, not lifetime-projected unless flagged ESTIMATED) | full order history per customer | Shopify | MISSING |
 | Repeat Purchase Rate | Customers with ≥2 orders / Total Customers (in period) | customer order counts | Shopify | **LIVE** — counts the order history that was imported, so it is only as complete as that history |
-| RTO % | RTO Orders / (Delivered + RTO) Orders | shipment status | Shipping partner | MISSING |
-| RTO Cost | Forward Shipping Cost + Reverse Shipping Cost for RTO'd orders | shipment cost, RTO flag | Shipping partner | MISSING |
-| NDR % | NDR Orders / Total Shipped Orders | delivery attempt events | Shipping partner | MISSING |
-| Return Rate | Returned Orders / Delivered Orders | returns | Shopify/Returns source | MISSING |
+| RTO % | RTO Orders / (Delivered + RTO) Orders | shipment status | Shipping partner | **LIVE** (Prozo shipments report): parcels still on their way are in neither count |
+| RTO Cost | Forward Shipping Cost + Reverse Shipping Cost for RTO'd orders | shipment cost, RTO flag | Shipping partner | **LIVE**, over the returned parcels whose report carried a charge |
+| NDR % | NDR Orders / Total Shipped Orders | delivery attempt events | Shipping partner | **LIVE**: parcels with a failed attempt ÷ parcels that weren't cancelled (needs the report's attempt count or status) |
+| Return Rate | Returned Orders / Delivered Orders | returns | Shopify/Returns source | MISSING: no report carries returns after delivery. Shopify's *refund rate* (orders with a refund ÷ orders that stood) is live, under its own name, on the Returns screen |
 | Payment Success Rate | Successful Transactions / Attempted Transactions | payment transactions | Payment gateway | MISSING |
 | Gateway Fee | Σ gateway-charged fee per transaction | payment settlement data | Payment gateway | MISSING |
 | Days of Inventory | Available Stock / Avg Daily Sales Velocity | current stock, sales velocity | Inventory + Shopify | MISSING |
@@ -142,6 +142,53 @@ pipeline and checks every figure above for seven periods, for a campaign importe
 differ by day, for a platform that reports nothing, for breakdown rows more than a loading chunk apart in the file,
 and that a rollback restores everything exactly; browser runs checked the on-screen tiles, the blended figures
 against the sample orders, and the exported totals.
+
+## Live operations metrics (exact rules)
+
+Source: Prozo's shipments report (one row per parcel, identified by its AWB). The SQL is `lib/metrics/operations.ts`, the
+tiles `lib/metrics/operations-kpis.ts`, the arithmetic `lib/metrics/formulas.ts`, and the wording shown on screens and in
+exports `OPERATIONS_DEFINITIONS` in `lib/metrics/definitions.ts`.
+
+**Which period a parcel is in.** The day it was **picked up** (in the business's time zone), or, for a report with no pickup
+date, the order's date. It is judged by how its journey stands in the **latest** report, so a parcel picked up last week may
+still be on its way: it is counted as on the way, not as delivered or returned.
+
+**Status.** A courier names statuses its own way, so the text is read by rules (`classifyShipmentStatus`): *delivered*,
+*on the way* (picked up, in transit, out for delivery), *failed delivery attempt (NDR)*, *returned to origin (RTO)* in any
+stage, *cancelled*, *lost or damaged*. A recorded delivery or return date settles a soft status ("in transit",
+"undelivered"); it never overrides a cancellation or a loss. An unrecognised status is not guessed: it falls back to the
+dates, and the courier's own text is always kept. A parcel is never dropped for having an unfamiliar status.
+
+| Metric | Rule |
+|---|---|
+| Shipments picked up | Parcels in the period (cancelled ones included) |
+| Journeys ended | Delivered + returned to origin |
+| Delivery rate | Delivered ÷ journeys ended |
+| RTO rate | Returned to origin ÷ journeys ended (delivery rate + RTO rate = 100%) |
+| Failed-delivery rate (NDR) | Parcels with at least one failed attempt, or failing now ÷ parcels that weren't cancelled. How they ended: delivered, returned, still open |
+| Average / median delivery time | Days from pickup to delivery, over delivered parcels that have both dates |
+| Shipping cost | The parcel's total charge from the report, else freight + COD fee + return charges + other charges. **Only parcels whose report carried a charge are counted**, and the screen says how many that is. A charge the file didn't give is "not reported", never zero |
+| Cost per shipment | Cost ÷ parcels that came with a charge |
+| Shipping cost as a share of order value | Cost ÷ the order value of those same parcels |
+| Cost of returned parcels | The charges of the parcels that came back (going out and coming back) |
+| COD collected, paid back, still owed | Cash on delivery for COD parcels that arrived; the part with a remittance date in the report; the difference |
+
+**Tying a parcel to its order.** By the order reference the report gives (the order number, with or without "#", or
+Shopify's order id), when the figures are worked out, not when the file is imported: it doesn't matter which of the two files
+came first, and a parcel whose order isn't in Shopify's export is still kept. Where the report leaves out the payment mode,
+the state or the order value, the matched order's own are used.
+
+**Honesty rules.** A period the shipments don't fully cover is "Partial" (gaps between files count), a change against
+another period is shown only when both are whole, and a period whose parcels are mostly still on their way says so: "x% of
+this period's parcels are still on their way, so delivery and return rates will keep moving." Prozo's column names are a
+best guess; the mapping step is the safety net, and an AWB that Excel has shortened to `3.00E+13` is rejected with
+instructions rather than loaded as a different number.
+
+**How these are verified.** `lib/samples/prozo.ts` generates a made-up courier report for the sample orders (about 1,600
+parcels, with couriers, delivery times, failed attempts, returns, charges and COD remittances) and works out the figures
+independently. `npm run test:db` imports it through the real pipeline and checks every figure above for seven periods
+(including the latest days), every status the sample prints, a thin report that leaves charges out, updates and rollbacks;
+browser runs checked the five Operations screens, the Overview tile and the exports against the same numbers.
 
 ## Attribution note (important, see brief §9)
 
