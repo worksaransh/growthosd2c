@@ -2,12 +2,13 @@
 // dates. Like the cost exports they describe things as they are (the latest count, sales to the last day the orders reach) rather than
 // a period, so they carry no date filter. A projection is an ESTIMATE and its sheet says so.
 import { SCENARIO_LABEL, STATUS_LABEL, type SkuRow } from "@/lib/inventory/analysis";
-import { loadInventory, type InventoryData } from "@/lib/inventory/data";
+import type { InventoryData } from "@/lib/inventory/data";
 import { formatRange, todayInTimezone } from "@/lib/date-range";
 import { INVENTORY_DEFINITIONS } from "@/lib/metrics/definitions";
 import { localText } from "./csv";
 import { EXPORTS, type ExportId } from "./catalog";
 import type { ExportContext } from "./datasets";
+import { inventoryFor } from "./inventory-source";
 import type { Cell, ExportColumn, ExportDocument } from "./types";
 
 const col = (key: string, label: string, kind: ExportColumn["kind"], extra: Partial<ExportColumn> = {}): ExportColumn => ({ key, label, kind, ...extra });
@@ -41,7 +42,15 @@ const counted = (data: InventoryData): SkuRow[] => data.rows.filter((row) => row
 const placesOf = (row: SkuRow): string => row.locations.filter((place) => place.location !== "").map((place) => `${place.location} ${place.onHand ?? place.sellable ?? "?"}`).join("; ");
 
 async function stockLevels(ctx: ExportContext): Promise<ExportDocument> {
-  const data = await loadInventory(ctx.businessId, ctx.timeZone, ctx.generatedAt);
+  const data = await inventoryFor(ctx);
+  // What a product costs is for people who may see profitability; without that permission the sheet has no cost columns at all.
+  const costColumns = data.costsShown
+    ? [
+        col("units", "Units valued", "integer", { total: "sum" }),
+        col("cost", "Cost per unit today (₹)", "money"),
+        col("value", "Value at cost (₹)", "money", { formula: '=IF({cost}="","",{units}*{cost})', total: "sum" }),
+      ]
+    : [];
   return {
     baseName: "stock-levels",
     timeZone: ctx.timeZone,
@@ -60,9 +69,7 @@ async function stockLevels(ctx: ExportContext): Promise<ExportDocument> {
           col("incoming", "On the way in", "integer", { total: "sum" }),
           col("unavailable", "Damaged or unsellable", "integer", { total: "sum" }),
           col("places", "Where", "text", { width: 50 }),
-          col("units", "Units valued", "integer", { total: "sum" }),
-          col("cost", "Cost per unit today (₹)", "money"),
-          col("value", "Value at cost (₹)", "money", { formula: '=IF({cost}="","",{units}*{cost})', total: "sum" }),
+          ...costColumns,
         ],
         rows: counted(data).map(
           (row): Record<string, Cell> => ({
@@ -76,19 +83,20 @@ async function stockLevels(ctx: ExportContext): Promise<ExportDocument> {
             incoming: row.incoming,
             unavailable: row.unavailable,
             places: placesOf(row) || null,
-            units: row.onHand ?? row.sellable,
-            cost: row.cost,
-            value: row.value,
+            ...(data.costsShown ? { units: row.onHand ?? row.sellable, cost: row.cost, value: row.value } : {}),
           }),
         ),
       },
     ],
-    notes: notes(ctx, "stock-levels", data, [["What it holds", "Every SKU the latest stock count lists, added over its warehouses. A blank is \"not reported\", never zero. Value at cost counts only the SKUs that have a cost in Cost Master."]]),
+    notes: notes(ctx, "stock-levels", data, [
+      ["What it holds", `Every SKU the latest stock count lists, added over its warehouses. A blank is "not reported", never zero.${data.costsShown ? " Value at cost counts only the SKUs that have a cost in Cost Master." : ""}`],
+    ]),
   };
 }
 
 async function skuAnalysis(ctx: ExportContext): Promise<ExportDocument> {
-  const data = await loadInventory(ctx.businessId, ctx.timeZone, ctx.generatedAt);
+  const data = await inventoryFor(ctx);
+  const costColumns = data.costsShown ? [col("cost", "Cost per unit today (₹)", "money"), col("value", "Value at cost (₹)", "money", { total: "sum" })] : [];
   return {
     baseName: "sku-analysis",
     timeZone: ctx.timeZone,
@@ -108,8 +116,7 @@ async function skuAnalysis(ctx: ExportContext): Promise<ExportDocument> {
           col("perDay30", "A day, 30-day pace", "ratio"),
           col("cover", "Days of cover at the 30-day pace", "ratio"),
           col("lastSold", "Last sold", "text"),
-          col("cost", "Cost per unit today (₹)", "money"),
-          col("value", "Value at cost (₹)", "money", { total: "sum" }),
+          ...costColumns,
           col("why", "Why it can't be judged", "text", { width: 60 }),
         ],
         rows: data.rows.map(
@@ -125,8 +132,7 @@ async function skuAnalysis(ctx: ExportContext): Promise<ExportDocument> {
             perDay30: row.velocity30 === null ? null : round(row.velocity30),
             cover: row.cover === null ? null : round(row.cover, 1),
             lastSold: row.lastSold,
-            cost: row.cost,
-            value: row.value,
+            ...(data.costsShown ? { cost: row.cost, value: row.value } : {}),
             why: row.status === "unknown" || row.status === "no_stock_figure" || row.status === "dead" ? row.reason : null,
           }),
         ),
@@ -137,7 +143,7 @@ async function skuAnalysis(ctx: ExportContext): Promise<ExportDocument> {
 }
 
 async function stockForecast(ctx: ExportContext): Promise<ExportDocument> {
-  const data = await loadInventory(ctx.businessId, ctx.timeZone, ctx.generatedAt);
+  const data = await inventoryFor(ctx);
   const rows = counted(data).filter((row) => row.units30 !== null);
   const scenario = (row: SkuRow, name: "slow" | "normal" | "fast") => row.forecast.find((entry) => entry.name === name)!;
   const columns: ExportColumn[] = [
@@ -178,7 +184,7 @@ async function stockForecast(ctx: ExportContext): Promise<ExportDocument> {
       },
     ],
     notes: notes(ctx, "stock-forecast", data, [
-      ["ESTIMATE", "Every date here is an estimate, not a fact. It assumes the recent sales pace carries on (no season, no promotion, no restock) and ignores stock on its way in. A blank means nothing is projected to run out at that pace, or the SKU isn't selling."],
+      ["ESTIMATE", "Every date here is an estimate, not a fact. It assumes the recent sales pace carries on (no season, no promotion, no restock) and ignores stock on its way in. A blank means nothing is projected to run out at that pace: the SKU isn't selling at it, or its stock would last more than ten years."],
       ["Three paces", "Slower sales uses the lower of the 7-day and 30-day pace, Usual pace the 30-day pace, Faster sales the higher of the two. Days are counted from the day the stock was counted."],
     ]),
   };

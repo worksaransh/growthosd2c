@@ -74,7 +74,9 @@ export type Judgement = { status: StockStatus; cover: number | null; reason: str
 
 /**
  * Where a SKU stands. `pace` is null when the orders for the days measured aren't all imported, so the pace isn't known.
- * Days of cover = what can be sold ÷ units sold a day over the latest 30 days.
+ * Days of cover = what can be sold ÷ units sold a day over the latest 30 days. The limits are compared with the days as they are SHOWN
+ * (a whole number), the same way the alerts compare them, so a SKU listed as "running low" is never one an alert calls fine: 13.6 days
+ * reads as 14, which is not under a limit of 14.
  */
 export function judge(sellableUnits: number | null, pace: Pace | null, thresholds: Thresholds): Judgement {
   if (sellableUnits === null) return { status: "unknown", cover: null, reason: "The stock file doesn't say how many can be sold." };
@@ -82,8 +84,9 @@ export function judge(sellableUnits: number | null, pace: Pace | null, threshold
   if (pace === null) return { status: "unknown", cover: null, reason: "Orders for the latest 30 days aren't all imported, so the sales pace isn't known." };
   if (pace.units30 <= 0) return { status: "dead", cover: null, reason: "Nothing sold in the latest 30 days." };
   const cover = sellableUnits / (pace.units30 / WINDOW_LONG);
-  if (cover < thresholds.lowDays) return { status: "low", cover, reason: null };
-  if (cover > thresholds.overDays) return { status: "excess", cover, reason: null };
+  const shown = Math.round(cover);
+  if (shown < thresholds.lowDays) return { status: "low", cover, reason: null };
+  if (shown > thresholds.overDays) return { status: "excess", cover, reason: null };
   return { status: "healthy", cover, reason: null };
 }
 
@@ -99,7 +102,12 @@ export type Scenario = {
   days: number | null;
   /** The day it runs out (the stock day plus the whole days it lasts); null when nothing is projected to. */
   outOn: string | null;
+  /** Set when it is selling at this pace but the stock would last more than ten years: no date is given (and none is believable). */
+  beyond?: true;
 };
+
+/** Past this many days no date is projected: the pace is a month's sales, and ten years of it is not a forecast. */
+export const MAX_FORECAST_DAYS = 3650;
 
 export const SCENARIO_LABEL: Record<ScenarioName, string> = { slow: "Slower sales", normal: "Usual pace", fast: "Faster sales" };
 
@@ -118,6 +126,7 @@ export function forecast(sellableUnits: number | null, asOf: string, pace: Pace 
     if (sellableUnits <= 0) return { name, perDay: rate > 0 ? rate : null, days: 0, outOn: asOf };
     if (rate <= 0) return { name, perDay: null, days: null, outOn: null };
     const days = sellableUnits / rate;
+    if (days > MAX_FORECAST_DAYS) return { name, perDay: rate, days: null, outOn: null, beyond: true as const };
     return { name, perDay: rate, days, outOn: addDays(asOf, Math.floor(days)) };
   });
 }
@@ -198,7 +207,7 @@ export function assembleSkus({ stock, pace, costs, thresholds }: AssembleInput):
       cover: verdict.cover,
       lastSold: sold?.lastSold ?? null,
       cost,
-      value: cost !== null && units !== null ? Math.round(units * cost * 100) / 100 : null,
+      value: cost !== null && units !== null ? Math.round(Math.max(0, units) * cost * 100) / 100 : null,
       forecast: forecast(totals.sellable, entry.asOf, sold),
     });
   }
@@ -233,10 +242,15 @@ export function sortByUrgency(rows: readonly SkuRow[]): SkuRow[] {
 export type StockSummary = {
   skus: number;
   byStatus: Record<StockStatus, number>;
+  /** Each total is over the SKUs that reported that quantity; a SKU counted below zero adds nothing (see `oversold`). */
   onHand: number;
   sellable: number;
   committed: number;
   incoming: number;
+  /** How many of the stocked SKUs reported each quantity. A total over none of them is "not reported", never zero. */
+  reported: { onHand: number; sellable: number; committed: number; incoming: number };
+  /** Stocked SKUs whose count or availability is below zero (more was sold than counted); they count as zero in the totals, not as a debt against the other SKUs. */
+  oversold: number;
   /** Stock value at cost, over the SKUs that have a cost. */
   value: number;
   /** How many stocked SKUs have a cost (the value counts only those). */
@@ -247,15 +261,33 @@ export type StockSummary = {
 /** The totals the Stock Overview shows, over SKUs that have a stock figure (a SKU with none adds nothing to a quantity). */
 export function summarize(rows: readonly SkuRow[]): StockSummary {
   const byStatus = Object.fromEntries(STATUS_ORDER.map((status) => [status, 0])) as Record<StockStatus, number>;
-  const summary: StockSummary = { skus: rows.length, byStatus, onHand: 0, sellable: 0, committed: 0, incoming: 0, value: 0, valued: 0, stocked: 0 };
+  const summary: StockSummary = {
+    skus: rows.length,
+    byStatus,
+    onHand: 0,
+    sellable: 0,
+    committed: 0,
+    incoming: 0,
+    reported: { onHand: 0, sellable: 0, committed: 0, incoming: 0 },
+    oversold: 0,
+    value: 0,
+    valued: 0,
+    stocked: 0,
+  };
   for (const row of rows) {
     byStatus[row.status] += 1;
     if (row.source === null) continue;
     summary.stocked += 1;
-    summary.onHand += row.onHand ?? 0;
-    summary.sellable += row.sellable ?? 0;
-    summary.committed += row.committed ?? 0;
-    summary.incoming += row.incoming ?? 0;
+    if ((row.onHand ?? 0) < 0 || (row.sellable ?? 0) < 0) summary.oversold += 1;
+    const add = (field: "onHand" | "sellable" | "committed" | "incoming", value: number | null) => {
+      if (value === null) return;
+      summary.reported[field] += 1;
+      summary[field] += Math.max(0, value);
+    };
+    add("onHand", row.onHand);
+    add("sellable", row.sellable);
+    add("committed", row.committed);
+    add("incoming", row.incoming);
     if (row.value !== null) {
       summary.value += row.value;
       summary.valued += 1;

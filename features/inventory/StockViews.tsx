@@ -108,32 +108,40 @@ export function StockOverview({ data }: { data: InventoryData }) {
   const paceTile = (key: string, label: string, count: number): KpiItem =>
     data.paceKnown ? tile(key, label, "integer", count, "calculated", { href: "/inventory/stock-alerts" }) : tile(key, label, "integer", null, "missing", { reason: "Needs imported orders to know how fast each SKU sells", href: "/inventory/stock-alerts" });
 
+  // A quantity no SKU in the file reports is "not reported", never a total of zero.
+  const reportedTile = (key: string, label: string, total: number, reported: number, status: KpiItem["status"]): KpiItem =>
+    reported === 0 ? tile(key, label, "integer", null, "missing", { reason: "The stock file doesn't report this" }) : tile(key, label, "integer", total, status);
+
   const tiles: KpiItem[] = [
     tile("skus", "SKUs counted", "integer", summary.stocked, "actual"),
-    tile("on_hand", "Units on hand", "integer", summary.onHand, "actual"),
-    tile("sellable", "Units available to sell", "integer", summary.sellable, "calculated"),
-    tile("committed", "Held for orders", "integer", summary.committed, "actual"),
-    tile("incoming", "On the way in", "integer", summary.incoming, "actual"),
-    tile("value", "Stock value at cost", "inr", summary.valued === 0 ? null : summary.value, valueStatus, { reason: "No SKU has a cost in Cost Master yet", href: "/profitability/cost-master" }),
+    reportedTile("on_hand", "Units on hand", summary.onHand, summary.reported.onHand, "actual"),
+    reportedTile("sellable", "Units available to sell", summary.sellable, summary.reported.sellable, "calculated"),
+    reportedTile("committed", "Held for orders", summary.committed, summary.reported.committed, "actual"),
+    reportedTile("incoming", "On the way in", summary.incoming, summary.reported.incoming, "actual"),
+    // What stock is worth at cost is shown to people who may see product costs (Profitability), and to nobody else.
+    ...(data.costsShown ? [tile("value", "Stock value at cost", "inr", summary.valued === 0 ? null : summary.value, valueStatus, { reason: "No SKU has a cost in Cost Master yet", href: "/profitability/cost-master" })] : []),
     tile("out", "Out of stock", "integer", summary.byStatus.out, "calculated", { href: "/inventory/stock-alerts" }),
     paceTile("low", "Running low", summary.byStatus.low),
   ];
 
-  // By place: what each warehouse holds, from the SKUs' own rows.
-  const places = new Map<string, { skus: number; onHand: number; sellable: number }>();
+  // By place: what each warehouse holds, from the SKUs' own rows. A SKU counted below zero adds nothing, as in the totals above, and a
+  // quantity no SKU there reports stays "not reported".
+  const places = new Map<string, { skus: number; onHand: number | null; sellable: number | null }>();
   for (const row of stocked) {
     for (const place of row.locations) {
       const name = place.location === "" ? "(no place named)" : place.location;
-      const entry = places.get(name) ?? { skus: 0, onHand: 0, sellable: 0 };
+      const entry = places.get(name) ?? { skus: 0, onHand: null, sellable: null };
       entry.skus += 1;
-      entry.onHand += place.onHand ?? 0;
-      entry.sellable += place.sellable ?? 0;
+      if (place.onHand !== null) entry.onHand = (entry.onHand ?? 0) + Math.max(0, place.onHand);
+      if (place.sellable !== null) entry.sellable = (entry.sellable ?? 0) + Math.max(0, place.sellable);
       places.set(name, entry);
     }
   }
-  const placeRows = [...places.entries()].map(([name, entry]) => ({ name, ...entry })).sort((a, b) => b.onHand - a.onHand || a.name.localeCompare(b.name));
+  const placeRows = [...places.entries()].map(([name, entry]) => ({ name, ...entry })).sort((a, b) => (b.onHand ?? -1) - (a.onHand ?? -1) || a.name.localeCompare(b.name));
 
-  const ordered = [...stocked].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || (a.skuKey < b.skuKey ? -1 : 1));
+  // Most valuable first for people who see costs; otherwise the most units first.
+  const size = (row: SkuRow) => (data.costsShown ? row.value : (row.onHand ?? row.sellable)) ?? -1;
+  const ordered = [...stocked].sort((a, b) => size(b) - size(a) || (a.skuKey < b.skuKey ? -1 : 1));
   const SHOWN = 300;
   const columns: Column<SkuRow>[] = [
     { key: "sku", header: "SKU", render: nameCell },
@@ -142,14 +150,24 @@ export function StockOverview({ data }: { data: InventoryData }) {
     { key: "committed", header: "Held for orders", align: "right", hideOnNarrow: true, render: (row) => units(row.committed) },
     { key: "incoming", header: "On the way in", align: "right", hideOnNarrow: true, render: (row) => units(row.incoming) },
     { key: "where", header: "Where", hideOnNarrow: true, render: (row) => <span className="block max-w-64 whitespace-normal text-xs text-ink-2">{row.locations.filter((place) => place.location !== "").map((place) => `${place.location} ${units(place.onHand ?? place.sellable)}`).join(" · ") || DASH}</span> },
-    { key: "cost", header: "Cost each", align: "right", hideOnNarrow: true, render: (row) => (row.cost === null ? DASH : formatInr(row.cost)) },
-    { key: "value", header: "Value at cost", align: "right", render: (row) => (row.value === null ? DASH : formatInr(row.value)) },
+    ...(data.costsShown
+      ? ([
+          { key: "cost", header: "Cost each", align: "right", hideOnNarrow: true, render: (row) => (row.cost === null ? DASH : formatInr(row.cost)) },
+          { key: "value", header: "Value at cost", align: "right", render: (row) => (row.value === null ? DASH : formatInr(row.value)) },
+        ] satisfies Column<SkuRow>[])
+      : []),
   ];
 
   return (
     <>
       <KpiGrid items={tiles} compareLabel="" comparable={false} />
-      {summary.stocked > 0 && summary.valued < summary.stocked && (
+      {summary.oversold > 0 && (
+        <Notice tone="info" title={`${formatInteger(summary.oversold)} ${summary.oversold === 1 ? "SKU is" : "SKUs are"} counted below zero`}>
+          More was sold than was counted. {summary.oversold === 1 ? "It counts" : "They count"} as zero in the totals above, not as a debt against the other SKUs; the SKU&apos;s own row shows the
+          figure as the file wrote it.
+        </Notice>
+      )}
+      {data.costsShown && summary.stocked > 0 && summary.valued < summary.stocked && (
         <Notice tone="warning" title={`Stock value covers ${formatInteger(summary.valued)} of ${formatInteger(summary.stocked)} SKUs`}>
           {summary.valued === 0 ? "No SKU has a cost in Cost Master, so no value is shown." : "The rest have no cost in Cost Master and aren't valued (they are not counted as free)."}{" "}
           <Link href="/profitability/cost-master" className="underline underline-offset-2">
@@ -171,8 +189,8 @@ export function StockOverview({ data }: { data: InventoryData }) {
             columns={[
               { key: "name", header: "Warehouse", render: (row) => <span className="font-medium">{row.name}</span> },
               { key: "skus", header: "SKUs", align: "right", render: (row) => formatInteger(row.skus) },
-              { key: "onHand", header: "On hand", align: "right", render: (row) => formatInteger(row.onHand) },
-              { key: "sellable", header: "Available", align: "right", render: (row) => formatInteger(row.sellable) },
+              { key: "onHand", header: "On hand", align: "right", render: (row) => units(row.onHand) },
+              { key: "sellable", header: "Available", align: "right", render: (row) => units(row.sellable) },
             ]}
           />
         </section>
@@ -183,11 +201,11 @@ export function StockOverview({ data }: { data: InventoryData }) {
           Every SKU in the count
         </h2>
         <DataTable caption="Stock by SKU" rows={ordered.slice(0, SHOWN)} rowKey={rowKey} columns={columns} empty="No SKU is listed in the count." />
-        {ordered.length > SHOWN && <p className="text-xs text-muted">The {formatInteger(SHOWN)} most valuable of {formatInteger(ordered.length)} SKUs are shown; the Export has them all.</p>}
+        {ordered.length > SHOWN && <p className="text-xs text-muted">The {formatInteger(SHOWN)} {data.costsShown ? "most valuable" : "largest"} of {formatInteger(ordered.length)} SKUs are shown; the Export has them all.</p>}
         <p className="text-xs text-muted">A dash is &ldquo;not reported&rdquo;, never zero. A plus after Available means a warehouse doesn&apos;t say how many it can sell, so the total may be short.</p>
       </section>
 
-      <Definitions terms={[0, 1, 2, 3]} />
+      <Definitions terms={data.costsShown ? [0, 1, 2, 3] : [0, 1, 2]} />
     </>
   );
 }
@@ -240,14 +258,14 @@ export function SkuAnalysis({ data }: { data: InventoryData }) {
 // ── Stock Alerts ───────────────────────────────────────────────────────────────────────────────
 
 /** A short list of the SKUs in one situation, each saying what it needs to be judged so. */
-function SkuList({ title, intro, rows, empty, show }: { title: string; intro: string; rows: SkuRow[]; empty: string; show: "low" | "excess" | "dead" | "nostock" }) {
+function SkuList({ title, intro, rows, empty, show, costs }: { title: string; intro: string; rows: SkuRow[]; empty: string; show: "low" | "excess" | "dead" | "nostock"; costs: boolean }) {
   const columns: Column<SkuRow>[] = [
     { key: "sku", header: "SKU", render: nameCell },
     { key: "status", header: "Where it stands", render: (row) => <StockStatusBadge status={row.status} /> },
     { key: "sellable", header: "Available", align: "right", render: (row) => units(row.sellable) },
     ...(show === "low" || show === "excess" ? [{ key: "cover", header: "Days of cover", align: "right", render: (row: SkuRow) => days(row.cover) } as Column<SkuRow>, { key: "perDay", header: "Sold a day", align: "right", hideOnNarrow: true, render: (row: SkuRow) => perDay(row.velocity30) } as Column<SkuRow>] : []),
     ...(show === "low" ? [{ key: "incoming", header: "On the way in", align: "right", hideOnNarrow: true, render: (row: SkuRow) => units(row.incoming) } as Column<SkuRow>] : []),
-    ...(show === "excess" || show === "dead" ? [{ key: "value", header: "Value at cost", align: "right", render: (row: SkuRow) => (row.value === null ? DASH : formatInr(row.value)) } as Column<SkuRow>] : []),
+    ...(costs && (show === "excess" || show === "dead") ? [{ key: "value", header: "Value at cost", align: "right", render: (row: SkuRow) => (row.value === null ? DASH : formatInr(row.value)) } as Column<SkuRow>] : []),
     ...(show === "nostock" ? [{ key: "units30", header: "Sold, 30 days", align: "right", render: (row: SkuRow) => units(row.units30) } as Column<SkuRow>, { key: "lastSold", header: "Last sold", hideOnNarrow: true, render: (row: SkuRow) => (row.lastSold ? formatDate(row.lastSold) : DASH) } as Column<SkuRow>] : []),
   ];
   return (
@@ -276,6 +294,7 @@ export function StockAlertLists({ data }: { data: InventoryData }) {
         rows={judged ? by("out", "low") : by("out")}
         empty="Nothing is out of stock or running low."
         show="low"
+        costs={data.costsShown}
       />
       <SkuList
         title="Too much stock"
@@ -283,9 +302,10 @@ export function StockAlertLists({ data }: { data: InventoryData }) {
         rows={by("excess")}
         empty={judged ? "No SKU has more stock than the high limit." : "Not known until orders are imported."}
         show="excess"
+        costs={data.costsShown}
       />
-      <SkuList title="Stock that isn't selling" intro="In stock, and nothing sold in the latest 30 days." rows={by("dead")} empty={judged ? "Everything in stock has sold in the latest 30 days." : "Not known until orders are imported."} show="dead" />
-      <SkuList title="Sold, but not in the count" intro="Sold in the latest 30 days and listed in no stock file, so there is no figure to judge. Import a count that includes them." rows={by("no_stock_figure")} empty="Every SKU that sold is in the count." show="nostock" />
+      <SkuList title="Stock that isn't selling" intro="In stock, and nothing sold in the latest 30 days." rows={by("dead")} empty={judged ? "Everything in stock has sold in the latest 30 days." : "Not known until orders are imported."} show="dead" costs={data.costsShown} />
+      <SkuList title="Sold, but not in the count" intro="Sold in the latest 30 days and listed in no stock file, so there is no figure to judge. Import a count that includes them." rows={by("no_stock_figure")} empty="Every SKU that sold is in the count." show="nostock" costs={data.costsShown} />
     </>
   );
 }
@@ -299,6 +319,7 @@ export function Forecast({ data }: { data: InventoryData }) {
   const scenario = (row: SkuRow, name: ScenarioName) => row.forecast.find((entry) => entry.name === name)!;
   const cell = (row: SkuRow, name: ScenarioName) => {
     const entry = scenario(row, name);
+    if (entry.beyond) return <span className="text-ink-2">More than 10 years</span>;
     if (entry.outOn === null) return <span className="text-ink-2">Not at this pace</span>;
     return (
       <span className="block whitespace-nowrap">
@@ -333,7 +354,7 @@ export function Forecast({ data }: { data: InventoryData }) {
             When each SKU may run out, soonest first
           </h2>
           <DataTable caption="Projected stockout dates (estimates)" rows={ordered.slice(0, 500)} rowKey={rowKey} columns={columns} empty="No SKU is both counted and selling." />
-          <p className="text-xs text-muted">&ldquo;Not at this pace&rdquo; means nothing is projected to run out because the SKU isn&apos;t selling at that pace. Slower sales uses the lower of the 7-day and 30-day pace, faster sales the higher.</p>
+          <p className="text-xs text-muted">&ldquo;Not at this pace&rdquo; means nothing is projected to run out because the SKU isn&apos;t selling at that pace; &ldquo;More than 10 years&rdquo; means it is selling so slowly that no date is worth giving. Slower sales uses the lower of the 7-day and 30-day pace, faster sales the higher.</p>
         </section>
       )}
       <Definitions terms={[4, 5, 7]} />

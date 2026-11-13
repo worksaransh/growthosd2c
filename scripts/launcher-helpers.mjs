@@ -106,11 +106,13 @@ export function accepts(host, port, timeoutMs = 1500) {
 /**
  * Asks the app whether it is up and can reach its database. (Plain http rather than fetch: it leaves no connection pool behind
  * for the launcher to wait on, or trip over, when it exits.)
+ * @param {number} port
+ * @param {number} [timeoutMs] how long to wait for the answer
  * @returns {Promise<{ reachable: boolean, ok: boolean, mode?: string }>}
  */
-export function askHealth(port) {
+export function askHealth(port, timeoutMs = 3000) {
   return new Promise((resolve) => {
-    const request = http.get(healthUrl(port), { agent: false, timeout: 3000, headers: { Connection: "close" } }, (response) => {
+    const request = http.get(healthUrl(port), { agent: false, timeout: timeoutMs, headers: { Connection: "close" } }, (response) => {
       let body = "";
       response.setEncoding("utf8");
       response.on("data", (chunk) => (body += chunk));

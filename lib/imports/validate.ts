@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { todayInTimezone } from "@/lib/date-range";
 import { parseDateTimeCell } from "./date-time";
 import type {
   ColumnMap,
@@ -89,6 +90,9 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
     };
   });
 
+  // Read once, so every row of one file is judged against the same day.
+  const info = { today: todayInTimezone(ctx.timeZone) };
+
   return (cells) => {
     if (cells.every(isBlank)) return { kind: "blank" };
     if (looksLikeSummaryRow(cells)) return { kind: "summary" };
@@ -119,7 +123,7 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
         issues.push({ code: "negative_value", severity: "warning", field: field.key, message: `${field.label} is negative`, value: raw.trim().slice(0, 80) });
       }
     }
-    if (ctx.def?.checkRecord) issues.push(...ctx.def.checkRecord(record));
+    if (ctx.def?.checkRecord) issues.push(...ctx.def.checkRecord(record, info));
     return { kind: "row", record, issues };
   };
 }

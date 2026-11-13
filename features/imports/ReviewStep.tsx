@@ -21,6 +21,12 @@ const ISSUE_TITLE: Record<string, string> = {
   negative_value: "Negative value",
   summary_row: "Totals rows skipped",
   duplicate_row: "Duplicate rows",
+  // Stock files
+  future_stock_date: "Dated after today",
+  mangled_sku: "SKU damaged by Excel",
+  bad_quantity: "Not a whole number of units",
+  negative_stock: "Quantity below zero",
+  no_quantity: "No quantity on the row",
 };
 
 function issueTitle(issue: SummaryIssue, fieldLabel: string | undefined): string {

@@ -35,7 +35,13 @@ describe("reading a quantity", () => {
     expect(parseQuantity({ date: "2026-10-31" }).kind).toBe("invalid");
     expect(parseQuantity(true).kind).toBe("invalid");
     expect(parseQuantity("3000000000").kind).toBe("invalid");
-    expect(parseQuantity(2_000_000_000)).toEqual({ kind: "number", value: 2_000_000_000 });
+  });
+
+  it("takes up to a hundred million units, and refuses anything bigger as a barcode or a phone number in the wrong column", () => {
+    expect(parseQuantity(100_000_000)).toEqual({ kind: "number", value: 100_000_000 });
+    expect(parseQuantity("100,000,000")).toEqual({ kind: "number", value: 100_000_000 });
+    expect(parseQuantity(-100_000_000)).toEqual({ kind: "number", value: -100_000_000 });
+    for (const big of [100_000_001, "100000001", "8901234567890", "9876543210", 1_200_000_000, -100_000_001]) expect(parseQuantity(big).kind, String(big)).toBe("invalid");
   });
 });
 
@@ -122,6 +128,18 @@ describe("checking a stock row", () => {
     // A row that is wrong already doesn't also say it is empty.
     expect(checkStockRow({ sku: "PEN-1", available: "abc" }).map((issue) => issue.code)).toEqual(["bad_quantity"]);
   });
+
+  it("refuses a count dated after today, which would hide every real count after it; today and earlier are fine", () => {
+    const today = { today: "2026-11-12" };
+    const issues = checkStockRow({ sku: "PEN-1", available: "5", as_of: { date: "2026-12-11" } }, today);
+    expect(issues.map((issue) => [issue.code, issue.severity, issue.field, issue.value])).toEqual([["future_stock_date", "error", "as_of", "2026-12-11"]]);
+    expect(issues[0].message).toMatch(/after today/);
+    expect(checkStockRow({ sku: "PEN-1", available: "5", as_of: { date: "2026-11-13" } }, today).map((issue) => issue.code)).toEqual(["future_stock_date"]);
+    expect(checkStockRow({ sku: "PEN-1", available: "5", as_of: { date: "2026-11-12" } }, today)).toEqual([]);
+    expect(checkStockRow({ sku: "PEN-1", available: "5", as_of: { date: "2026-10-31" } }, today)).toEqual([]);
+    // A file with no date column has nothing to check.
+    expect(checkStockRow({ sku: "PEN-1", available: "5", as_of: null }, today)).toEqual([]);
+  });
 });
 
 describe("turning rows into stock to load", () => {
@@ -143,6 +161,17 @@ describe("turning rows into stock to load", () => {
       { sku: "0042", skuKey: "0042", title: null, location: "Mumbai Warehouse", onHand: 7, available: null, committed: null, incoming: null, unavailable: null, asOf: "2026-10-31", firstRow: 3 },
       { sku: "NB-1", skuKey: "nb-1", title: null, location: "", onHand: null, available: -3, committed: null, incoming: null, unavailable: null, asOf: TODAY, firstRow: 4 },
     ]);
+  });
+
+  it("leaves out a row dated after today and says why, so it can never become the latest count", () => {
+    const { drafts, problems } = buildStockDrafts(
+      [row(2, { sku: "A-1", available: "5", as_of: { date: "2026-12-11" } }), row(3, { sku: "A-2", available: "6", as_of: { date: TODAY } }), row(4, { sku: "A-3", available: "7" })],
+      TODAY,
+    );
+    expect(drafts.map((draft) => [draft.sku, draft.asOf])).toEqual([["A-2", TODAY], ["A-3", TODAY]]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ row: 2 });
+    expect(problems[0].message).toMatch(/2026-12-11.*after today/);
   });
 
   it("leaves out rows that name no SKU or say nothing about stock, and counts the latter", () => {

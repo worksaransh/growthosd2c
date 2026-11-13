@@ -165,6 +165,19 @@ same unified model first.
   (README, "Run it anytime"). Decisions made without asking: the launcher runs the finished build, not `npm run dev`; it listens on this computer only;
   a copy of the data is saved before any database update; start-up with Windows is opt-in. A password pasted in chat or shown in a screenshot is not
   used as the app's password: pick your own after signing in (account menu → Change password) so it never passes through chat.
+- **2026-11-13 (later the same day)** — Two more asks, **answered but not built**, waiting for the owner's go-ahead and order:
+  1. *"Everything will set up by API, is this possible, real time data manage."* Possible, and it is the Phase 2 the schema was designed for: the
+     importers already write one normalized model, so an API connector is a second way in to the same tables. Per source: **Shopify** Admin API plus
+     webhooks (orders, refunds, products, inventory; seconds behind the store); **Meta** Marketing API and **Google Ads** API (insights pulled every hour
+     or so; the platforms themselves restate recent days, so "live" ad figures are always provisional); **PayU** settlement and transaction APIs (payouts
+     are daily by nature); **Prozo** only if Prozo gives this account API or webhook access (to be confirmed with them). Each needs credentials that only
+     the account owner can create (a Shopify custom app token, a Meta system-user token, a Google Ads developer token and OAuth consent, PayU key and
+     salt, a Prozo key). They would be typed into Settings → Integrations and stored encrypted, never sent in chat. File import stays as the fallback and
+     for history. Not built: nothing calls any API today, and Settings → Integrations says so.
+  2. *"This project have option of multiple brand manage individual."* Half there: every record already belongs to one business (its own `business_id`, or
+     its parent's), the screens and downloads read one business at a time, and the database tests run several businesses side by side. Missing: a person belongs to exactly one business, and there is no
+     screen to add a brand or switch between brands. Building it means a membership table (a person's roles per brand), an active-brand switcher, and
+     "Add a brand" for Owners. Open question for the owner: one sign-in that switches between brands (recommended), or separate sign-ins per brand.
 
 - **2026-11-12 (later)** — **PayU importers and the Payments screens are done** (Transactions, Payment Success, Refunds,
   Gateway Fees; exports; sample files). Decisions made without asking: a payment counts on the day it was made, a refund on

@@ -471,6 +471,32 @@ describe("alerts, against the imported sample data", () => {
       expect(keys).toEqual(expect.arrayContaining(["payment_success_min_pct|", "rto_rate_max_pct|", "mer_min|"]));
     }, 300_000);
 
+    it("more checks at once than the database has connections still finish, and the rest of the app keeps answering meanwhile", async () => {
+      // The pool holds 10 connections. Twenty checks that each held one while waiting their turn would leave none to measure with, and
+      // every query in the app would hang until the transactions timed out.
+      const started = Date.now();
+      const checks = Promise.all(Array.from({ length: 20 }, () => evaluateAlerts(tenant.businessId, NOW)));
+      // Something else in the app, asked while they run, is answered long before they are all done.
+      const answered = await Promise.race([
+        db.user.count({ where: { businessId: tenant.businessId } }).then(() => "answered" as const),
+        new Promise<"stuck">((resolve) => setTimeout(() => resolve("stuck"), 20_000)),
+      ]);
+      expect(answered).toBe("answered");
+      const runs = await checks;
+      expect(runs).toHaveLength(20);
+      expect(Date.now() - started).toBeLessThan(150_000);
+      // They changed nothing: the alerts were already open as they should be.
+      expect(runs.reduce((sum, run) => sum + run.changes, 0)).toBe(0);
+      const open = await db.alert.findMany({ where: { businessId: tenant.businessId, resolvedAt: null }, select: { type: true, entityRef: true } });
+      const keys = open.map((alert) => `${alert.type}|${alert.entityRef ?? ""}`);
+      expect(new Set(keys).size).toBe(keys.length);
+    }, 300_000);
+
+    it("a check that fails doesn't hold up the checks behind it", async () => {
+      const results = await Promise.allSettled([evaluateAlerts("no-such-business", NOW), evaluateAlerts(tenant.businessId, NOW), evaluateAlerts("no-such-business", NOW), evaluateAlerts(tenant.businessId, NOW)]);
+      expect(results.map((result) => result.status)).toEqual(["rejected", "fulfilled", "rejected", "fulfilled"]);
+    }, 300_000);
+
     it("the database itself refuses a second open alert for the same thing", async () => {
       const [existing] = await db.alert.findMany({ where: { businessId: tenant.businessId, resolvedAt: null, type: "rto_rate_max_pct" } });
       await expect(db.alert.create({ data: { businessId: tenant.businessId, type: "rto_rate_max_pct", severity: "warning", message: "duplicate", entityRef: existing.entityRef } })).rejects.toThrow();

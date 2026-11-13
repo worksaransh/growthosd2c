@@ -391,6 +391,8 @@ Source: `lib/inventory/analysis.ts` (every rule below, pure), `lib/inventory/dat
 for each variant and location; a variant the store doesn't count is written "not stocked" and is left out (it says nothing about stock). Prozo's stock report is read from its best-guess column
 names; the mapping step lets you match them. A file with no date column is dated the day it was imported (in the business's time zone); a later file never overwrites an earlier day, so history is
 kept; a second file for the same day replaces that day's figures (and a rollback puts them back exactly). A quantity a file doesn't carry is "not reported" (blank), never zero.
+A count dated after today is refused when the file is checked (it would become "the latest count" and hide every real one after it; the usual cause is a day and month read the wrong way round),
+and a quantity above 100,000,000 is refused as a barcode or phone number in the wrong column. A file with no date column gets one day for the whole import, even if it loads across midnight.
 
 **Which count the screens use.** Only one: the source whose latest count is most recent (Prozo's, the warehouse's own count, when both are from the same day). Shopify's and Prozo's are never
 added together, and the other is named on the screen as older and not used.
@@ -398,17 +400,20 @@ added together, and the other is named on the screen as older and not used.
 | Figure | Rule |
 |---|---|
 | Available | The file's Available, or when it gives none, on hand − committed − unavailable. Summed over a SKU's warehouses; a total is marked short when some warehouse doesn't say |
-| Stock value at cost | Units on hand (or available, when on hand isn't given) × the cost per unit in Cost Master today, for SKUs that have a cost; the screen says how many do |
+| The totals (Stock Overview) | Each total is over the SKUs that report that quantity; when none does, the tile says "not reported", never 0. A SKU counted below zero adds nothing to a total (it is not a debt against the other SKUs); the screen says how many there are, and the SKU's own row shows the figure as written |
+| Stock value at cost | Units on hand (or available, when on hand isn't given; never less than zero) × the cost per unit in Cost Master today, for SKUs that have a cost; the screen says how many do. **Only for people who may see product costs** (`view.profitability`): for anyone else the costs are not loaded at all, and the tile, the columns and the cost columns of the downloads and the Inventory report are absent |
 | Sales pace | Units sold on orders that stood in the latest 7 and 30 days the imported orders cover (ending on the last day they reach, not today). If any of the 30 days has no imported orders the pace is unknown and no SKU is judged |
 | Days of cover | Available ÷ (units sold in 30 days ÷ 30). 0 for a SKU that sells and is out of stock; none for a SKU that sold nothing |
 | Where a SKU stands | Out of stock (available ≤ 0); Running low (cover < low limit); Too much (cover > high limit); Healthy; No sales (stock, nothing sold in 30 days); Can't tell (no quantity, or pace unknown); No stock figure (it sold and no stock file lists it) |
-| The limits | 14 and 90 days sort the SKUs until the business sets its own on Stock Alerts; only a limit the business sets raises an alert. Cover exactly on a limit is not past it |
-| Projected stockout | Days = available ÷ units a day; the date is the day the stock was counted plus the whole days it lasts. Three paces: the lower of the 7- and 30-day pace, the 30-day pace, the higher of the two. **An estimate**: it assumes the recent pace carries on (no season, no promotion, no restock) and ignores incoming stock |
+| The limits | 14 and 90 days sort the SKUs until the business sets its own on Stock Alerts; only a limit the business sets raises an alert. Cover is compared as it is shown (rounded to a whole day), exactly as the alert compares it, so the Stock Alerts list and the alert can't disagree; cover showing exactly a limit is not past it |
+| Projected stockout | Days = available ÷ units a day; the date is the day the stock was counted plus the whole days it lasts. Three paces: the lower of the 7- and 30-day pace, the 30-day pace, the higher of the two. **An estimate**: it assumes the recent pace carries on (no season, no promotion, no restock) and ignores incoming stock. Stock that would last more than ten years (3,650 days) at a pace gets no date ("More than 10 years") |
 
 **How these are verified.** `npm run test:db` pushes the two sample stock files through the real import pipeline (created / updated / skipped rows, a "not stocked" row, bad quantities, a damaged SKU, a
 second file on the same day, an earlier day kept, rollback exact), then works every SKU's stock over its warehouses, sales pace, cover, status, value and projected dates out one SKU at a time from the generated
 orders and compares them with what the screens read; it checks the two-source choice, a business with no orders, the limits, the two stock alerts, and the three downloads and the Inventory report (workbook
-formulas included). A browser run imported both files through the wizard and checked every screen against the files and the database.
+formulas included). A browser run imported both files through the wizard and checked every screen against the files and the database. After the 2026-11-13 review the tests also cover: a count dated after
+today; costs absent from the loader, each download and the report for Operations, Warehouse and a custom role without Profitability (and present for Analyst); the totals' "reported" counts and oversold
+SKUs; stock lasting more than ten years; and the judge agreeing with the alerts' comparison at every tenth of a day around three sets of limits.
 
 ## Alerts (exact rules)
 
@@ -457,6 +462,11 @@ Alerts). A person sees, counts and downloads only the alerts their role allows, 
 the wrong side and checks the exact wording; keeps, rewords, closes and reopens alerts; rolls the ad files back and checks the open MER alert is left alone;
 checks who sees which alert, the downloads, and six checks at once opening each alert once. A browser run did the same through the screen.
 
+**Checks take turns.** In one program (the web app, or the worker) only one check runs at a time; the others wait in a line holding no database connection. A check holds one
+connection for its whole transaction and needs more to measure with, so twenty started together used to be able to take every connection in the pool and stall every query in
+the app. Between programs the advisory lock still makes them take turns. Tested: twenty checks at once finish, another query is answered meanwhile, and a check that fails
+doesn't hold up the ones behind it. Both stock rules read one load of the inventory per check.
+
 ## Reports (exact rules)
 
 Source: `lib/reports/catalog.ts` (which report holds which sheets), `build.ts` (the workbook and its notes), `app/api/reports/[id]` (the download).
@@ -484,7 +494,9 @@ sheet of a report is not offered it and is refused if it asks (403). A report ne
 **Missing data is said, not hidden.** For each kind of file the report stands on (Shopify orders, ad reports, Prozo shipments, PayU payments) the About sheet says the
 days it was imported for and whether that covers every day chosen; if it doesn't, it names the days with nothing and says the figures are partial; if nothing was ever
 imported it says so. The Reports screen shows the same, for the dates chosen, beside each report. A sheet over the workbook's row limit is left out with the reason and
-where its CSV is. Downloads are in the activity log ("Downloaded the Daily business report for 2026-10-01 to 2026-10-31 (3 sheets)"), and a download of sample data
+where its CSV is. The **Inventory report** is the exception to "the days chosen": a stock count has no period, and sales pace is measured over the latest 30 days the orders
+cover whatever dates are chosen, so its notes say when the stock was counted and which days the pace was measured over (or why it isn't known), rather than judging the orders
+against dates its sheets don't use. Its cost columns are there only for someone who may see profitability. Downloads are in the activity log ("Downloaded the Daily business report for 2026-10-01 to 2026-10-31 (3 sheets)"), and a download of sample data
 carries `SAMPLE-` in its file name and says so on its About sheet.
 
 **How these are verified.** `npm run test:db` builds every report from the sample files imported through the real pipeline, checks each workbook's formulas all

@@ -4,7 +4,7 @@
 // the screen itself labels Partial or Missing is reported as such, and the check leaves it alone.
 import type { MetricsContext } from "@/lib/dashboard/context";
 import { loadBlended } from "@/lib/dashboard/marketing-data";
-import { loadInventory } from "@/lib/inventory/data";
+import { loadInventory, type InventoryData } from "@/lib/inventory/data";
 import { loadShipments } from "@/lib/dashboard/operations-data";
 import { loadPayments } from "@/lib/dashboard/payments-data";
 import { loadProfit } from "@/lib/dashboard/profit-data";
@@ -120,6 +120,9 @@ export function windowsOf(coverage: NonNullable<ImportCoverage>, days: number): 
 export async function measureRules(businessId: string, timeZone: string, today: string): Promise<Map<RuleKey, Measured[]>> {
   const coverages = await readCoverages(businessId, timeZone);
   const loads = new Map<string, Promise<Tiles>>();
+  // Both stock rules read the same inventory: load it once per check. (Costs are never part of an alert, so none are loaded.)
+  let inventory: Promise<InventoryData> | null = null;
+  const inventoryOnce = () => (inventory ??= loadInventory(businessId, timeZone));
 
   const tilesFor = (def: RuleDef, window: DateRange, compare: DateRange): Promise<Tiles> => {
     const key = `${def.source}|${window.from}|${window.to}`;
@@ -143,7 +146,7 @@ export async function measureRules(businessId: string, timeZone: string, today: 
 
   async function measure(def: RuleDef): Promise<Measured[]> {
     if (def.source === "freshness") return freshness(coverages, today);
-    if (def.source === "inventory") return stockCover(def, businessId, timeZone);
+    if (def.source === "inventory") return stockCover(def, await inventoryOnce());
     const coverage = coverageFor(def, coverages);
     if (!coverage) return [NONE(noCoverageReason(def, coverages))];
     const { window, compare } = windowsOf(coverage, def.days);
@@ -180,8 +183,7 @@ function freshness(c: Coverages, today: string): Measured[] {
  * loader the Inventory screens use. A SKU that sells and is out of stock has 0 days of cover (it is the lowest there is); one with stock
  * and no sales has no cover to speak of and is not part of either figure.
  */
-async function stockCover(def: RuleDef, businessId: string, timeZone: string): Promise<Measured[]> {
-  const data = await loadInventory(businessId, timeZone);
+function stockCover(def: RuleDef, data: InventoryData): Measured[] {
   const window = data.paceWindow;
   const gone = (reason: string): Measured[] => [{ entity: null, value: null, previous: null, status: "missing", reason, window, compare: null }];
   if (!data.stock) return gone("No stock file has been imported yet.");
@@ -191,6 +193,6 @@ async function stockCover(def: RuleDef, businessId: string, timeZone: string): P
     .filter((row) => row.cover !== null && (row.status === "out" ? (row.units30 ?? 0) > 0 : row.status === "low" || row.status === "healthy" || row.status === "excess"))
     .map((row) => ({ label: row.sku, value: row.cover as number }));
   if (covers.length === 0) return gone("No SKU that is in stock has sold in the latest 30 days, so there is no stock cover to measure.");
-  const items = (def.bound === "below" ? covers.sort((a, b) => a.value - b.value) : covers.sort((a, b) => b.value - a.value)).slice(0, 200);
+  const items = (def.bound === "below" ? [...covers].sort((a, b) => a.value - b.value) : [...covers].sort((a, b) => b.value - a.value)).slice(0, 200);
   return [{ entity: null, value: items[0].value, previous: null, items, status: "calculated", reason: null, window, compare: null }];
 }

@@ -81,7 +81,24 @@ export async function lockAlerts(tx: Prisma.TransactionClient, businessId: strin
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`alerts:${businessId}`}, 0))`;
 }
 
-export async function evaluateAlerts(businessId: string, now: Date = new Date()): Promise<Evaluation> {
+/**
+ * Checks run one at a time in this process. A check holds one database connection for its whole transaction (first while it waits its turn
+ * for the lock, then while it measures), and measuring needs more connections from the same pool. Ten checks started together (several
+ * people opening Alerts as an import finishes) would each hold a connection while waiting, leave none for the one check that has the lock,
+ * and stall every query in the app until the transactions timed out. In a line, a waiting check holds nothing.
+ */
+let line: Promise<unknown> = Promise.resolve();
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const mine = line.then(run, run);
+  line = mine.catch(() => undefined);
+  return mine;
+}
+
+export function evaluateAlerts(businessId: string, now: Date = new Date()): Promise<Evaluation> {
+  return inTurn(() => evaluateNow(businessId, now));
+}
+
+async function evaluateNow(businessId: string, now: Date): Promise<Evaluation> {
   return db.$transaction(
     async (tx) => {
       await lockAlerts(tx, businessId);

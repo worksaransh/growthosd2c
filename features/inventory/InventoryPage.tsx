@@ -79,7 +79,8 @@ function CountNotice({ data }: { data: InventoryData }) {
 export async function InventoryPage({ path, searchParams, exportIds, render }: Props) {
   const ctx = await dashboardContext(path, searchParams);
   if (!ctx) return <AccessDenied />;
-  const data = await loadInventory(ctx.user.businessId, ctx.timeZone);
+  // What a product costs is shown only to people who may see profitability: for everyone else the costs are never loaded.
+  const data = await loadInventory(ctx.user.businessId, ctx.timeZone, new Date(), { withCosts: ctx.granted.has("view.profitability") });
   const appModule = findModule(path)!;
   const header = (
     <PageHeader

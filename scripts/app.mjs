@@ -37,6 +37,19 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
 
 const HOST = "127.0.0.1"; // this computer only
+// The development server (`npm run dev`) builds a page the first time it is asked for it, which can take most of a minute.
+const SLOW_ANSWER_MS = 60_000;
+
+/**
+ * Whether the app is up. A quick question first; if nothing answers in time but something IS listening on the port, it is asked once more
+ * with patience, so a development server still building its answer isn't mistaken for another program.
+ */
+async function appHealth(port) {
+  const quick = await askHealth(port);
+  if (quick.ok || !(quick.reachable || (await accepts(HOST, port)))) return { ...quick, portBusy: false };
+  const patient = await askHealth(port, SLOW_ANSWER_MS);
+  return { ...patient, portBusy: !patient.ok };
+}
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const WAIT_FOR_APP_MS = 120_000;
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
@@ -230,11 +243,11 @@ async function start() {
   await ensureDatabase();
 
   say("2. App");
-  const health = await askHealth(port);
+  const health = await appHealth(port);
   if (health.ok) {
     say(`  [ok] already running${health.mode === "development" ? " (development mode)" : ""}`);
   } else {
-    if (health.reachable || (await accepts(HOST, port))) {
+    if (health.portBusy) {
       throw new Error(`Port ${port} is in use by something else, so the app can't start there. Close that program, or set D2C_PORT to another port (the installed app is tied to port ${port}).`);
     }
     await applyDatabaseUpdates();
@@ -314,10 +327,10 @@ async function stop() {
 async function status() {
   const port = appPort(process.env);
   const { host, port: dbPort } = databaseTarget();
-  const health = await askHealth(port);
+  const health = await appHealth(port);
   const state = readState();
   say(`Database: ${(await accepts(host, dbPort)) ? "running" : "NOT running"} (port ${dbPort})`);
-  say(`App:      ${health.ok ? `running (${health.mode ?? "?"} mode) at ${appUrl(port)}` : health.reachable ? "answering but the database is unreachable" : "NOT running"}`);
+  say(`App:      ${health.ok ? `running (${health.mode ?? "?"} mode) at ${appUrl(port)}` : health.reachable ? "answering, but it can't reach the database" : health.portBusy ? `NOT running (something else is using port ${port})` : "NOT running"}`);
   if (state) say(`Started by the launcher: ${state.startedAt} (process ${state.pid}${alive(state.pid) ? "" : ", no longer running"})`);
   say(`Log: ${logFile}`);
 }

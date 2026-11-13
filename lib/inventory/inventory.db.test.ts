@@ -90,6 +90,18 @@ describe("the two stock importers", () => {
     expect(summary.validRows).toBe(1);
   });
 
+  it("refuses a count dated after today (a day and month read the wrong way round), so it can never become the latest count", async () => {
+    const three = stock.slice(0, 3);
+    const future = await importFile(tenant, { source: "prozo", reportType: "stock", fileName: "future-stock.csv", content: prozoStockCsv(three, "2026-12-11"), validateOnly: true });
+    expect(future.summary.validRows).toBe(0);
+    expect(future.summary.invalidRows).toBe(3);
+    expect(future.summary.issues.map((issue) => issue.code)).toEqual(["future_stock_date"]);
+    // Dated today, the same rows are fine.
+    const today = await importFile(tenant, { source: "prozo", reportType: "stock", fileName: "today-stock.csv", content: prozoStockCsv(three, TODAY), validateOnly: true });
+    expect(today.summary).toMatchObject({ validRows: 3, invalidRows: 0 });
+    expect(await db.stockLevel.count({ where: { businessId: tenant.businessId, asOfDate: { gt: new Date(`${TODAY}T00:00:00.000Z`) } } })).toBe(0);
+  });
+
   it("a second file on the same day replaces that day's figures, with a before-image, and rolling it back puts them exactly as they were", async () => {
     const original = (await levels()).filter((row) => row.source === "shopify");
     const changed = stock.map((entry) => (entry.sku === "PEN-MRK-4" ? { ...entry, available: entry.available + 100, onHand: entry.onHand + 100 } : entry));
@@ -155,7 +167,7 @@ describe("the stock figures, against the generated records", () => {
     const costs: CostActor = { id: tenant.userId, businessId: tenant.businessId, permissions: ["manage.costs"] };
     await setProductCosts(costs, SAMPLE_PRODUCTS.map((product) => ({ sku: product.sku, value: String(product.cost), effectiveFrom: "2000-01-01" })));
     await importFile(tenant, { source: "prozo", reportType: "stock", fileName: "SAMPLE-prozo-stock.csv", content: prozoStockCsv(stock, END) });
-    data = await loadInventory(tenant.businessId, TZ);
+    data = await loadInventory(tenant.businessId, TZ, new Date(), { withCosts: true });
   }, 600_000);
 
   afterAll(async () => {
@@ -165,7 +177,8 @@ describe("the stock figures, against the generated records", () => {
 
   it("uses the one count there is, its day and age, and says how far back the sales pace looks", () => {
     expect(data.stock).toEqual({ source: "prozo", asOf: END, age: 12 });
-    expect(data.sources).toEqual([{ source: "prozo", asOf: END, skus: new Set(stock.map((entry) => entry.sku)).size, inUse: true }]);
+    expect(data.sources).toEqual([{ source: "prozo", asOf: END, inUse: true }]);
+    expect(data.costsShown).toBe(true);
     expect(data.paceKnown).toBe(true);
     expect(data.paceWindow).toEqual({ from: "2026-10-02", to: END });
     expect(data.thresholds).toEqual({ ...DEFAULT_THRESHOLDS, lowSet: false, overSet: false });
@@ -222,6 +235,24 @@ describe("the stock figures, against the generated records", () => {
     expect(data.summary.valued).toBe(data.rows.filter((entry) => entry.source !== null && entry.value !== null).length);
     expect(data.summary.stocked).toBe(data.rows.filter((entry) => entry.source !== null).length);
     expect(data.summary.value).toBeCloseTo(data.rows.reduce((sum, entry) => sum + (entry.value ?? 0), 0), 2);
+  });
+
+  it("loads no product cost at all unless it is asked for, and is the same in every other figure", async () => {
+    const plain = await loadInventory(tenant.businessId, TZ);
+    expect(plain.costsShown).toBe(false);
+    expect(plain.rows.every((entry) => entry.cost === null && entry.value === null)).toBe(true);
+    expect(plain.summary).toMatchObject({ value: 0, valued: 0, stocked: data.summary.stocked, onHand: data.summary.onHand, sellable: data.summary.sellable });
+    const bare = (rows: SkuRow[]) => rows.map((entry) => ({ ...entry, cost: null, value: null }));
+    expect(bare(plain.rows)).toEqual(bare(data.rows));
+    // Asked for, the costs are there.
+    expect(data.rows.some((entry) => entry.cost !== null)).toBe(true);
+  });
+
+  it("reports every quantity the count gives, with how many SKUs gave it", () => {
+    const stocked = data.rows.filter((entry) => entry.source !== null);
+    expect(data.summary.reported).toEqual({ onHand: stocked.length, sellable: stocked.length, committed: stocked.length, incoming: stocked.length });
+    expect(data.summary.oversold).toBe(0);
+    expect(data.summary.onHand).toBe(stock.reduce((sum, entry) => sum + entry.onHand, 0));
   });
 
   it("projects when each SKU runs out from its 7- and 30-day pace, starting from the day it was counted", () => {
@@ -439,11 +470,73 @@ describe("the stock downloads and the Inventory report", () => {
     expect(built.document.sheets.map((sheet) => sheet.name)).toEqual(["Stock levels", "SKU analysis", "Stockout forecast"]);
     expect(built.leftOut).toEqual([]);
     expectWorkbookToAgree(await documentToXlsx(built.document), built.document);
-    expect(built.coverage.map((note) => [note.kind, note.state, note.badge])).toEqual([["orders", "complete", undefined], ["stock", "partial", "Old count"]]);
+    expect(built.coverage.map((note) => [note.kind, note.state, note.badge])).toEqual([["stock", "partial", "Old count"], ["pace", "complete", "Latest 30 days"]]);
     const notes = new Map(built.document.notes);
     expect(notes.get("Stock count imported")).toBe("Counted on 31 Oct 2026 (Prozo), 12 days before this was made. A count a week or more old may no longer match the shelves.");
+    expect(notes.get("Sales pace measured")).toBe("Measured over 2–31 Oct 2026, the latest 30 days the orders cover, whatever dates were chosen.");
     // A role without Inventory is not offered it.
     expect(reportsFor(resolvePermissions(["Finance"])).some((entry) => entry.report.id === "inventory")).toBe(false);
     expect(reportsFor(resolvePermissions(["Analyst"])).some((entry) => entry.report.id === "inventory")).toBe(true);
+  });
+
+  it("the Inventory report describes the days sales were measured over, not the dates chosen, which its sheets don't use", async () => {
+    // Dates the orders don't reach at all: a period report would say "nothing imported", but the pace is still the latest 30 days of orders.
+    const later = await buildExportContext({ businessId: tenant.businessId, email: "tester@example.com", permissions: ALL_PERMISSIONS }, { name: "TEST stock", timezone: TZ }, { from: "2026-11-01", to: "2026-11-12" }, NOW);
+    const built = await buildReport(reportById("inventory")!, later);
+    expect(built.coverage.map((note) => [note.kind, note.state])).toEqual([["stock", "partial"], ["pace", "complete"]]);
+    expect(built.coverage.find((note) => note.kind === "pace")!.text).toMatch(/^Measured over 2–31 Oct 2026/);
+    // And the sheets are the same as for any other dates.
+    const usual = await buildReport(reportById("inventory")!, ctx);
+    expect(built.document.sheets.map((sheet) => sheet.rows)).toEqual(usual.document.sheets.map((sheet) => sheet.rows));
+  });
+
+  describe("what a product costs, for a role that may not see it", () => {
+    // Operations and Warehouse hold Inventory but not Profitability: stock, yes; what a product costs, no.
+    const contextFor = (role: string) => buildExportContext({ businessId: tenant.businessId, email: "role@example.com", permissions: resolvePermissions([role]) }, { name: "TEST stock", timezone: TZ }, { from: "2026-10-01", to: "2026-10-31" }, NOW);
+    const COST_KEYS = ["cost", "value", "units"];
+    const mentionsCost = (text: string) => /cost|₹/i.test(text);
+
+    it("Operations and Warehouse have Inventory and not Profitability; Finance the reverse; Analyst both", () => {
+      for (const role of ["Operations", "Warehouse"]) {
+        const granted = resolvePermissions([role]);
+        expect(granted.has("view.inventory"), role).toBe(true);
+        expect(granted.has("view.profitability"), role).toBe(false);
+      }
+      expect(resolvePermissions(["Analyst"]).has("view.inventory") && resolvePermissions(["Analyst"]).has("view.profitability")).toBe(true);
+    });
+
+    it.each(["Operations", "Warehouse"])("%s: the stock downloads carry no cost, no value and no rupee column, in the sheet, the CSV or the workbook", async (role) => {
+      const mine = await contextFor(role);
+      for (const id of ["stock-levels", "sku-analysis", "stock-forecast"] as const) {
+        const document = await buildExport(id, mine);
+        const sheet = document.sheets[0];
+        expect(sheet.columns.filter((column) => COST_KEYS.includes(column.key) || mentionsCost(column.label)).map((column) => column.key), id).toEqual([]);
+        expect(sheet.rows.some((entry) => COST_KEYS.some((key) => key in entry)), id).toBe(false);
+        expect(mentionsCost(sheetToCsv(sheet, TZ).split("\r\n")[0]), id).toBe(false);
+        expectWorkbookToAgree(await documentToXlsx(document), document);
+      }
+      // Everything that isn't a cost is exactly what someone who sees costs gets.
+      const [theirs, full] = await Promise.all([buildExport("stock-levels", mine), buildExport("stock-levels", ctx)]);
+      const strip = (rows: ExportDocument["sheets"][number]["rows"]) => rows.map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => !COST_KEYS.includes(key))));
+      expect(theirs.sheets[0].rows).toEqual(strip(full.sheets[0].rows));
+      expect(full.sheets[0].rows.some((entry) => entry.cost !== null && entry.cost !== undefined)).toBe(true);
+    });
+
+    it("a role with Reports and Inventory but not Profitability gets the Inventory report without a cost in it", async () => {
+      const mine = await buildExportContext({ businessId: tenant.businessId, email: "role@example.com", permissions: new Set(["view.reports", "view.inventory"] as const) }, { name: "TEST stock", timezone: TZ }, { from: "2026-10-01", to: "2026-10-31" }, NOW);
+      const built = await buildReport(reportById("inventory")!, mine);
+      expect(built.sheets.map((sheet) => sheet.part)).toEqual(["stock-levels", "sku-analysis", "stock-forecast"]);
+      for (const sheet of built.document.sheets) {
+        expect(sheet.columns.filter((column) => COST_KEYS.includes(column.key) || mentionsCost(column.label)).map((column) => column.key), sheet.name).toEqual([]);
+        expect(sheet.rows.some((entry) => COST_KEYS.some((key) => key in entry)), sheet.name).toBe(false);
+      }
+      expectWorkbookToAgree(await documentToXlsx(built.document), built.document);
+    });
+
+    it("Analyst, who may see profitability, still gets the costs", async () => {
+      const document = await buildExport("stock-levels", await contextFor("Analyst"));
+      expect(document.sheets[0].columns.map((column) => column.key)).toEqual(expect.arrayContaining(["units", "cost", "value"]));
+      expect(document.sheets[0].rows.find((entry) => entry.sku === "PEN-HLT-5")).toMatchObject({ cost: 76 });
+    });
   });
 });

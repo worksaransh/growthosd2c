@@ -83,7 +83,7 @@ export function reportsFor(granted: ReadonlySet<PermissionKey>): { report: Repor
 }
 
 /** Which kind of imported file each export stands on, so a report can say how far each reaches for the dates chosen. */
-export type CoverageKind = "orders" | "ads" | "shipments" | "payments" | "stock";
+export type CoverageKind = "orders" | "ads" | "shipments" | "payments" | "stock" | "pace";
 
 export const PART_SOURCES: Partial<Record<ExportId, readonly CoverageKind[]>> = {
   "revenue-daily": ["orders"],
@@ -108,14 +108,16 @@ export const PART_SOURCES: Partial<Record<ExportId, readonly CoverageKind[]>> = 
   pnl: ["orders", "shipments", "ads"],
   reconciliation: ["orders", "shipments", "payments"],
   "stock-levels": ["stock"],
-  "sku-analysis": ["stock", "orders"],
-  "stock-forecast": ["stock", "orders"],
+  // Sales are measured over the latest 30 days the orders cover, whatever dates the report was asked for, so they are described by the days
+  // actually measured ("pace"), not judged against the dates chosen.
+  "sku-analysis": ["stock", "pace"],
+  "stock-forecast": ["stock", "pace"],
 };
 
-export const COVERAGE_LABEL: Record<CoverageKind, string> = { orders: "Shopify orders", ads: "Ad reports", shipments: "Prozo shipments", payments: "PayU payments", stock: "Stock count" };
+export const COVERAGE_LABEL: Record<CoverageKind, string> = { orders: "Shopify orders", ads: "Ad reports", shipments: "Prozo shipments", payments: "PayU payments", stock: "Stock count", pace: "Sales pace" };
 
 /** The kinds of file a set of exports stands on, in a fixed order. */
 export function sourcesOf(parts: readonly ExportId[]): CoverageKind[] {
   const wanted = new Set(parts.flatMap((part) => PART_SOURCES[part] ?? []));
-  return (["orders", "ads", "shipments", "payments", "stock"] as const).filter((kind) => wanted.has(kind));
+  return (["orders", "ads", "shipments", "payments", "stock", "pace"] as const).filter((kind) => wanted.has(kind));
 }

@@ -36,7 +36,11 @@ describe("the catalog of reports", () => {
     expect(sourcesOf(["revenue-daily", "ad-spend-daily"])).toEqual(["orders", "ads"]);
     expect(sourcesOf(["pnl"])).toEqual(["orders", "ads", "shipments"]);
     expect(sourcesOf(["payment-modes"])).toEqual(["payments"]);
-    expect(sourcesOf(["sku-analysis"])).toEqual(["orders", "stock"]);
+    // Sales pace is measured over the latest 30 days the orders cover, not the dates chosen, so it is its own kind and not "orders".
+    expect(sourcesOf(["sku-analysis"])).toEqual(["stock", "pace"]);
+    expect(sourcesOf(["stock-levels"])).toEqual(["stock"]);
+    expect(sourcesOf(["stock-levels", "sku-analysis", "stock-forecast"])).toEqual(["stock", "pace"]);
+    expect(sourcesOf(["revenue-daily", "stock-forecast"])).toEqual(["orders", "stock", "pace"]);
     expect(sourcesOf([])).toEqual([]);
   });
 

@@ -211,13 +211,14 @@ export async function runImport(importId: string): Promise<void> {
     let buffer: NormalizeRow[] = [];
     let lastGroup: string | null = null;
     let processed = 0;
+    const startedAt = new Date(); // one "now" for every chunk of this import
 
     const flush = async () => {
       if (buffer.length === 0) return;
       const rows = buffer;
       buffer = [];
       const done = await db.$transaction(
-        (tx) => normalize({ tx, businessId: row.businessId, importId, timeZone, strategy: options.strategy }, rows),
+        (tx) => normalize({ tx, businessId: row.businessId, importId, timeZone, strategy: options.strategy, startedAt }, rows),
         { timeout: 120_000 },
       );
       result = { created: result.created + done.created, updated: result.updated + done.updated, skipped: result.skipped + done.skipped };

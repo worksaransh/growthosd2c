@@ -46,7 +46,8 @@ export const PROZO_STOCK_FIELDS: FieldDef[] = [
 const MANGLED_SKU = /^[\d.,]+e[+-]?\d+$/i;
 /** What a store writes where it doesn't keep count of a variant. */
 const NOT_TRACKED = /^(not stocked|not tracked|not tracking|untracked|n\/?a|--?|—)$/i;
-const MAX_QUANTITY = 2_000_000_000;
+// No SKU has a hundred million units: a figure that size is a barcode, a phone number or a price in the wrong column.
+export const MAX_QUANTITY = 100_000_000;
 
 export type Quantity = { kind: "number"; value: number } | { kind: "blank" } | { kind: "not_tracked" } | { kind: "invalid"; text: string };
 
@@ -73,10 +74,27 @@ const textOf = (record: MappedRecord, key: string): string | null => {
 
 const LABEL: Record<QuantityKey, string> = { on_hand: "On hand", available: "Available", committed: "Committed", incoming: "Incoming", unavailable: "Unavailable" };
 
-/** Rules that can only be judged once the row is read: a quantity that isn't a whole number, a damaged SKU, a negative count, a row that says nothing. */
-export function checkStockRow(record: MappedRecord): RowIssue[] {
+/** The count's own date, when the file gives one. */
+const asOfOf = (record: MappedRecord): string | null => {
+  const value = record.as_of;
+  return value !== null && value !== undefined && typeof value === "object" ? value.date : null;
+};
+
+const FUTURE_DATE = (asOf: string) =>
+  `This count is dated ${asOf}, which is after today. Stock can't be counted in the future: check the date, or how its day and month were read (the import's date settings).`;
+
+/**
+ * Rules that can only be judged once the row is read: a quantity that isn't a whole number, a damaged SKU, a negative count, a count dated
+ * after today, a row that says nothing.
+ */
+export function checkStockRow(record: MappedRecord, info?: { today: string }): RowIssue[] {
   const issues: RowIssue[] = [];
   const sku = textOf(record, "sku");
+  // A count dated in the future would become "the latest count" and hide every real one after it, so it is refused.
+  const asOf = asOfOf(record);
+  if (info && asOf !== null && asOf > info.today) {
+    issues.push({ code: "future_stock_date", severity: "error", field: "as_of", message: FUTURE_DATE(asOf), value: asOf });
+  }
   if (sku !== null && MANGLED_SKU.test(sku)) {
     issues.push({
       code: "mangled_sku",
@@ -149,8 +167,12 @@ export function buildStockDrafts(rows: NormalizeRow[], today: string): { drafts:
       notTracked += 1;
       continue;
     }
-    const asOfValue = record.as_of;
-    const asOf = asOfValue !== null && asOfValue !== undefined && typeof asOfValue === "object" ? asOfValue.date : today;
+    const asOf = asOfOf(record) ?? today;
+    if (asOf > today) {
+      // Refused at the checking step already; this is the last line of defence if a row gets here some other way.
+      problems.push({ row: rowNumber, message: FUTURE_DATE(asOf) });
+      continue;
+    }
     const draft: StockDraft = {
       sku,
       skuKey: skuKeyOf(sku),
@@ -197,7 +219,8 @@ const reportedOnly = (data: ReturnType<typeof stockData>) => Object.fromEntries(
 export function stockLoader(source: "shopify" | "prozo") {
   return async function loadStock(ctx: NormalizeContext, rows: NormalizeRow[]): Promise<NormalizeResult> {
     const { tx, businessId, importId, strategy, timeZone } = ctx;
-    const { drafts, problems, notTracked } = buildStockDrafts(rows, todayInTimezone(timeZone));
+    // The day the import started, the same for every chunk of it (a file with no date column is dated that day).
+    const { drafts, problems, notTracked } = buildStockDrafts(rows, todayInTimezone(timeZone, ctx.startedAt));
     const result: NormalizeResult = { created: 0, updated: 0, skipped: notTracked + problems.length, problems };
     if (drafts.length === 0) return result;
     const ledger = new Ledger(tx, importId);

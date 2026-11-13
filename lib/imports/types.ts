@@ -92,6 +92,11 @@ export type NormalizeContext = {
   importId: string;
   timeZone: string;
   strategy: ImportStrategy;
+  /**
+   * When this import started loading: the same moment for every chunk of it. An importer that needs "today" (a stock file with no date
+   * column is dated the day it was imported) reads it from here, so a file loaded across midnight is not split over two days.
+   */
+  startedAt?: Date;
 };
 
 /** A row an importer couldn't load, and why: shown after the import so nothing disappears silently. */
@@ -127,7 +132,7 @@ export type ImportDefinition = {
    * instead of one day, an amount in another currency). Whatever it returns is reported against the row. It may also
    * fill in a field that can be worked out from the others.
    */
-  checkRecord?: (record: MappedRecord) => RowIssue[];
+  checkRecord?: (record: MappedRecord, info?: { /** Today in the business's time zone. */ today: string }) => RowIssue[];
   normalize?: (ctx: NormalizeContext, rows: NormalizeRow[]) => Promise<NormalizeResult>;
   /** Undo `normalize` for one import. Without it only raw rows are removed. */
   rollback?: (ctx: { tx: Prisma.TransactionClient; businessId: string; importId: string }) => Promise<void>;

@@ -102,6 +102,26 @@ export async function listExpenses(businessId: string): Promise<ExpenseRow[]> {
   }));
 }
 
+/**
+ * The product cost in force on `today` for every SKU that has one (keyed by the SKU, trimmed and lower-cased). It reads only the SKU cost
+ * rules, so a screen that just needs a cost to value stock doesn't pay for `loadCostSetup`, which also totals everything ever sold.
+ */
+export async function currentSkuCosts(businessId: string, today: string): Promise<Map<string, number>> {
+  const records = await db.costRule.findMany({ where: { businessId, costType: "cogs", scope: "sku" }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
+  const history = new Map<string, StoredRule[]>();
+  for (const record of records) {
+    if (!record.scopeRef) continue;
+    const key = record.scopeRef.trim().toLowerCase();
+    history.set(key, [...(history.get(key) ?? []), asStored(toRow(record))]);
+  }
+  const costs = new Map<string, number>();
+  for (const [key, rules] of history) {
+    const rule = ruleOn(rules, today);
+    if (rule) costs.set(key, rule.value);
+  }
+  return costs;
+}
+
 const MAX_SKUS = 1000;
 
 type SoldRow = { sku: string; title: string | null; units: number; revenue: number; last_sold: Date | null };

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_THRESHOLDS, assembleSkus, forecast, judge, sellable, sortByUrgency, stockAge, summarize, totalsOf, type Pace, type StockLine, type StockSku } from "./analysis";
+import { RULES, isCrossed } from "@/lib/alerts/rules";
+import { addDays } from "@/lib/date-range";
+import { DEFAULT_THRESHOLDS, MAX_FORECAST_DAYS, assembleSkus, forecast, judge, sellable, sortByUrgency, stockAge, summarize, totalsOf, type Pace, type StockLine, type StockSku } from "./analysis";
 
 const line = (over: Partial<StockLine> = {}): StockLine => ({ location: "", onHand: null, available: null, committed: null, incoming: null, unavailable: null, ...over });
 const pace = (units30: number, units7 = 0, over: Partial<Pace> = {}): Pace => ({ units7, units30, lastSold: units30 > 0 ? "2026-10-31" : null, title: null, sku: "X", ...over });
@@ -63,6 +65,28 @@ describe("where a SKU stands", () => {
     expect(judge(181, pace(60), THRESHOLDS).status).toBe("excess");
     expect(judge(20, pace(60), { lowDays: 5, overDays: 8 })).toMatchObject({ status: "excess", cover: 10 });
   });
+
+  it("compares the days as they are shown, so a SKU that reads \"14 days\" is not under a limit of 14", () => {
+    // 30 units in 30 days is 1 a day, so the cover is the stock itself.
+    const cover = (units: number) => judge(units, pace(30), THRESHOLDS);
+    expect(cover(13.4)).toMatchObject({ status: "low", cover: 13.4 }); // reads "13 days"
+    expect(cover(13.6)).toMatchObject({ status: "healthy", cover: 13.6 }); // reads "14 days"
+    expect(cover(90.4).status).toBe("healthy"); // reads "90 days"
+    expect(cover(90.6).status).toBe("excess"); // reads "91 days"
+  });
+
+  it("never disagrees with the stock alerts about which side of a limit a SKU is on", () => {
+    const low = RULES.find((rule) => rule.key === "low_stock_days_min")!;
+    const over = RULES.find((rule) => rule.key === "overstock_days_max")!;
+    for (const limits of [DEFAULT_THRESHOLDS, { lowDays: 7, overDays: 45 }, { lowDays: 1, overDays: 2 }]) {
+      for (let tenths = 1; tenths <= 1000; tenths += 1) {
+        const units = tenths / 10;
+        const verdict = judge(units, pace(30), limits);
+        expect(verdict.status === "low", `low at ${units}`).toBe(isCrossed(low, verdict.cover as number, limits.lowDays));
+        expect(verdict.status === "excess", `excess at ${units}`).toBe(isCrossed(over, verdict.cover as number, limits.overDays));
+      }
+    }
+  });
 });
 
 describe("when stock runs out", () => {
@@ -83,6 +107,24 @@ describe("when stock runs out", () => {
     expect(fast).toMatchObject({ perDay: 1, days: 20 });
     expect(forecast(0, "2026-10-31", pace(30, 7)).every((scenario) => scenario.outOn === "2026-10-31" && scenario.days === 0)).toBe(true);
     expect(forecast(50, "2026-10-31", pace(0, 0)).every((scenario) => scenario.outOn === null)).toBe(true);
+  });
+
+  it("gives no date for stock that would last more than ten years, instead of a date nobody could believe (or one that isn't a date)", () => {
+    // 1 sold in 30 days against 100,000 in stock is 3,000,000 days: once a year past 9999, which no screen can show.
+    const far = forecast(100_000, "2026-10-31", pace(1, 0));
+    expect(far[0]).toEqual({ name: "slow", perDay: null, days: null, outOn: null }); // nothing sold in the last 7 days: not selling at that pace
+    expect(far[1]).toEqual({ name: "normal", perDay: 1 / 30, days: null, outOn: null, beyond: true });
+    expect(far[2]).toEqual({ name: "fast", perDay: 1 / 30, days: null, outOn: null, beyond: true });
+    // A quantity that is really a barcode: nothing here may turn into "NaN-NaN-NaN".
+    for (const scenario of forecast(100_000_000, "2026-10-31", pace(1, 1))) {
+      expect(scenario.outOn).toBeNull();
+      expect(scenario.beyond).toBe(true);
+    }
+    // Exactly ten years still gets its date; a day more does not.
+    const [, onTheLine] = forecast(MAX_FORECAST_DAYS, "2026-10-31", pace(30));
+    expect(onTheLine).toEqual({ name: "normal", perDay: 1, days: MAX_FORECAST_DAYS, outOn: addDays("2026-10-31", MAX_FORECAST_DAYS) });
+    expect(onTheLine.outOn).toMatch(/^2036-\d\d-\d\d$/);
+    expect(forecast(MAX_FORECAST_DAYS + 1, "2026-10-31", pace(30))[1]).toMatchObject({ outOn: null, beyond: true });
   });
 
   it("projects nothing when the stock or the pace isn't known", () => {
@@ -161,6 +203,40 @@ describe("putting stock and sales together", () => {
       valued: 2,
       byStatus: { out: 1, low: 0, healthy: 1, excess: 0, dead: 1, unknown: 0, no_stock_figure: 1 },
     });
+  });
+
+  it("says how many SKUs reported each quantity, so a total over none of them is \"not reported\" and never a zero", () => {
+    // A warehouse file with only a total and an available figure: nothing about what is held for orders or on its way in.
+    const bare = assembleSkus({
+      stock: [
+        { sku: "A", skuKey: "a", title: null, source: "prozo", asOf: "2026-10-31", lines: [line({ onHand: 10, available: 8 })] },
+        { sku: "B", skuKey: "b", title: null, source: "prozo", asOf: "2026-10-31", lines: [line({ onHand: 5, available: 5 })] },
+      ],
+      pace: null,
+      costs: new Map(),
+      thresholds: THRESHOLDS,
+    });
+    const summary = summarize(bare);
+    expect(summary).toMatchObject({ stocked: 2, onHand: 15, sellable: 13, committed: 0, incoming: 0 });
+    expect(summary.reported).toEqual({ onHand: 2, sellable: 2, committed: 0, incoming: 0 });
+  });
+
+  it("counts a SKU sold below zero as zero in the totals and in its value, not as a debt against the other SKUs", () => {
+    const mixed = assembleSkus({
+      stock: [
+        { sku: "A", skuKey: "a", title: null, source: "shopify", asOf: "2026-10-31", lines: [line({ onHand: 10, available: 10 })] },
+        { sku: "B", skuKey: "b", title: null, source: "shopify", asOf: "2026-10-31", lines: [line({ onHand: -4, available: -6 })] },
+      ],
+      pace: null,
+      costs: new Map([["a", 20], ["b", 50]]),
+      thresholds: THRESHOLDS,
+    });
+    const summary = summarize(mixed);
+    expect(summary).toMatchObject({ stocked: 2, onHand: 10, sellable: 10, oversold: 1, value: 200, valued: 2 });
+    expect(summary.reported).toMatchObject({ onHand: 2, sellable: 2 });
+    // The SKU's own row still says what the file wrote, and it is out of stock.
+    const b = mixed.find((row) => row.skuKey === "b")!;
+    expect(b).toMatchObject({ onHand: -4, sellable: -6, status: "out", value: 0 });
   });
 });
 

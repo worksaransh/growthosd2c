@@ -2,7 +2,7 @@
 // costs, and the thresholds the business set. One loader, so they cannot disagree. The stock used is the latest count of ONE source (the
 // one counted most recently; Prozo, the warehouse's own count, when both are from the same day), never the two added together.
 import { Prisma } from "@/generated/prisma/client";
-import { loadCostSetup } from "@/lib/costs/queries";
+import { currentSkuCosts } from "@/lib/costs/queries";
 import { addDays, formatRange, todayInTimezone, type DateRange } from "@/lib/date-range";
 import { db } from "@/lib/db";
 import { missingSpans, rangeCoverage, type ImportCoverage } from "@/lib/metrics/coverage";
@@ -14,7 +14,7 @@ import { DEFAULT_THRESHOLDS, WINDOW_LONG, WINDOW_SHORT, assembleSkus, sortByUrge
 export const LOW_STOCK_KEY = "low_stock_days_min";
 export const OVERSTOCK_KEY = "overstock_days_max";
 
-export type StockSourceInfo = { source: string; asOf: string; skus: number; inUse: boolean };
+export type StockSourceInfo = { source: string; asOf: string; inUse: boolean };
 
 export type InventoryData = {
   /** Today, in the business's time zone. */
@@ -33,10 +33,17 @@ export type InventoryData = {
   /** Most urgent first. */
   rows: SkuRow[];
   summary: StockSummary;
+  /**
+   * Whether product costs were loaded: only for someone who may see them (Profitability). When false, every row's cost and value is null
+   * and the screens and downloads leave the cost columns out, so a role without Profitability never sees what a product costs.
+   */
+  costsShown: boolean;
 };
 
+export type InventoryOptions = { withCosts?: boolean };
+
 type StockRow = { sku: string; sku_key: string; title: string | null; location: string; on_hand: number | null; available: number | null; committed: number | null; incoming: number | null; unavailable: number | null; source: string; as_of_date: Date };
-type SourceRow = { source: string; as_of: Date; skus: number };
+type SourceRow = { source: string; as_of: Date };
 type PaceRow = { sku_key: string; sku: string; title: string | null; units7: number; units30: number; last_sold: Date | null };
 
 const day = (value: Date): string => value.toISOString().slice(0, 10);
@@ -44,9 +51,9 @@ const day = (value: Date): string => value.toISOString().slice(0, 10);
 /** The latest count of each source, and which one the screens use: the most recent, Prozo first on a tie. */
 async function stockSources(businessId: string): Promise<StockSourceInfo[]> {
   const rows = await db.$queryRaw<SourceRow[]>(Prisma.sql`
-    SELECT source, MAX(as_of_date) AS as_of, COUNT(DISTINCT sku_key)::int AS skus FROM stock_levels
+    SELECT source, MAX(as_of_date) AS as_of FROM stock_levels
     WHERE business_id = ${businessId} GROUP BY source`);
-  const infos = rows.map((row) => ({ source: row.source, asOf: day(row.as_of), skus: Number(row.skus), inUse: false }));
+  const infos = rows.map((row) => ({ source: row.source, asOf: day(row.as_of), inUse: false }));
   infos.sort((a, b) => (a.asOf === b.asOf ? (a.source === "prozo" ? -1 : b.source === "prozo" ? 1 : 0) : a.asOf < b.asOf ? 1 : -1));
   if (infos[0]) infos[0].inUse = true;
   return infos;
@@ -104,19 +111,19 @@ function paceFacts(coverage: ImportCoverage): { window: DateRange | null; known:
   return { window, known: false, reason: `Orders aren't imported for ${missing}, so how fast each SKU sells isn't known.` };
 }
 
-export async function loadInventory(businessId: string, timeZone: string, now: Date = new Date()): Promise<InventoryData> {
+export async function loadInventory(businessId: string, timeZone: string, now: Date = new Date(), options: InventoryOptions = {}): Promise<InventoryData> {
+  // Costs are opt-in: a caller that forgets to say gets none, rather than every role getting them.
+  const withCosts = options.withCosts === true;
   const today = todayInTimezone(timeZone, now);
   const [sources, coverage, thresholds] = await Promise.all([stockSources(businessId), orderCoverage(businessId, timeZone), stockThresholds(businessId)]);
   const using = sources.find((info) => info.inUse) ?? null;
   const facts = paceFacts(coverage);
 
-  const [stock, pace, setup] = await Promise.all([
+  const [stock, pace, costs] = await Promise.all([
     using ? stockRows(businessId, using.source, using.asOf) : Promise.resolve<StockSku[]>([]),
     facts.known && facts.window ? salesPace(businessId, facts.window.to, timeZone) : Promise.resolve(null),
-    using || facts.known ? loadCostSetup(businessId) : Promise.resolve(null),
+    withCosts && (using || facts.known) ? currentSkuCosts(businessId, today) : Promise.resolve(new Map<string, number>()),
   ]);
-  const costs = new Map<string, number>();
-  for (const row of setup?.skus ?? []) if (row.cost) costs.set(row.sku.trim().toLowerCase(), row.cost.value);
 
   const rows = using || pace ? sortByUrgency(assembleSkus({ stock, pace, costs, thresholds })) : [];
   return {
@@ -129,5 +136,6 @@ export async function loadInventory(businessId: string, timeZone: string, now: D
     thresholds,
     rows,
     summary: summarize(rows),
+    costsShown: withCosts,
   };
 }

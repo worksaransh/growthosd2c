@@ -5,8 +5,8 @@ import { formatDate, formatRange, type DateRange } from "@/lib/date-range";
 import { EXPORTS, XLSX_ROW_LIMIT, type ExportId } from "@/lib/export/catalog";
 import { localText } from "@/lib/export/csv";
 import { buildExport, type ExportContext } from "@/lib/export/datasets";
+import { inventoryFor } from "@/lib/export/inventory-source";
 import type { ExportDocument, ExportSheet } from "@/lib/export/types";
-import { loadInventory } from "@/lib/inventory/data";
 import { missingSpans, rangeCoverage, type ImportCoverage } from "@/lib/metrics/coverage";
 import { COVERAGE_LABEL, partsFor, sourcesOf, type CoverageKind, type ReportDef } from "./catalog";
 
@@ -15,14 +15,15 @@ import { COVERAGE_LABEL, partsFor, sourcesOf, type CoverageKind, type ReportDef 
 export type CoverageState = "complete" | "partial" | "none" | "never";
 export type CoverageNote = { kind: CoverageKind; label: string; state: CoverageState; text: string; /** What the screen calls the state, when "whole period" or "partial" would be the wrong words (a stock count has no period). */ badge?: string };
 
-// A stock count has no period to cover: it is described by `stockNote`, never by days.
-const coverageOf = (ctx: ExportContext, kind: Exclude<CoverageKind, "stock">): ImportCoverage => ({ orders: ctx.coverage, ads: ctx.adCoverage, shipments: ctx.shipmentCoverage, payments: ctx.paymentCoverage })[kind];
+// A stock count and a sales pace have no period to cover: they are described by `stockNote` and `paceNote`, never judged against the dates chosen.
+type PeriodKind = Exclude<CoverageKind, "stock" | "pace">;
+const coverageOf = (ctx: ExportContext, kind: PeriodKind): ImportCoverage => ({ orders: ctx.coverage, ads: ctx.adCoverage, shipments: ctx.shipmentCoverage, payments: ctx.paymentCoverage })[kind];
 
 const span = (range: DateRange) => formatRange(range);
 
-/** For the dates chosen: whether each kind of file covers all of them, some, or none, in words. (A stock count has no period: see `coverageFor`.) */
+/** For the dates chosen: whether each kind of file covers all of them, some, or none, in words. (A stock count and a sales pace have no period: see `coverageFor`.) */
 export function coverageNotes(ctx: ExportContext, kinds: readonly CoverageKind[]): CoverageNote[] {
-  return kinds.filter((kind): kind is Exclude<CoverageKind, "stock"> => kind !== "stock").map((kind): CoverageNote => {
+  return kinds.filter((kind): kind is PeriodKind => kind !== "stock" && kind !== "pace").map((kind): CoverageNote => {
     const label = COVERAGE_LABEL[kind];
     const coverage = coverageOf(ctx, kind);
     if (!coverage) return { kind, label, state: "never", text: "Nothing has been imported yet." };
@@ -38,17 +39,31 @@ export function coverageNotes(ctx: ExportContext, kinds: readonly CoverageKind[]
 /** The latest stock count: when it was taken and by whom, and that it is old when it is a week or more. */
 export async function stockNote(ctx: ExportContext): Promise<CoverageNote> {
   const label = COVERAGE_LABEL.stock;
-  const data = await loadInventory(ctx.businessId, ctx.timeZone, ctx.generatedAt);
+  const data = await inventoryFor(ctx);
   if (!data.stock) return { kind: "stock", label, state: "never", text: "Nothing has been imported yet." };
   const old = data.stock.age >= 7;
   const text = `Counted on ${formatDate(data.stock.asOf)} (${data.stock.source === "prozo" ? "Prozo" : "Shopify"}), ${data.stock.age} day${data.stock.age === 1 ? "" : "s"} before this was made.${old ? " A count a week or more old may no longer match the shelves." : ""}`;
   return { kind: "stock", label, state: old ? "partial" : "complete", text, badge: old ? "Old count" : "Latest count" };
 }
 
-/** How far each kind of file reaches for the dates chosen, and the stock count's age. */
+/**
+ * How fast SKUs sell is measured over the latest 30 days the orders cover, whatever dates the report was asked for. So the note says which days
+ * those are, or why the pace can't be used, rather than judging the orders against the dates chosen (which the inventory sheets ignore).
+ */
+export async function paceNote(ctx: ExportContext): Promise<CoverageNote> {
+  const label = COVERAGE_LABEL.pace;
+  const data = await inventoryFor(ctx);
+  if (!data.paceWindow) return { kind: "pace", label, state: "never", text: data.paceReason ?? "No orders have been imported yet.", badge: "No orders yet" };
+  if (!data.paceKnown) return { kind: "pace", label, state: "partial", text: data.paceReason ?? "Orders for some of the latest 30 days aren't imported.", badge: "Not known" };
+  return { kind: "pace", label, state: "complete", text: `Measured over ${formatRange(data.paceWindow)}, the latest 30 days the orders cover, whatever dates were chosen.`, badge: "Latest 30 days" };
+}
+
+/** How far each kind of file reaches for the dates chosen, the stock count's age, and the days sales were measured over. */
 export async function coverageFor(ctx: ExportContext, kinds: readonly CoverageKind[]): Promise<CoverageNote[]> {
   const notes = coverageNotes(ctx, kinds);
-  return kinds.includes("stock") ? [...notes, await stockNote(ctx)] : notes;
+  if (kinds.includes("stock")) notes.push(await stockNote(ctx));
+  if (kinds.includes("pace")) notes.push(await paceNote(ctx));
+  return notes;
 }
 
 // ── The report ─────────────────────────────────────────────────────────────────────────────────
@@ -115,7 +130,7 @@ export async function buildReport(report: ReportDef, ctx: ExportContext, options
     ["Sheets", named.length > 0 ? named.map((entry) => entry.sheet).join("; ") : "None: nothing in this report is available."],
   ];
   if (leftOut.length > 0) notes.push(["Left out", leftOut.map((entry) => `${EXPORTS[entry.part].title} (${entry.why})`).join("; ")]);
-  for (const note of coverage) notes.push([`${note.label} imported`, note.text]);
+  for (const note of coverage) notes.push([note.kind === "pace" ? `${note.label} measured` : `${note.label} imported`, note.text]);
   if (ctx.sampleImports > 0) notes.push(["Sample data", `${ctx.sampleImports} of the imports behind this are sample data (files named SAMPLE-…), not real figures. Roll them back in Import History.`]);
   notes.push(["Percentages", "In the workbook, percentages are real percentages. Totals and derived columns are live formulas, so editing a figure recalculates them."]);
   notes.push(...definitions);
