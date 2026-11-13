@@ -6,7 +6,7 @@ import { dashboardContext } from "@/lib/dashboard/context";
 import { formatRange } from "@/lib/date-range";
 import { buildExportContext } from "@/lib/export/context";
 import { findModule } from "@/lib/nav";
-import { coverageNotes } from "@/lib/reports/build";
+import { coverageFor } from "@/lib/reports/build";
 import { reportsFor, sourcesOf } from "@/lib/reports/catalog";
 
 const PATH = "/reports";
@@ -18,6 +18,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
   const entries = reportsFor(ctx.granted);
   // How far each kind of file reaches for the dates chosen, worked out once for every card.
   const context = await buildExportContext(ctx.user, ctx.business, ctx.scope.range);
+  const coverage = await Promise.all(entries.map((entry) => coverageFor(context, sourcesOf(entry.included))));
 
   return (
     <>
@@ -30,8 +31,8 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
         <Notice title="Nothing here is available to your role">The reports are built from sheets for Revenue, Marketing, Operations, Payments, Profitability and Data quality, and your role holds none of them. Ask someone who manages accounts if you need one.</Notice>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
-          {entries.map(({ report, included, leftOut }) => (
-            <ReportCard key={report.id} report={report} included={included} leftOut={leftOut} coverage={coverageNotes(context, sourcesOf(included))} query={ctx.query} />
+          {entries.map(({ report, included, leftOut }, index) => (
+            <ReportCard key={report.id} report={report} included={included} leftOut={leftOut} coverage={coverage[index]} query={ctx.query} />
           ))}
         </ul>
       )}

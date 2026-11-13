@@ -217,13 +217,15 @@ describe("the integrations status", () => {
       const shopify = status.find((entry) => entry.source.key === "shopify")!;
       expect(shopify.imports).toBe(2);
       expect(shopify.reports.sort()).toEqual(["Orders", "Products"]);
-      expect(shopify.readable).toEqual(expect.arrayContaining(["Orders", "Products"]));
-      expect(shopify.storedOnly).toEqual(expect.arrayContaining(["Customers", "Inventory", "Refunds"]));
+      // The Inventory export is read (it feeds the Inventory screens); the customers and refunds exports are only stored.
+      expect(shopify.readable).toEqual(expect.arrayContaining(["Orders", "Products", "Inventory"]));
+      expect(shopify.storedOnly).toEqual(["Customers", "Refunds"]);
       expect(shopify.last).toMatchObject({ fileName: "SAMPLE-shopify-products.csv", by: expect.stringContaining("@d2c.local") });
       const prozo = status.find((entry) => entry.source.key === "prozo")!;
       expect(prozo.imports).toBe(0);
-      expect(prozo.readable).toEqual(["Shipments"]);
-      expect(prozo.storedOnly).toContain("Stock");
+      expect(prozo.readable).toEqual(["Shipments", "Stock"]);
+      expect(prozo.storedOnly).toEqual(expect.arrayContaining(["Stock movement", "Purchases / inbound", "Warehouses"]));
+      expect(prozo.storedOnly).not.toContain("Stock");
     } finally {
       await tenant.dispose();
     }

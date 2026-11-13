@@ -155,6 +155,23 @@ describe("the wording", () => {
     expect(alertMessage(rule("cac_max"), { threshold: 850, figure: 980, value: 980, previous: null, window: week, compare: null })).toBe("CAC for 25–31 Oct 2026 was ₹980, above your threshold of ₹850.");
   });
 
+  it("names the SKUs behind a lowest or highest stock cover, the most extreme first, and only those that cross the threshold", () => {
+    const window = { from: "2026-10-02", to: "2026-10-31" };
+    const low = [{ label: "PEN-1", value: 3 }, { label: "NB-2", value: 6 }, { label: "X-3", value: 20 }];
+    expect(alertMessage(rule("low_stock_days_min"), { threshold: 14, figure: 3, value: 3, previous: null, window, compare: null, items: low })).toBe(
+      "Lowest stock cover for 2–31 Oct 2026 was 3 days, below your threshold of 14 days. PEN-1 (3 days) and 1 other SKU are below it.",
+    );
+    expect(alertMessage(rule("low_stock_days_min"), { threshold: 5, figure: 3, value: 3, previous: null, window, compare: null, items: low })).toBe(
+      "Lowest stock cover for 2–31 Oct 2026 was 3 days, below your threshold of 5 days. PEN-1 (3 days) is below it.",
+    );
+    const high = [{ label: "NT-STK-6", value: 260 }, { label: "DSK-1", value: 150 }, { label: "FLD-5", value: 100 }];
+    expect(alertMessage(rule("overstock_days_max"), { threshold: 120, figure: 260, value: 260, previous: null, window, compare: null, items: high })).toBe(
+      "Most stock cover for 2–31 Oct 2026 was 260 days, above your threshold of 120 days. NT-STK-6 (260 days) and 1 other SKU are above it.",
+    );
+    // No items given: the plain sentence.
+    expect(alertMessage(rule("low_stock_days_min"), { threshold: 14, figure: 3, value: 3, previous: null, window, compare: null })).toBe("Lowest stock cover for 2–31 Oct 2026 was 3 days, below your threshold of 14 days.");
+  });
+
   it("states how old a source's latest file is", () => {
     expect(alertMessage(rule("data_age_max_days"), { threshold: 5, figure: 12, value: 12, previous: null, window: { from: "2026-08-03", to: "2026-10-31" }, compare: null, entityLabel: "Shopify orders" })).toBe(
       "Shopify orders: the latest day imported is 31 Oct 2026, 12 days ago. Your threshold is more than 5 days.",

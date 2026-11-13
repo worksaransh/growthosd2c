@@ -99,8 +99,8 @@ describe("alerts, against the imported sample data", () => {
     }, 300_000);
 
     it("lists every rule, off, and raises nothing while no threshold is set", async () => {
-      expect(evaluation.results.filter((result) => result.rule.key !== "data_age_max_days")).toHaveLength(9);
-      expect(one("data_age_max_days")).toHaveLength(5);
+      expect(evaluation.results.filter((result) => result.rule.key !== "data_age_max_days")).toHaveLength(11);
+      expect(one("data_age_max_days")).toHaveLength(6);
       expect(evaluation.results.every((result) => result.state === "off")).toBe(true);
       expect(await db.alert.count({ where: { businessId: tenant.businessId } })).toBe(0);
     });
@@ -191,14 +191,16 @@ describe("alerts, against the imported sample data", () => {
 
     it("data age: days since the last day each source has figures for, one result per source", () => {
       const results = one("data_age_max_days");
-      expect(results.map((result) => result.entityRef)).toEqual(["source:orders", "source:meta", "source:google", "source:shipments", "source:payments"]);
-      expect(results.map((result) => result.entityLabel)).toEqual(["Shopify orders", "Meta Ads", "Google Ads", "Prozo shipments", "PayU payments"]);
-      for (const result of results) {
+      expect(results.map((result) => result.entityRef)).toEqual(["source:orders", "source:meta", "source:google", "source:shipments", "source:payments", "source:stock"]);
+      expect(results.map((result) => result.entityLabel)).toEqual(["Shopify orders", "Meta Ads", "Google Ads", "Prozo shipments", "PayU payments", "Stock count"]);
+      for (const result of results.slice(0, 5)) {
         expect(result.measured.status).toBe("actual");
         expect(result.measured.value).toBeGreaterThanOrEqual(10);
         expect(result.measured.value).toBeLessThanOrEqual(13);
       }
       expect(results[0].measured.value).toBe(12);
+      // No stock file was imported: nothing to be old.
+      expect(results[5].measured).toMatchObject({ value: null, status: "missing", reason: "Nothing from Stock count is imported." });
     });
   });
 
@@ -387,7 +389,7 @@ describe("alerts, against the imported sample data", () => {
       expect(new Map(some.notes).get("Who sees what")).toMatch(/Only alerts about figures/);
 
       const rulesAll = await buildExport("alert-rules", context([...ALL_PERMISSIONS]));
-      expect(rulesAll.sheets[0].rows).toHaveLength(10);
+      expect(rulesAll.sheets[0].rows).toHaveLength(12);
       expect(rulesAll.sheets[0].rows.find((row) => row.rule === "RTO rate goes above")).toMatchObject({ threshold: 1, unit: "%", alertsWhen: "above 1%", screen: "RTO" });
       expect(rulesAll.sheets[0].rows.find((row) => row.rule === "Cancellation rate goes above")).toMatchObject({ threshold: null, alertsWhen: null });
       expect(rulesAll.sheets[0].rows.find((row) => row.rule === "Payment success rate falls below")).toMatchObject({ threshold: 99, alertsWhen: "below 99%" });

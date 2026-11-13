@@ -38,7 +38,7 @@ export function judge(def: RuleDef, threshold: number | null, measured: Measured
     return { state: "unchecked", figure: null, message: null, note: `There is nothing to compare with: ${range} isn't fully imported, or had none.` };
   }
 
-  const input = { threshold, figure, value: measured.value as number, previous: measured.previous, window: measured.window, compare: measured.compare, entityLabel };
+  const input = { threshold, figure, value: measured.value as number, previous: measured.previous, window: measured.window, compare: measured.compare, entityLabel, items: measured.items };
   return isCrossed(def, figure, threshold)
     ? { state: "crossed", figure, message: alertMessage(def, input), note: null }
     : { state: "ok", figure, message: null, note: backWithinText(def, input) };
@@ -72,6 +72,7 @@ function detailsOf(result: RuleResult): Prisma.InputJsonValue {
     window: measured.window ? { from: measured.window.from, to: measured.window.to } : null,
     compare: measured.compare ? { from: measured.compare.from, to: measured.compare.to } : null,
     entityLabel: result.entityLabel,
+    items: measured.items ? measured.items.slice(0, 10) : null,
   };
 }
 

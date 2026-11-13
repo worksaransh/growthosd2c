@@ -34,6 +34,7 @@ export async function createTenant(label: string): Promise<Tenant> {
       const businessId = business.id;
       await db.auditLog.deleteMany({ where: { user: { businessId } } });
       await db.alert.deleteMany({ where: { businessId } });
+      await db.stockLevel.deleteMany({ where: { businessId } });
       await db.businessRule.deleteMany({ where: { businessId } });
       await db.import.deleteMany({ where: { businessId } }); // files, raw rows and ledger entries go with them
       await db.adMetric.deleteMany({ where: { campaign: { channel: { businessId } } } });

@@ -26,7 +26,14 @@ function notes(ctx: ExportContext, id: ExportId, extra: [string, string][]): Exp
   ];
 }
 
-const looksAt = (rule: RuleDef): string => (rule.days === 0 ? "the latest day each source has figures for" : `the latest ${rule.days} days the files cover, against the ${rule.days} before`);
+const looksAt = (rule: RuleDef): string =>
+  rule.days === 0
+    ? "the latest day each source has figures for"
+    : rule.source === "inventory"
+      ? `the latest stock count, with sales over the latest ${rule.days} days the orders cover`
+      : rule.bound === "falls_by" || rule.bound === "rises_by"
+        ? `the latest ${rule.days} days the files cover, against the ${rule.days} before`
+        : `the latest ${rule.days} days the files cover`;
 
 async function alertsExport(ctx: ExportContext): Promise<ExportDocument> {
   const alerts = await allAlerts(ctx.businessId, ctx.granted, CSV_ROW_LIMIT);

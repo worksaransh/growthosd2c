@@ -18,12 +18,15 @@ describe("the catalog of reports", () => {
     }
   });
 
-  it("is made of summaries of a period, never a list of every order, customer, parcel or payment, and never the setup", () => {
+  it("is made of summaries, never a list of every order, customer, parcel or payment, and never the cost setup", () => {
     const rowLevel: ExportId[] = ["orders", "customers", "products", "shipments", "payment-transactions", "activity-log"];
+    const setup: ExportId[] = ["product-costs", "cost-periods", "expenses"];
     for (const report of REPORTS) {
       for (const part of report.parts) {
         expect(rowLevel.includes(part), `${report.id} holds ${part}`).toBe(false);
-        expect(isPeriodless(part), `${report.id} holds ${part}`).toBe(false);
+        expect(setup.includes(part), `${report.id} holds ${part}`).toBe(false);
+        // A sheet about the period has a period; the stock sheets describe the latest count and have none.
+        if (isPeriodless(part)) expect(part.startsWith("stock") || part === "sku-analysis", `${report.id} holds ${part}`).toBe(true);
       }
     }
   });
@@ -33,6 +36,7 @@ describe("the catalog of reports", () => {
     expect(sourcesOf(["revenue-daily", "ad-spend-daily"])).toEqual(["orders", "ads"]);
     expect(sourcesOf(["pnl"])).toEqual(["orders", "ads", "shipments"]);
     expect(sourcesOf(["payment-modes"])).toEqual(["payments"]);
+    expect(sourcesOf(["sku-analysis"])).toEqual(["orders", "stock"]);
     expect(sourcesOf([])).toEqual([]);
   });
 

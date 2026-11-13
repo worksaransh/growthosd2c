@@ -383,6 +383,33 @@ what the generated records say, then breaks the data on purpose (a payment of th
 parcel and a payment for orders Shopify never sent, parcels with no order or charge, lines with no SKU, a repeated order number, old pending payments, a
 gap between two order files) and checks that each is found exactly once and nowhere else. A browser run did the same through the screens and the export.
 
+## Inventory (exact rules)
+
+Source: `lib/inventory/analysis.ts` (every rule below, pure), `lib/inventory/data.ts` (what is read), the importers in `lib/imports/definitions/stock.ts`.
+
+**The count.** A stock file is a snapshot: one row per SKU, place and day. Shopify's Inventory export (Products → Inventory → Export) gives Available, Committed, Unavailable, Incoming and On hand
+for each variant and location; a variant the store doesn't count is written "not stocked" and is left out (it says nothing about stock). Prozo's stock report is read from its best-guess column
+names; the mapping step lets you match them. A file with no date column is dated the day it was imported (in the business's time zone); a later file never overwrites an earlier day, so history is
+kept; a second file for the same day replaces that day's figures (and a rollback puts them back exactly). A quantity a file doesn't carry is "not reported" (blank), never zero.
+
+**Which count the screens use.** Only one: the source whose latest count is most recent (Prozo's, the warehouse's own count, when both are from the same day). Shopify's and Prozo's are never
+added together, and the other is named on the screen as older and not used.
+
+| Figure | Rule |
+|---|---|
+| Available | The file's Available, or when it gives none, on hand − committed − unavailable. Summed over a SKU's warehouses; a total is marked short when some warehouse doesn't say |
+| Stock value at cost | Units on hand (or available, when on hand isn't given) × the cost per unit in Cost Master today, for SKUs that have a cost; the screen says how many do |
+| Sales pace | Units sold on orders that stood in the latest 7 and 30 days the imported orders cover (ending on the last day they reach, not today). If any of the 30 days has no imported orders the pace is unknown and no SKU is judged |
+| Days of cover | Available ÷ (units sold in 30 days ÷ 30). 0 for a SKU that sells and is out of stock; none for a SKU that sold nothing |
+| Where a SKU stands | Out of stock (available ≤ 0); Running low (cover < low limit); Too much (cover > high limit); Healthy; No sales (stock, nothing sold in 30 days); Can't tell (no quantity, or pace unknown); No stock figure (it sold and no stock file lists it) |
+| The limits | 14 and 90 days sort the SKUs until the business sets its own on Stock Alerts; only a limit the business sets raises an alert. Cover exactly on a limit is not past it |
+| Projected stockout | Days = available ÷ units a day; the date is the day the stock was counted plus the whole days it lasts. Three paces: the lower of the 7- and 30-day pace, the 30-day pace, the higher of the two. **An estimate**: it assumes the recent pace carries on (no season, no promotion, no restock) and ignores incoming stock |
+
+**How these are verified.** `npm run test:db` pushes the two sample stock files through the real import pipeline (created / updated / skipped rows, a "not stocked" row, bad quantities, a damaged SKU, a
+second file on the same day, an earlier day kept, rollback exact), then works every SKU's stock over its warehouses, sales pace, cover, status, value and projected dates out one SKU at a time from the generated
+orders and compares them with what the screens read; it checks the two-source choice, a business with no orders, the limits, the two stock alerts, and the three downloads and the Inventory report (workbook
+formulas included). A browser run imported both files through the wizard and checked every screen against the files and the database.
+
 ## Alerts (exact rules)
 
 Source: `lib/alerts/rules.ts` (the catalog, the check and the wording), `measure.ts` (the figures), `evaluate.ts` (opening and closing alerts).
@@ -401,7 +428,9 @@ shows an example number, not a recommendation). Each figure is taken from the sa
 | Payment success rate | Successful ÷ (successful + failed + backed out) | latest 7 days of payments | below the threshold |
 | Gateway fee rate | Fees with GST ÷ collected | latest 30 days of payments | above the threshold |
 | Contribution margin | Contribution ÷ revenue kept (Contribution Margin) | latest 30 days of orders | below the threshold (0 is allowed: "when it goes negative") |
-| Data age | Days from the last day a source has figures for to today, for Shopify, Meta, Google, Prozo and PayU separately | n/a | more than the threshold (whole days) |
+| Lowest stock cover | The fewest days of stock any SKU has (Stock Alerts) | latest stock count, sales over the latest 30 days of orders | below the threshold (days) |
+| Most stock cover | The most days of stock any SKU has, among those that sold | latest stock count, sales over the latest 30 days of orders | above the threshold (days) |
+| Data age | Days from the last day a source has figures for to today, for Shopify, Meta, Google, Prozo, PayU and the stock count separately | n/a | more than the threshold (whole days) |
 
 **The window ends on the last day the files cover, not on today.** A week with no file would otherwise read as a week with no sales. The data-age alert is
 what says a file is old. A blended figure (MER, CAC) uses the days both the orders and the ad reports cover, and the ad reports of the platforms that have a
@@ -445,6 +474,7 @@ missing, and how each figure is worked out.
 | Shipping and RTO report | Shipping by courier, Shipping by state |
 | Payments report | Payments by mode, Refunds, Payouts |
 | Profit and loss report | Profit and loss, Contribution by day, Product profitability |
+| Inventory report | Stock levels, SKU analysis, Stockout forecast |
 | Data trust report | Reconciliation gaps |
 
 **Only what the person may see.** Each sheet needs the permission of the export it is (Revenue, Marketing, Operations, Payments, Profitability, Data quality), and the

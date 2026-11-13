@@ -50,6 +50,12 @@ export const REPORTS = [
     parts: ["pnl", "contribution-daily", "product-profitability"],
   },
   {
+    id: "inventory",
+    title: "Inventory report",
+    description: "What the latest stock count says is in stock, how fast each SKU sells, and when each runs out (an estimate).",
+    parts: ["stock-levels", "sku-analysis", "stock-forecast"],
+  },
+  {
     id: "trust",
     title: "Data trust report",
     description: "Every place Shopify's orders, the courier's parcels and the gateway's payments disagree.",
@@ -77,7 +83,7 @@ export function reportsFor(granted: ReadonlySet<PermissionKey>): { report: Repor
 }
 
 /** Which kind of imported file each export stands on, so a report can say how far each reaches for the dates chosen. */
-export type CoverageKind = "orders" | "ads" | "shipments" | "payments";
+export type CoverageKind = "orders" | "ads" | "shipments" | "payments" | "stock";
 
 export const PART_SOURCES: Partial<Record<ExportId, readonly CoverageKind[]>> = {
   "revenue-daily": ["orders"],
@@ -101,12 +107,15 @@ export const PART_SOURCES: Partial<Record<ExportId, readonly CoverageKind[]>> = 
   "product-profitability": ["orders", "shipments"],
   pnl: ["orders", "shipments", "ads"],
   reconciliation: ["orders", "shipments", "payments"],
+  "stock-levels": ["stock"],
+  "sku-analysis": ["stock", "orders"],
+  "stock-forecast": ["stock", "orders"],
 };
 
-export const COVERAGE_LABEL: Record<CoverageKind, string> = { orders: "Shopify orders", ads: "Ad reports", shipments: "Prozo shipments", payments: "PayU payments" };
+export const COVERAGE_LABEL: Record<CoverageKind, string> = { orders: "Shopify orders", ads: "Ad reports", shipments: "Prozo shipments", payments: "PayU payments", stock: "Stock count" };
 
 /** The kinds of file a set of exports stands on, in a fixed order. */
 export function sourcesOf(parts: readonly ExportId[]): CoverageKind[] {
   const wanted = new Set(parts.flatMap((part) => PART_SOURCES[part] ?? []));
-  return (["orders", "ads", "shipments", "payments"] as const).filter((kind) => wanted.has(kind));
+  return (["orders", "ads", "shipments", "payments", "stock"] as const).filter((kind) => wanted.has(kind));
 }

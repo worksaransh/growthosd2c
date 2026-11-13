@@ -212,8 +212,16 @@ same unified model first.
 - **2026-11-12 (and then)** — **Reports are done.** Decisions made without asking: a report is a single Excel workbook of the exports that belong together (the
   daily, marketing, product, shipping and RTO reports from the original list, plus payments, profit and loss and data trust), for the dates chosen in the header;
   a role gets only the sheets it may see and the workbook says which were left out; each report says how far the imported files reach and what is missing; it holds
-  summaries, never every order or customer. **Still open:** whether you want any report emailed or scheduled (that needs a sender), the inventory report (it waits
-  for Inventory), and whether other sheets should be combined differently.
+  summaries, never every order or customer. **Still open:** whether you want any report emailed or scheduled (that needs a sender), an inventory report (now built, as the Inventory report), and whether other sheets should be combined differently.
+
+- **2026-11-13 (and then)** — **Inventory is done.** Decisions made without asking: stock comes from two files, Shopify's Inventory export (a standard format) and Prozo's
+  stock report (its columns are a guess, so the mapping step matters); the screens use the single most recent count, never both added; a stock file with no
+  date is dated the day it was imported; "days of cover" is what can be sold divided by the daily sales over the latest 30 days the orders cover (never "today");
+  a SKU that sells and appears in no stock file is shown as having no stock figure, not as zero; incoming stock is shown but never counted as available or used in a
+  projection; projected stockout dates are labelled ESTIMATED and assume the recent pace carries on; until you set your own limits, 14 and 90 days sort the SKUs
+  into the lists and nothing alerts. **Still open:** the real column names of Prozo's stock report (send one and the importer is checked against it), whether
+  Shopify's Inventory export is kept in step with Prozo's count or is a separate record, what limits (days of cover) you want, whether returned (RTO) goods go
+  back into sellable stock (it changes the count, not the app), and whether you want reorder quantities (they need lead times and minimum orders).
 
 ## Confirmed Systems in Use
 

@@ -22,6 +22,7 @@ export type LedgerEntity =
   | "paymentRefund"
   | "paymentSettlement"
   | "inventory"
+  | "stockLevel"
   | "costRule";
 
 export type Effect = { entityId: string; action: "created" | "updated"; before: unknown };

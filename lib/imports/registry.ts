@@ -3,11 +3,12 @@ import { PAYU_REFUNDS, PAYU_SETTLEMENT, PAYU_TRANSACTIONS } from "./definitions/
 import { PROZO_SHIPMENTS } from "./definitions/prozo-shipments";
 import { SHOPIFY_ORDERS } from "./definitions/shopify-orders";
 import { SHOPIFY_PRODUCTS } from "./definitions/shopify-products";
+import { PROZO_STOCK, SHOPIFY_INVENTORY } from "./definitions/stock";
 import type { ImportDefinition, ImportSource } from "./types";
 
 // One entry per (source, report type) the app knows how to interpret. Each importer milestone adds
 // its definitions here. Anything not listed is still accepted and stored in the raw layer.
-const DEFINITIONS: ImportDefinition[] = [SHOPIFY_ORDERS, SHOPIFY_PRODUCTS, META_CAMPAIGNS, META_AD_SETS, META_ADS, GOOGLE_CAMPAIGNS, PROZO_SHIPMENTS, PAYU_TRANSACTIONS, PAYU_REFUNDS, PAYU_SETTLEMENT];
+const DEFINITIONS: ImportDefinition[] = [SHOPIFY_ORDERS, SHOPIFY_PRODUCTS, META_CAMPAIGNS, META_AD_SETS, META_ADS, GOOGLE_CAMPAIGNS, PROZO_SHIPMENTS, PROZO_STOCK, SHOPIFY_INVENTORY, PAYU_TRANSACTIONS, PAYU_REFUNDS, PAYU_SETTLEMENT];
 
 export function listDefinitions(): ImportDefinition[] {
   return DEFINITIONS;

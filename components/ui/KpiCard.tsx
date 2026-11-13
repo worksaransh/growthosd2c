@@ -17,6 +17,8 @@ type KpiCardProps = {
   compareLabel?: string;
   /** Why there is no value, shown when value is null. */
   reason?: string;
+  /** The figure is a count as of a day (stock), not something to set against another period: no "No comparison available" line. */
+  noComparison?: boolean;
 };
 
 const DIRECTION_ICON = { up: ArrowUpRight, down: ArrowDownRight, flat: Minus };
@@ -24,7 +26,7 @@ const DIRECTION_ICON = { up: ArrowUpRight, down: ArrowDownRight, flat: Minus };
 const TONE_ICON_CLASS: Record<DeltaTone, string> = { good: "text-good", bad: "text-critical", neutral: "text-muted" };
 const TONE_WORD: Record<DeltaTone, string> = { good: "better", bad: "worse", neutral: "" };
 
-export function KpiCard({ label, href, unit, polarity, status, value, previous, compareLabel, reason }: KpiCardProps) {
+export function KpiCard({ label, href, unit, polarity, status, value, previous, compareLabel, reason, noComparison }: KpiCardProps) {
   const delta = value !== null && previous != null ? computeDelta(unit, value, previous, polarity) : null;
   const DeltaIcon = delta ? DIRECTION_ICON[delta.direction] : null;
 
@@ -59,7 +61,7 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
               {TONE_WORD[delta.tone] && `${TONE_WORD[delta.tone]}, `}vs {compareLabel ?? "previous period"}
             </span>
           </p>
-        ) : (
+        ) : noComparison ? null : (
           <p className="text-xs text-muted">No comparison available</p>
         )}
         <DataStatusBadge status={status} />

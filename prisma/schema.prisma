@@ -43,6 +43,7 @@ model Business {
   paymentSettlements PaymentSettlement[]
   costRules         CostRule[]
   expenses          Expense[]
+  stockLevels       StockLevel[]
   dailyMetrics      DailyMetric[]
   alerts            Alert[]
   businessRules     BusinessRule[]
@@ -832,6 +833,40 @@ enum CostScope {
 enum CostAmountType {
   fixed
   percentage
+}
+
+// What is in stock for each SKU, as a stock file said it on a day: one row per source, SKU, place and day. A SKU is matched to its sales by
+// `skuKey` (the SKU lower-cased and trimmed). `location` is '' when the file names none (NOT NULL so the unique index dedupes). A quantity the
+// file doesn't carry, or that a store doesn't track, is null ("not reported"), never zero. `source` is where the figures came from
+// ('shopify' for its Inventory export, 'prozo' for the warehouse's stock report).
+model StockLevel {
+  id                String   @id @default(cuid())
+  businessId        String   @map("business_id")
+  source            String
+  sku               String
+  skuKey            String   @map("sku_key")
+  title             String?
+  location          String   @default("")
+  onHand            Int?     @map("on_hand")
+  /// Sellable now. Null when the file doesn't say; then on hand less committed and unavailable stands in for it.
+  available         Int?
+  /// Held for orders not yet shipped.
+  committed         Int?
+  /// On its way in (purchase orders, transfers).
+  incoming          Int?
+  /// Damaged, expired or otherwise not for sale.
+  unavailable       Int?
+  asOfDate          DateTime @map("as_of_date") @db.Date
+  createdByImportId String?  @map("created_by_import_id")
+  updatedByImportId String?  @map("updated_by_import_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, source, skuKey, location, asOfDate])
+  @@index([businessId, asOfDate])
+  @@index([businessId, skuKey])
+  @@map("stock_levels")
 }
 
 model CostRule {

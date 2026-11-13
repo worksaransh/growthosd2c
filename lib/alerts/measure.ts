@@ -4,11 +4,13 @@
 // the screen itself labels Partial or Missing is reported as such, and the check leaves it alone.
 import type { MetricsContext } from "@/lib/dashboard/context";
 import { loadBlended } from "@/lib/dashboard/marketing-data";
+import { loadInventory } from "@/lib/inventory/data";
 import { loadShipments } from "@/lib/dashboard/operations-data";
 import { loadPayments } from "@/lib/dashboard/payments-data";
 import { loadProfit } from "@/lib/dashboard/profit-data";
 import { loadSales } from "@/lib/dashboard/sales-data";
 import { DATA_STATUS_LABEL, type DataStatus } from "@/lib/data-status";
+import { db } from "@/lib/db";
 import { addDays, daysBetween, formatRange, type DateRange } from "@/lib/date-range";
 import { intersectCoverage, missingSpans, type ImportCoverage } from "@/lib/metrics/coverage";
 import type { KpiItem } from "@/lib/metrics/kpis";
@@ -26,6 +28,8 @@ export type Measured = {
   value: number | null;
   /** The same figure for the period before, only when both periods are whole. */
   previous: number | null;
+  /** The things behind a lowest or highest figure (SKUs), the most extreme first. */
+  items?: { label: string; value: number }[];
   status: DataStatus;
   /** Why there is no usable figure. */
   reason: string | null;
@@ -43,18 +47,26 @@ const NONE = (reason: string, entity: Measured["entity"] = null): Measured => ({
 
 const spansText = (spans: readonly DateRange[]) => spans.map((span) => formatRange(span)).join(", ");
 
-type Coverages = { orders: ImportCoverage; ads: ImportCoverage; meta: ImportCoverage; google: ImportCoverage; shipments: ImportCoverage; payments: ImportCoverage };
+type Coverages = { orders: ImportCoverage; ads: ImportCoverage; meta: ImportCoverage; google: ImportCoverage; shipments: ImportCoverage; payments: ImportCoverage; stock: ImportCoverage };
+
+/** The days a stock count was taken on: the first and last count. */
+async function stockCoverage(businessId: string): Promise<ImportCoverage> {
+  const [row] = await db.$queryRaw<{ first: Date | null; last: Date | null }[]>`SELECT MIN(as_of_date) AS first, MAX(as_of_date) AS last FROM stock_levels WHERE business_id = ${businessId}`;
+  if (!row || !row.first || !row.last) return null;
+  return { from: row.first.toISOString().slice(0, 10), to: row.last.toISOString().slice(0, 10), gaps: [] };
+}
 
 async function readCoverages(businessId: string, timeZone: string): Promise<Coverages> {
-  const [orders, ads, meta, google, shipments, payments] = await Promise.all([
+  const [orders, ads, meta, google, shipments, payments, stock] = await Promise.all([
     orderCoverage(businessId, timeZone),
     adCoverage(businessId),
     adCoverage(businessId, ["meta"]),
     adCoverage(businessId, ["google"]),
     shipmentCoverage(businessId, timeZone),
     paymentCoverage(businessId, timeZone),
+    stockCoverage(businessId),
   ]);
-  return { orders, ads, meta, google, shipments, payments };
+  return { orders, ads, meta, google, shipments, payments, stock };
 }
 
 /** The coverage a rule's window has to sit inside: the days its source (or every source it blends) has figures for. Null when there are none to speak of. */
@@ -71,6 +83,7 @@ function coverageFor(def: RuleDef, c: Coverages): ImportCoverage {
     case "blended":
       if (def.tile === "ad_spend") return c.ads;
       return c.orders && c.ads ? intersectCoverage([c.orders, c.ads]) : null;
+    case "inventory":
     case "freshness":
       return null;
   }
@@ -90,6 +103,8 @@ function noCoverageReason(def: RuleDef, c: Coverages): string {
       if (!c.ads) return "No ad reports have been imported yet.";
       if (def.tile === "ad_spend") return "No ad reports have been imported yet.";
       return !c.orders ? "No Shopify orders have been imported yet." : "The imported orders and ad reports have no days in common.";
+    case "inventory":
+      return "No stock file has been imported yet.";
     case "freshness":
       return "Nothing is imported.";
   }
@@ -117,6 +132,7 @@ export async function measureRules(businessId: string, timeZone: string, today: 
         shipments: () => loadShipments(ctx),
         payments: () => loadPayments(ctx),
         profit: () => loadProfit(ctx),
+        inventory: () => Promise.reject(new Error("Stock cover has no tiles")),
         freshness: () => Promise.reject(new Error("Data age has no tiles")),
       }[def.source];
       load = run().then((data) => data.tiles);
@@ -127,6 +143,7 @@ export async function measureRules(businessId: string, timeZone: string, today: 
 
   async function measure(def: RuleDef): Promise<Measured[]> {
     if (def.source === "freshness") return freshness(coverages, today);
+    if (def.source === "inventory") return stockCover(def, businessId, timeZone);
     const coverage = coverageFor(def, coverages);
     if (!coverage) return [NONE(noCoverageReason(def, coverages))];
     const { window, compare } = windowsOf(coverage, def.days);
@@ -149,10 +166,31 @@ function freshness(c: Coverages, today: string): Measured[] {
     { ref: "google", label: "Google Ads", coverage: c.google },
     { ref: "shipments", label: "Prozo shipments", coverage: c.shipments },
     { ref: "payments", label: "PayU payments", coverage: c.payments },
+    { ref: "stock", label: "Stock count", coverage: c.stock },
   ];
   return sources.map(({ ref, label, coverage }): Measured => {
     const entity = { ref: `source:${ref}`, label };
     if (!coverage) return NONE(`Nothing from ${label} is imported.`, entity);
     return { entity, value: Math.max(0, daysBetween(coverage.to, today)), previous: null, status: "actual", reason: null, window: { from: coverage.from, to: coverage.to }, compare: null };
   });
+}
+
+/**
+ * The lowest and the highest stock cover over the SKUs that are in stock and selling, with the SKUs behind each, taken from the same
+ * loader the Inventory screens use. A SKU that sells and is out of stock has 0 days of cover (it is the lowest there is); one with stock
+ * and no sales has no cover to speak of and is not part of either figure.
+ */
+async function stockCover(def: RuleDef, businessId: string, timeZone: string): Promise<Measured[]> {
+  const data = await loadInventory(businessId, timeZone);
+  const window = data.paceWindow;
+  const gone = (reason: string): Measured[] => [{ entity: null, value: null, previous: null, status: "missing", reason, window, compare: null }];
+  if (!data.stock) return gone("No stock file has been imported yet.");
+  if (!data.paceKnown) return gone(data.paceReason ?? "How fast each SKU sells isn't known.");
+
+  const covers = data.rows
+    .filter((row) => row.cover !== null && (row.status === "out" ? (row.units30 ?? 0) > 0 : row.status === "low" || row.status === "healthy" || row.status === "excess"))
+    .map((row) => ({ label: row.sku, value: row.cover as number }));
+  if (covers.length === 0) return gone("No SKU that is in stock has sold in the latest 30 days, so there is no stock cover to measure.");
+  const items = (def.bound === "below" ? covers.sort((a, b) => a.value - b.value) : covers.sort((a, b) => b.value - a.value)).slice(0, 200);
+  return [{ entity: null, value: items[0].value, previous: null, items, status: "calculated", reason: null, window, compare: null }];
 }

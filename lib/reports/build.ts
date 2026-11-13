@@ -1,26 +1,28 @@
 // Builds a report: the exports that belong to it, for the dates chosen, as the sheets of one workbook, with a first-class account of what is
 // missing. Every sheet is the export of the same name (so it is what the screen shows, with the same live formulas); a sheet the person's
 // role can't see is left out and said to be; a sheet too long for a workbook is left out and says where its CSV is.
-import { formatRange, type DateRange } from "@/lib/date-range";
+import { formatDate, formatRange, type DateRange } from "@/lib/date-range";
 import { EXPORTS, XLSX_ROW_LIMIT, type ExportId } from "@/lib/export/catalog";
 import { localText } from "@/lib/export/csv";
 import { buildExport, type ExportContext } from "@/lib/export/datasets";
 import type { ExportDocument, ExportSheet } from "@/lib/export/types";
+import { loadInventory } from "@/lib/inventory/data";
 import { missingSpans, rangeCoverage, type ImportCoverage } from "@/lib/metrics/coverage";
 import { COVERAGE_LABEL, partsFor, sourcesOf, type CoverageKind, type ReportDef } from "./catalog";
 
 // ── How far each kind of file reaches ──────────────────────────────────────────────────────────
 
 export type CoverageState = "complete" | "partial" | "none" | "never";
-export type CoverageNote = { kind: CoverageKind; label: string; state: CoverageState; text: string };
+export type CoverageNote = { kind: CoverageKind; label: string; state: CoverageState; text: string; /** What the screen calls the state, when "whole period" or "partial" would be the wrong words (a stock count has no period). */ badge?: string };
 
-const coverageOf = (ctx: ExportContext, kind: CoverageKind): ImportCoverage => ({ orders: ctx.coverage, ads: ctx.adCoverage, shipments: ctx.shipmentCoverage, payments: ctx.paymentCoverage })[kind];
+// A stock count has no period to cover: it is described by `stockNote`, never by days.
+const coverageOf = (ctx: ExportContext, kind: Exclude<CoverageKind, "stock">): ImportCoverage => ({ orders: ctx.coverage, ads: ctx.adCoverage, shipments: ctx.shipmentCoverage, payments: ctx.paymentCoverage })[kind];
 
 const span = (range: DateRange) => formatRange(range);
 
-/** For the dates chosen: whether each kind of file covers all of them, some, or none, in words. */
+/** For the dates chosen: whether each kind of file covers all of them, some, or none, in words. (A stock count has no period: see `coverageFor`.) */
 export function coverageNotes(ctx: ExportContext, kinds: readonly CoverageKind[]): CoverageNote[] {
-  return kinds.map((kind): CoverageNote => {
+  return kinds.filter((kind): kind is Exclude<CoverageKind, "stock"> => kind !== "stock").map((kind): CoverageNote => {
     const label = COVERAGE_LABEL[kind];
     const coverage = coverageOf(ctx, kind);
     if (!coverage) return { kind, label, state: "never", text: "Nothing has been imported yet." };
@@ -31,6 +33,22 @@ export function coverageNotes(ctx: ExportContext, kinds: readonly CoverageKind[]
     const missing = missingSpans(ctx.range, coverage).map(span).join(", ");
     return { kind, label, state, text: `${reach}. Nothing is imported for ${missing}, so the figures are partial.` };
   });
+}
+
+/** The latest stock count: when it was taken and by whom, and that it is old when it is a week or more. */
+export async function stockNote(ctx: ExportContext): Promise<CoverageNote> {
+  const label = COVERAGE_LABEL.stock;
+  const data = await loadInventory(ctx.businessId, ctx.timeZone, ctx.generatedAt);
+  if (!data.stock) return { kind: "stock", label, state: "never", text: "Nothing has been imported yet." };
+  const old = data.stock.age >= 7;
+  const text = `Counted on ${formatDate(data.stock.asOf)} (${data.stock.source === "prozo" ? "Prozo" : "Shopify"}), ${data.stock.age} day${data.stock.age === 1 ? "" : "s"} before this was made.${old ? " A count a week or more old may no longer match the shelves." : ""}`;
+  return { kind: "stock", label, state: old ? "partial" : "complete", text, badge: old ? "Old count" : "Latest count" };
+}
+
+/** How far each kind of file reaches for the dates chosen, and the stock count's age. */
+export async function coverageFor(ctx: ExportContext, kinds: readonly CoverageKind[]): Promise<CoverageNote[]> {
+  const notes = coverageNotes(ctx, kinds);
+  return kinds.includes("stock") ? [...notes, await stockNote(ctx)] : notes;
 }
 
 // ── The report ─────────────────────────────────────────────────────────────────────────────────
@@ -86,7 +104,7 @@ export async function buildReport(report: ReportDef, ctx: ExportContext, options
     }
   }
 
-  const coverage = coverageNotes(ctx, sourcesOf(kept));
+  const coverage = await coverageFor(ctx, sourcesOf(kept));
   const notes: ExportDocument["notes"] = [
     ["Report", report.title],
     ["Business", ctx.businessName],

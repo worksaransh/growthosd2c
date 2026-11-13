@@ -63,7 +63,7 @@ export function ReportCard({ report, included, leftOut, coverage, query }: Props
               <li key={note.kind} className="flex items-start gap-2">
                 <Icon size={14} aria-hidden className={`mt-0.5 shrink-0 ${className}`} />
                 <span>
-                  <span className="font-medium">{note.label}</span> <span className="text-xs uppercase tracking-wide text-ink-2">{label}</span>
+                  <span className="font-medium">{note.label}</span> <span className="text-xs uppercase tracking-wide text-ink-2">{note.badge ?? label}</span>
                   <span className="block text-xs text-ink-2">{note.text}</span>
                 </span>
               </li>

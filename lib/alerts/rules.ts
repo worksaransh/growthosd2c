@@ -16,6 +16,8 @@ export type RuleKey =
   | "payment_success_min_pct"
   | "gateway_fee_rate_max_pct"
   | "contribution_margin_min_pct"
+  | "low_stock_days_min"
+  | "overstock_days_max"
   | "data_age_max_days";
 
 /** How a figure is judged against its threshold. */
@@ -23,7 +25,7 @@ export type Bound = "below" | "above" | "falls_by" | "rises_by" | "older_than";
 /** What the threshold is written in. A percent threshold is typed as a percent (25 means 25%). */
 export type ThresholdUnit = "percent" | "ratio" | "inr" | "days";
 /** Which screen's figures the rule reads (the same loaders the screens use, so an alert agrees with the screen it points at). */
-export type MeasureSource = "sales" | "blended" | "shipments" | "payments" | "profit" | "freshness";
+export type MeasureSource = "sales" | "blended" | "shipments" | "payments" | "profit" | "inventory" | "freshness";
 export type Severity = "info" | "warning" | "critical";
 
 export type RuleDef = {
@@ -219,6 +221,44 @@ export const RULES: readonly RuleDef[] = [
     help: "What orders contribute after product, shipping, fee and marketing costs, as a share of revenue kept, over the latest 30 days of orders. Checked only when every cost is known.",
   },
   {
+    key: "low_stock_days_min",
+    title: "A SKU's stock covers fewer than this many days of sales",
+    subject: "Lowest stock cover",
+    bound: "below",
+    unit: "days",
+    days: 30,
+    source: "inventory",
+    tile: "lowest_cover",
+    tileUnit: "days",
+    access: "view.inventory",
+    severity: "warning",
+    href: "/inventory/stock-alerts",
+    min: 1,
+    max: 365,
+    integer: true,
+    example: "14",
+    help: "The fewest days of stock any SKU has: what can be sold ÷ its daily sales over the latest 30 days of orders. A SKU that sells and is out of stock counts as 0. The Stock Alerts screen lists the SKUs.",
+  },
+  {
+    key: "overstock_days_max",
+    title: "A SKU's stock covers more than this many days of sales",
+    subject: "Most stock cover",
+    bound: "above",
+    unit: "days",
+    days: 30,
+    source: "inventory",
+    tile: "highest_cover",
+    tileUnit: "days",
+    access: "view.inventory",
+    severity: "info",
+    href: "/inventory/stock-alerts",
+    min: 1,
+    max: 3650,
+    integer: true,
+    example: "120",
+    help: "The most days of stock any SKU has, among SKUs in stock that sold in the latest 30 days of orders. Stock that hasn't sold at all is listed separately on Stock Alerts.",
+  },
+  {
     key: "data_age_max_days",
     title: "A source's latest file is more than this many days old",
     subject: "Data age",
@@ -235,7 +275,7 @@ export const RULES: readonly RuleDef[] = [
     max: 365,
     integer: true,
     example: "7",
-    help: "Days between today and the last day each of Shopify, Meta Ads, Google Ads, Prozo and PayU has figures for. Every screen is only as current as its last file.",
+    help: "Days between today and the last day each of Shopify, Meta Ads, Google Ads, Prozo and PayU has figures for, and the day of the latest stock count. Every screen is only as current as its last file.",
   },
 ];
 
@@ -362,11 +402,13 @@ export type MessageInput = {
   compare: DateRange | null;
   /** What a rule about several things is about now ("Meta Ads"). */
   entityLabel?: string | null;
+  /** The things behind a figure that is the lowest or highest of many (SKUs), the most extreme first. */
+  items?: { label: string; value: number }[];
 };
 
 /** What an alert says: what was measured, over which days, what it came to and what the threshold is. It states, and never guesses at a cause. */
 export function alertMessage(def: RuleDef, input: MessageInput): string {
-  const { threshold, figure, value, previous, window, compare, entityLabel } = input;
+  const { threshold, figure, value, previous, window, compare, entityLabel, items } = input;
   if (def.bound === "older_than") {
     const last = window ? formatDate(window.to) : "an unknown day";
     return `${entityLabel ?? "A source"}: the latest day imported is ${last}, ${amountText(def, figure)} ago. Your threshold is ${thresholdText(def, threshold)}.`;
@@ -377,7 +419,17 @@ export function alertMessage(def: RuleDef, input: MessageInput): string {
     const against = compare && previous !== null ? ` (${formatRange(compare)}: ${figureText(def, previous)})` : "";
     return `${def.subject} for ${days} was ${figureText(def, value)}, ${shownPrecision(def, figure).toFixed(1)}% ${direction} than the ${def.days} days before${against}. Your threshold is ${thresholdText(def, threshold)}.`;
   }
-  return `${def.subject} for ${days} was ${figureText(def, value)}, ${def.bound === "below" ? "below" : "above"} your threshold of ${amountText(def, threshold)}.`;
+  return `${def.subject} for ${days} was ${figureText(def, value)}, ${def.bound === "below" ? "below" : "above"} your threshold of ${amountText(def, threshold)}.${itemsText(def, items, threshold)}`;
+}
+
+/** "PEN-1 (3 days) and 2 other SKUs are below it.": which things cross the threshold, the most extreme first. */
+function itemsText(def: RuleDef, items: MessageInput["items"], threshold: number): string {
+  if (!items || items.length === 0) return "";
+  const crossing = items.filter((item) => isCrossed(def, def.unit === "percent" ? item.value * 100 : item.value, threshold));
+  if (crossing.length === 0) return "";
+  const others = crossing.length - 1;
+  const subject = `${crossing[0].label} (${figureText(def, crossing[0].value)})${others > 0 ? ` and ${others} other SKU${others === 1 ? "" : "s"}` : ""}`;
+  return ` ${subject} ${others > 0 ? "are" : "is"} ${def.bound === "below" ? "below" : "above"} it.`;
 }
 
 /** What a closed alert says when the figure has come back inside its threshold. */

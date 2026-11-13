@@ -20,6 +20,7 @@ import { EXPORTS, isPeriodless, type ExportId } from "./catalog";
 import { sheetToCsv, totalsOf } from "./csv";
 import { buildExport, type ExportContext } from "./datasets";
 import { ALERT_BUILDERS } from "./alert-datasets";
+import { INVENTORY_BUILDERS } from "./inventory-datasets";
 import { SETTINGS_BUILDERS } from "./settings-datasets";
 import type { ExportDocument } from "./types";
 import { documentToXlsx } from "./xlsx";
@@ -218,7 +219,7 @@ describe("exports, built from imported data", () => {
 
   describe("the cost exports", () => {
     // The setup exports of Cost Master; the alert exports are periodless too, and have their own checks (lib/alerts/alerts.db.test.ts).
-    const COST_IDS = (Object.keys(EXPORTS) as ExportId[]).filter((id) => isPeriodless(id) && !(id in ALERT_BUILDERS));
+    const COST_IDS = (Object.keys(EXPORTS) as ExportId[]).filter((id) => isPeriodless(id) && !(id in ALERT_BUILDERS) && !(id in INVENTORY_BUILDERS));
 
     beforeAll(async () => {
       const actor: CostActor = { id: tenant.userId, businessId: tenant.businessId, permissions: ["manage.costs"] };

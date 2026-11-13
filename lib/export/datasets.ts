@@ -12,6 +12,7 @@ import { customerList, orderList, salesByDay, salesByProduct, salesByState, type
 import type { PermissionKey } from "@/lib/access/permissions";
 import { ALERT_BUILDERS } from "./alert-datasets";
 import { COST_BUILDERS } from "./cost-datasets";
+import { INVENTORY_BUILDERS } from "./inventory-datasets";
 import { PROFIT_BUILDERS } from "./profit-datasets";
 import { QUALITY_BUILDERS } from "./quality-datasets";
 import { SETTINGS_BUILDERS } from "./settings-datasets";
@@ -553,6 +554,7 @@ async function paymentSettlements(ctx: ExportContext): Promise<ExportDocument> {
 
 const BUILDERS: Record<ExportId, (ctx: ExportContext) => Promise<ExportDocument>> = {
   ...ALERT_BUILDERS,
+  ...INVENTORY_BUILDERS,
   ...COST_BUILDERS,
   ...PROFIT_BUILDERS,
   ...QUALITY_BUILDERS,

@@ -5,6 +5,7 @@ import { sampleFileById } from "@/lib/samples/files";
 import { generatePayu, refundsCsv, settlementsCsv, transactionsCsv } from "@/lib/samples/payu";
 import { productsCsv } from "@/lib/samples/products";
 import { generateShipments, prozoCsv } from "@/lib/samples/prozo";
+import { generateStock, lastOrderDay, prozoStockCsv, shopifyInventoryCsv } from "@/lib/samples/stock";
 import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
 
 export const runtime = "nodejs";
@@ -16,6 +17,11 @@ const BUILDERS: Record<string, () => string> = {
   "meta-campaigns": () => metaCsv(rollUpToCampaigns(generateAds().meta), "campaign"),
   "meta-ad-sets": () => metaCsv(generateAds().meta, "ad_set"),
   "google-campaigns": () => googleCsv(generateAds().google),
+  "shopify-inventory": () => shopifyInventoryCsv(generateStock(generateOrders().orders)),
+  "prozo-stock": () => {
+    const { orders } = generateOrders();
+    return prozoStockCsv(generateStock(orders), lastOrderDay(orders));
+  },
   "prozo-shipments": () => prozoCsv(generateShipments(generateOrders().orders).shipments),
   "payu-transactions": () => transactionsCsv(generatePayu(generateOrders().orders).transactions),
   "payu-refunds": () => refundsCsv(generatePayu(generateOrders().orders).refunds),
