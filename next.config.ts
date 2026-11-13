@@ -17,7 +17,11 @@ const nextConfig: NextConfig = {
   // The "X-Powered-By: Next.js" header tells a visitor what to look up exploits for.
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The service worker is checked against the server on every visit, so a new version reaches the installed app at once.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
+    ];
   },
 };
 

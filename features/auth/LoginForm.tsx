@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { signInAction, type SignInState } from "@/app/login/actions";
 import { Notice } from "@/components/ui/Notice";
+import { InstallLink } from "@/features/pwa/InstallButton";
 import { PasswordInput } from "./PasswordInput";
 import { SubmitButton } from "./SubmitButton";
 import { AUTH_INPUT } from "./ui";
@@ -191,7 +192,10 @@ export function LoginForm({ notice }: { notice: "password-changed" | null }) {
         </SubmitButton>
       </form>
 
-      <p className="text-center text-xs text-muted">No account yet? Ask an Owner or Admin to add you.</p>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="text-xs text-muted">No account yet? Ask an Owner or Admin to add you.</p>
+        <InstallLink />
+      </div>
     </div>
   );
 }
@@ -199,8 +203,8 @@ export function LoginForm({ notice }: { notice: "password-changed" | null }) {
 function Unavailable() {
   return (
     <Notice tone="warning" title="Sign-in isn't available right now">
-      That&apos;s not a problem with your login. The database may not be running: start the app with <code className="font-mono text-xs">npm run dev</code>{" "}
-      (or <code className="font-mono text-xs">npm run db:start</code>) and try again.
+      That&apos;s not a problem with your login. The database may not be running: close this window and start the app again from the{" "}
+      <strong>D2C Command Center</strong> shortcut (or run <code className="font-mono text-xs">npm run app</code>), then try again.
     </Notice>
   );
 }

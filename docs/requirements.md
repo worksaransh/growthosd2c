@@ -157,6 +157,15 @@ same unified model first.
   treatment (whether the courier's total includes GST) decides whether shipping cost is before or after tax; returns after
   delivery (by product and reason) need a returns report.
 
+- **2026-11-13** — The user could not sign in ("Invalid email or password") and asked again for a fixed ID and password, the authenticator code at
+  every sign-in, and a PWA install feature "in my desktop shortcut… which will run anytime". Done: the saved password (`.env.admin`) was re-applied and
+  the failed-try count cleared (the stored password is the generated one in that file; what was typed on the sign-in page was a different one). Accounts without two-step sign-in
+  now see a note on every screen, and the account menu shows *On* or *Off*; two-step is NOT forced on (an Owner can require it for everyone in
+  Settings), because someone who can't set it up would be locked out of every screen. The app is installable and has a launcher with a desktop shortcut
+  (README, "Run it anytime"). Decisions made without asking: the launcher runs the finished build, not `npm run dev`; it listens on this computer only;
+  a copy of the data is saved before any database update; start-up with Windows is opt-in. A password pasted in chat or shown in a screenshot is not
+  used as the app's password: pick your own after signing in (account menu → Change password) so it never passes through chat.
+
 - **2026-11-12 (later)** — **PayU importers and the Payments screens are done** (Transactions, Payment Success, Refunds,
   Gateway Fees; exports; sample files). Decisions made without asking: a payment counts on the day it was made, a refund on
   its refund day, a payout on its settlement day; the success rate is successful ÷ (successful + failed + backed out), with

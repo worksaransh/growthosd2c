@@ -62,6 +62,36 @@ You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see
    (the screen says so after a few seconds). To run the pieces separately: `npm run dev:web`
    (web app only) and `npm run worker` (worker only).
 
+## Run it anytime: desktop shortcut and "install as an app"
+
+`npm run dev` is for working on the code. To simply *use* the app, with no terminal, make the shortcuts once:
+
+```bash
+npm run app:shortcuts
+```
+
+That puts **D2C Command Center** on the desktop (and in the Start menu, with a **Stop D2C Command Center** beside it). Double-click it and a
+window shows each step, then the app opens in a window of its own (no tabs, no address bar). It starts only what isn't already running:
+
+1. **The database**, if it is off.
+2. **Database updates** that came with new code: a copy of the data is saved first (`uploads/backups/`), then they are applied. A failed
+   copy stops everything before anything is changed.
+3. **The app**, built the first time and again whenever the code has changed since (a minute or two; otherwise it starts in seconds), plus the
+   **import worker**, both in the background with no window. It runs the finished build, which is quicker and steadier than `npm run dev`.
+
+From a terminal: `npm run app` (the same), `npm run app:status` (what is running, and the log: `%LOCALAPPDATA%\d2c-growth\app\app.log`) and
+`npm run app:stop` (stops the app and the database; add `-- --keep-db` to leave the database running). The app listens on this computer only
+(`127.0.0.1`), on port 3000; set `D2C_PORT` to change that (an installed app is tied to its address, so it is not changed on its own).
+If something else already uses the port, it says so and does nothing.
+
+**Install as an app (PWA).** In Chrome or Edge, account menu → *Install as an app* (or the sign-in page's link, or the browser's own menu:
+Chrome → Cast, save and share → Install page as app; Edge → Apps → Install this site as an app) gives the Command Center its own icon on the
+taskbar and Start menu. The installed app needs the program above to be running, so use the desktop shortcut first; if you open the installed
+app while it is off it shows a plain "isn't running" page and opens by itself once the program starts. It keeps no pages or figures in the
+browser (`public/sw.js` stores only that page and its icon), so nothing of the business is left behind by installing it or by signing out.
+To have the program start by itself when you sign in to Windows (no window opens): `npm run app:shortcuts -- -Autostart on` (`off` undoes it;
+`-Action remove` removes every shortcut). Nothing is added to Windows until you run these.
+
 ## Importing data
 
 Data → **Import Center** takes a CSV, TSV or Excel (.xlsx) export and walks it through: pick the
@@ -178,7 +208,7 @@ The rest of **Settings** is also for people who manage accounts:
   to signed-out visitors via `proxy.ts`): it explains how a reset works today, through an Owner or Admin
   (Settings → Users → Reset password) or `npm run db:reset-password` on the machine that runs the app, and
   what to do about a lost phone.
-- **Two-step sign-in** (the "dynamic password"): account menu → *Two-step sign-in*. Scan a QR code with any
+- **Two-step sign-in** (the "dynamic password"): until an account has it, every screen shows a note with a link to turn it on; or account menu → *Two-step sign-in* (it shows *On* or *Off*). Scan a QR code with any
   authenticator app (Google/Microsoft Authenticator, Authy, 1Password…), confirm with a code, and keep the ten
   one-time recovery codes. From then on sign-in asks for the password and then the 6-digit code that changes
   every 30 seconds (RFC 6238, `lib/access/totp.ts`). A code works once (replays are refused); the secret is

@@ -1,6 +1,7 @@
 import { FilterNavigationProvider, MainRegion } from "@/components/shell/FilterNavigation";
 import { Header } from "@/components/shell/Header";
 import { SidebarContent } from "@/components/shell/Sidebar";
+import { TwoStepNudge } from "@/features/access/TwoStepNudge";
 import { SampleBanner } from "@/features/dashboard/SampleBanner";
 import { permissionSet } from "@/lib/access/current-user";
 import { openAlertCount } from "@/lib/alerts/service";
@@ -36,10 +37,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             email={user.email}
             roles={user.roles}
             permissions={user.permissions}
+            twoStepEnabled={user.twoStepEnabled}
             counts={counts}
             signOutAction={signOutAction}
           />
           <MainRegion>
+            {!user.twoStepEnabled && <TwoStepNudge />}
             <SampleBanner businessId={user.businessId} />
             {children}
           </MainRegion>
