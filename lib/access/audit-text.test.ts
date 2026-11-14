@@ -30,6 +30,12 @@ describe("describeAudit", () => {
     expect(ACTIVITY_ACTIONS.prefixes).toContain("business.");
   });
 
+  it("describes brand events", () => {
+    expect(entry("brand.created", null, { name: "Parker Pens", timezone: "Asia/Kolkata" })).toBe("Created the brand Parker Pens");
+    expect(entry("brand.created")).toBe("Created the brand a brand");
+    expect(entry("user.added_to_brand", null, { email: "priya@luxor.example", roles: ["Marketing", "Analyst"] })).toBe("Gave the existing account priya@luxor.example access to this brand (Marketing, Analyst)");
+  });
+
   it("describes role events", () => {
     expect(entry("role.created", null, { name: "Team lead" })).toBe("Created the role Team lead");
     expect(entry("role.updated", { name: "Team lead" }, { name: "Team lead" })).toBe("Updated the role Team lead");
@@ -70,7 +76,7 @@ describe("describeAudit", () => {
   });
 
   it("lists exactly the actions the feed shows", () => {
-    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "cost.", "expense."]);
+    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "brand.", "cost.", "expense."]);
     expect(ACTIVITY_ACTIONS.exact).toContain("import.completed");
   });
 });

@@ -3,7 +3,7 @@
 // asks it, and then does what the answer needs (count a failure, consume a code, note the sign-in).
 import bcrypt from "bcryptjs";
 import { Prisma } from "@/generated/prisma/client";
-import { recordAudit } from "@/lib/audit";
+import { recordAccountAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { MAX_FAILED_SIGN_INS, lockState, pauseEnd } from "./lockout";
 import { hashRecoveryCode, looksLikeRecoveryCode } from "./recovery-codes";
@@ -106,12 +106,17 @@ async function giveBackAttempt(userId: string, pauseEnds: Date): Promise<void> {
 export async function checkSignIn(input: { email: string; password: string; code?: string | null }, now = new Date()): Promise<SignInResult> {
   const account = await db.user.findUnique({
     where: { email: input.email.trim().toLowerCase() },
-    include: { recoveryCodes: { where: { usedAt: null }, select: { codeHash: true } } },
+    include: {
+      recoveryCodes: { where: { usedAt: null }, select: { codeHash: true } },
+      memberships: { where: { isActive: true }, select: { businessId: true }, take: 1 },
+    },
   });
+  // An account switched off in every brand it belongs to is disabled, whatever the account's own flag says.
+  const usable = account !== null && account.isActive && account.memberships.length > 0;
 
   // A disabled account isn't counted (nothing to protect, and it would show the account exists); an unknown one has nothing to count.
   let claim: { failedSignIns: number; pauseEnds: Date } | null = null;
-  if (account?.isActive) {
+  if (account && usable) {
     const taken = await claimAttempt(account.id, now);
     if (!taken.claimed) return { ok: false, reason: "locked" };
     claim = taken;
@@ -120,7 +125,7 @@ export async function checkSignIn(input: { email: string; password: string; code
 
   const decision = decideSignIn(
     account && {
-      isActive: account.isActive,
+      isActive: usable,
       failedSignIns: account.failedSignIns,
       lockedUntil: null, // the pause was decided by claiming the try, atomically; the reading above may be stale
       twoStepSecret: account.twoStepSecret,
@@ -141,7 +146,7 @@ export async function checkSignIn(input: { email: string; password: string; code
       // Already counted when the try was taken. Said once, when this try is the one that starts the pause; the single tries
       // allowed after it each re-pause the account without a new entry.
       if (claim && claim.failedSignIns === MAX_FAILED_SIGN_INS) {
-        await recordAudit(db, { userId: account.id, action: "user.locked", entity: "user", entityId: account.id, after: { email: account.email, until: claim.pauseEnds.toISOString() } });
+        await recordAccountAudit(db, { userId: account.id, action: "user.locked", entity: "user", entityId: account.id, after: { email: account.email, until: claim.pauseEnds.toISOString() } });
       }
       return { ok: false, reason: decision.outcome };
 
@@ -168,7 +173,7 @@ export async function checkSignIn(input: { email: string; password: string; code
           data: { usedAt: now },
         });
         if (taken.count === 0) return { ok: false, reason: "invalid_code" };
-        await recordAudit(db, { userId: account.id, action: "user.recovery_code_used", entity: "user", entityId: account.id, after: { email: account.email } });
+        await recordAccountAudit(db, { userId: account.id, action: "user.recovery_code_used", entity: "user", entityId: account.id, after: { email: account.email } });
       }
 
       await db.user.update({ where: { id: account.id }, data: { failedSignIns: 0, lockedUntil: null, lastLoginAt: now } });

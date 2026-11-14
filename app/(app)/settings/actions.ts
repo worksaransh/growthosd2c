@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { changeRoles, createAccount, resetPassword, resetTwoStep, setActive, setTwoStepRequired, unlockAccount } from "@/lib/access/accounts";
+import { addExistingMember, changeRoles, createAccount, resetPassword, resetTwoStep, setActive, setTwoStepRequired, unlockAccount } from "@/lib/access/accounts";
+import { rememberBrand } from "@/lib/access/brand-cookie";
+import { createBrand } from "@/lib/access/brands";
 import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
@@ -35,6 +37,21 @@ export async function createAccountAction(input: { email: unknown; name: unknown
 }
 
 const field = (value: unknown, key: string): unknown => (value !== null && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined);
+
+/** Gives a person who already has an account (made for another brand) access to this brand. */
+export async function addExistingMemberAction(input: { email: unknown; roles: unknown }): Promise<ActionResult<{ id: string; email: string }>> {
+  return run((actor) => addExistingMember(actor, { email: text(input?.email), roles: textList(input?.roles) }));
+}
+
+/** A new, empty brand. The person who adds it is its Owner and lands in it. */
+export async function createBrandAction(input: { name: unknown; timezone: unknown; financialYearStart: unknown }): Promise<ActionResult<{ id: string; name: string }>> {
+  return run(async (actor) => {
+    const brand = await createBrand(actor, { name: field(input, "name"), timezone: field(input, "timezone"), financialYearStart: field(input, "financialYearStart") });
+    await rememberBrand(brand.id);
+    revalidatePath("/", "layout");
+    return brand;
+  });
+}
 
 // One more than the limit is kept, so a longer list reaches the service and is refused there with a clear message.
 const teamPeople = (value: unknown): TeamPerson[] =>

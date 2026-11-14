@@ -14,7 +14,10 @@ export type UserRow = {
   locked: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Their roles in THIS brand. */
   roles: string[];
+  /** How many other brands they are switched on in (their password and authenticator are shared with all of them). */
+  otherBrands: number;
 };
 
 export type RoleRow = {

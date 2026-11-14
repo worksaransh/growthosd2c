@@ -31,6 +31,9 @@ model Business {
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   users             User[]
+  memberships       Membership[]
+  roles             Role[]
+  userRoles         UserRole[]
   dataSources       DataSource[]
   customers         Customer[]
   products          Product[]
@@ -54,6 +57,8 @@ model Business {
 
 model User {
   id                 String    @id @default(cuid())
+  // The brand this account was made in: where it lands when it signs in and has not picked another. Which brands it may open is
+  // `memberships`, and its roles in each are `roles`.
   businessId         String    @map("business_id")
   email              String    @unique
   passwordHash       String    @map("password_hash")
@@ -79,6 +84,7 @@ model User {
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
   business      Business       @relation(fields: [businessId], references: [id])
+  memberships   Membership[]
   roles         UserRole[]
   auditLogs     AuditLog[]
   imports       Import[]
@@ -102,34 +108,62 @@ model RecoveryCode {
   @@map("recovery_codes")
 }
 
+// A person's place in a brand: whether they may open it. One sign-in, many memberships. Turning a person off in one brand
+// switches their membership there off and leaves their other brands alone.
+model Membership {
+  userId     String   @map("user_id")
+  businessId String   @map("business_id")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@id([userId, businessId])
+  @@index([businessId])
+  @@map("memberships")
+}
+
 model Role {
   id          String   @id @default(cuid())
-  name        String   @unique // Owner, Admin, Marketing, Operations, Warehouse, Finance, Analyst, plus custom roles
+  // Owner, Admin, Marketing, Operations, Warehouse, Finance, Analyst (shared by every brand, businessId empty), plus the custom roles
+  // a brand makes for itself. A built-in name is unique on its own (a partial index in the migration); a custom name is unique within its brand.
+  name        String
+  businessId  String?  @map("business_id")
   // Custom roles only. What a custom role may do (permission keys from lib/access/permissions.ts).
   // The built-in roles are defined in code, so their rows leave this empty.
   description String?
   permissions String[] @default([])
   createdAt   DateTime @default(now()) @map("created_at")
 
-  users UserRole[]
+  business Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  users    UserRole[]
 
+  @@unique([businessId, name])
   @@map("roles")
 }
 
+// A role a person holds IN ONE BRAND: the same person can be Owner of one brand and Analyst of another.
 model UserRole {
-  userId String @map("user_id")
-  roleId String @map("role_id")
+  userId     String @map("user_id")
+  businessId String @map("business_id")
+  roleId     String @map("role_id")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  role     Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
-  @@id([userId, roleId])
+  @@id([userId, businessId, roleId])
+  @@index([businessId])
   @@map("user_roles")
 }
 
 model AuditLog {
   id         String   @id @default(cuid())
   userId     String?  @map("user_id")
+  // The brand the action was taken in: a person who belongs to several brands acts in one at a time, so the log can't
+  // be split by who they are.
+  businessId String?  @map("business_id")
   action     String
   entity     String
   entityId   String   @map("entity_id")
@@ -141,6 +175,7 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([userId])
+  @@index([businessId, createdAt])
   @@map("audit_log")
 }
 

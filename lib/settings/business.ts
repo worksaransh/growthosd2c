@@ -27,7 +27,7 @@ export async function updateBusiness(actor: SettingsActor, input: BusinessInput)
     if (!changed) return { changed: false };
     await tx.business.update({ where: { id: actor.businessId }, data: next });
     const describe = (value: { name: string; timezone: string; financialYearStart: number }) => ({ name: value.name, timezone: value.timezone, financialYearStart: MONTH_NAMES[value.financialYearStart - 1] });
-    await recordAudit(tx, { userId: actor.id, action: "business.settings_changed", entity: "business", entityId: actor.businessId, before: describe(current), after: describe(next) });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "business.settings_changed", entity: "business", entityId: actor.businessId, before: describe(current), after: describe(next) });
     return { changed: true };
   });
 }

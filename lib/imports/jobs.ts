@@ -292,7 +292,7 @@ export async function runImport(importId: string): Promise<void> {
     if (def?.normalize) {
       await tx.dataSource.update({ where: { id: row.dataSourceId }, data: { lastImportAt: new Date(), status: "manual" } });
     }
-    await recordAudit(tx, { userId: row.uploadedById, action: "import.completed", entity: "import", entityId: importId, after: result });
+    await recordAudit(tx, { userId: row.uploadedById, businessId: row.businessId, action: "import.completed", entity: "import", entityId: importId, after: result });
   });
   // New figures may cross a threshold (or bring one back inside it). Never fails the import.
   await refreshAlerts(row.businessId);

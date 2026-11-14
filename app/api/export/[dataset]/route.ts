@@ -43,7 +43,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/export/[
     }
 
     const body = format === "csv" ? sheetToCsv(document.sheets[0], business.timezone, document.notes) : await documentToXlsx(document);
-    await recordAudit(db, { userId: user.id, action: "export.downloaded", entity: "export", entityId: dataset, after: { format, from: range.from, to: range.to, rows, sampleData: context.sampleImports > 0 } });
+    await recordAudit(db, { userId: user.id, businessId: user.businessId, action: "export.downloaded", entity: "export", entityId: dataset, after: { format, from: range.from, to: range.to, rows, sampleData: context.sampleImports > 0 } });
 
     // Made-up figures say so in the file's own name as well as in its notes, so a forwarded copy can't pass for real data.
     const stamp = isPeriodless(dataset) ? todayInTimezone(business.timezone) : `${range.from}_to_${range.to}`;

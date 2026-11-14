@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { preferredBrand } from "@/lib/access/brand-cookie";
 import { checkSession } from "@/lib/access/current-user";
 import { canImportSource, type PermissionKey } from "@/lib/access/permissions";
 import { db } from "@/lib/db";
@@ -12,7 +13,7 @@ export type ApiUser = { id: string; businessId: string; email: string; permissio
  * disabled or its password changed, and someone still on a temporary password can't use the app yet.
  */
 export async function apiUser(): Promise<ApiUser> {
-  const check = await checkSession(await auth());
+  const check = await checkSession(await auth(), await preferredBrand());
   if (check.status === "signed_out") throw new ImportError(401, "Please sign in again.");
   if (check.status === "ended") {
     throw new ImportError(401, check.reason === "disabled" ? "This account has been turned off." : "Your session has ended. Please sign in again.");

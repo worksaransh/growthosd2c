@@ -182,6 +182,7 @@ export async function startImport(args: {
   });
   await recordAudit(db, {
     userId: args.userId,
+    businessId: args.businessId,
     action: "import.upload_started",
     entity: "import",
     entityId: row.id,
@@ -372,7 +373,7 @@ export async function requestValidation(businessId: string, importId: string, us
   });
   if (queued.count === 0) throw new ImportError(409, "This import was changed by someone else. Reload and try again.");
 
-  await recordAudit(db, { userId, action: "import.validation_requested", entity: "import", entityId: importId });
+  await recordAudit(db, { userId, businessId, action: "import.validation_requested", entity: "import", entityId: importId });
   return getImportState(businessId, importId);
 }
 
@@ -429,6 +430,7 @@ export async function confirmImport(
 
   await recordAudit(db, {
     userId,
+    businessId,
     action: "import.confirmed",
     entity: "import",
     entityId: importId,
@@ -451,7 +453,7 @@ export async function cancelImport(businessId: string, importId: string, userId:
 
   await db.rawRecord.deleteMany({ where: { importId } });
   await removeImportFiles(businessId, importId);
-  await recordAudit(db, { userId, action: "import.cancelled", entity: "import", entityId: importId, before: { fileName: row.fileName } });
+  await recordAudit(db, { userId, businessId, action: "import.cancelled", entity: "import", entityId: importId, before: { fileName: row.fileName } });
 }
 
 /**
@@ -506,7 +508,7 @@ export async function rollbackImport(businessId: string, importId: string, userI
       });
       await tx.dataSource.update({ where: { id: row.dataSourceId }, data: { lastImportAt: remaining._max.finishedAt } });
     }
-    await recordAudit(tx, { userId, action: "import.rolled_back", entity: "import", entityId: importId, before: { fileName: row.fileName } });
+    await recordAudit(tx, { userId, businessId, action: "import.rolled_back", entity: "import", entityId: importId, before: { fileName: row.fileName } });
   }, { timeout: 300_000 }); // undoing a big import can take a while; the default five seconds is for small work
   // The figures just changed back: an alert they had raised may no longer hold. Never fails the rollback.
   await refreshAlerts(businessId);

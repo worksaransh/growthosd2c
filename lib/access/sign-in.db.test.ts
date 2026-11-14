@@ -30,7 +30,7 @@ describe("sign-in throttling, against the database", () => {
   async function account(extra: Record<string, unknown> = {}) {
     serial += 1;
     const email = `person${serial}@d2c.local`;
-    const user = await db.user.create({ data: { businessId: tenant.businessId, email, passwordHash: hash, isActive: true, ...extra } });
+    const user = await db.user.create({ data: { businessId: tenant.businessId, email, passwordHash: hash, isActive: true, memberships: { create: { businessId: tenant.businessId } }, ...extra } });
     return { id: user.id, email };
   }
   const row = (id: string) => db.user.findUniqueOrThrow({ where: { id }, select: { failedSignIns: true, lockedUntil: true, lastLoginAt: true } });

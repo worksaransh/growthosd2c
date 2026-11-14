@@ -1,12 +1,12 @@
 # Plan v2: brands, a new look, and live connections (2026-11-14)
 
-Three things were asked for: a **new UI/UX design**, a way to **switch between brands** in the dashboard, and **every platform connected by API**. This is the plan for all three, in the order they should be built, with what each one needs from the owner. Nothing here is built yet. Status of everything already built is in [roadmap.md](./roadmap.md).
+Three things were asked for: a **new UI/UX design**, a way to **switch between brands** in the dashboard, and **every platform connected by API**. This is the plan for all three, in the order they should be built, with what each one needs from the owner. **Status (2026-11-14): step 1, brands, is built** (roadmap row 29); the rest is not started. The owner chose: a separate store per brand, run on this PC for now, and brands first, then the new look, then the APIs. Status of everything already built is in [roadmap.md](./roadmap.md).
 
 ## In one page
 
 | Step | What you get | Size | Needs from you |
 |---|---|---|---|
-| **1. Brands** | A brand switcher at the top-left. One sign-in; each brand has its own data, team, costs, alerts, imports and connections. "Add a brand" for Owners. | Medium | How the brands are set up (see question 1) |
+| **1. Brands (built)** | A brand switcher at the top-left. One sign-in; each brand has its own data, team, costs, alerts, imports and connections. "Add a brand" for Owners. | Medium | How the brands are set up (see question 1) |
 | **2. New look** | A calmer first screen, one place that says how fresh every source is, one tray for data warnings instead of five banners, a setup checklist for each brand, search, a phone layout that works. | Medium, then polish screen by screen | Nothing |
 | **3. Connections foundation** | One **Connections** screen (API and file in one place), a safe place for keys, a scheduler, "Sync now", a log of every sync, exact undo of any sync. | Medium | Nothing |
 | **4. Shopify** | Orders, refunds, products and costs, stock: minutes behind the store. | Medium | A Shopify app key for each store |

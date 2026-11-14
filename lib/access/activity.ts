@@ -9,7 +9,7 @@ import { describeAudit } from "./audit-text";
 export const ACTIVITY_KINDS = [
   { key: "all", label: "Everything", prefixes: [] as string[] },
   { key: "access", label: "Accounts, roles and sign-in", prefixes: ["user.", "role."] },
-  { key: "settings", label: "Business settings", prefixes: ["business."] },
+  { key: "settings", label: "Brand settings", prefixes: ["business.", "brand."] },
   { key: "imports", label: "Imports", prefixes: ["import."] },
   { key: "costs", label: "Costs and expenses", prefixes: ["cost.", "expense."] },
   { key: "alerts", label: "Alert thresholds", prefixes: ["alert_rule."] },
@@ -49,7 +49,7 @@ export function parseActivityFilter(params: Record<string, string | string[] | u
 /** The part of a query a filter adds, so the listing and the download choose the same entries. */
 export function activityWhere(businessId: string, filter: Omit<ActivityFilter, "page">, timeZone: string): Prisma.AuditLogWhereInput {
   const kind = ACTIVITY_KINDS.find((entry) => entry.key === filter.kind);
-  const and: Prisma.AuditLogWhereInput[] = [{ user: { businessId } }];
+  const and: Prisma.AuditLogWhereInput[] = [{ businessId }];
   if (kind && kind.prefixes.length > 0) and.push({ OR: kind.prefixes.map((prefix) => ({ action: { startsWith: prefix } })) });
   if (filter.userId) and.push({ userId: filter.userId });
   if (filter.range) {
@@ -93,5 +93,5 @@ export async function listActivity(businessId: string, filter: ActivityFilter, t
 
 /** The people who have anything in the log, for the filter. */
 export async function activityPeople(businessId: string): Promise<{ id: string; email: string }[]> {
-  return db.user.findMany({ where: { businessId }, orderBy: { email: "asc" }, select: { id: true, email: true } });
+  return db.user.findMany({ where: { memberships: { some: { businessId } } }, orderBy: { email: "asc" }, select: { id: true, email: true } });
 }

@@ -2,7 +2,7 @@
 // codes asks for the password and a current code again, so someone who finds a signed-in screen can't weaken the
 // account. What an Owner or Admin may do to someone else's lives in accounts.ts.
 import { renderSVG } from "uqr";
-import { recordAudit } from "@/lib/audit";
+import { recordAccountAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { AccessError } from "./errors";
 import { generateRecoveryCodes, hashRecoveryCode } from "./recovery-codes";
@@ -35,7 +35,7 @@ export async function getTwoStepStatus(userId: string): Promise<TwoStepStatus> {
     where: { id: userId },
     select: {
       twoStepEnabledAt: true,
-      business: { select: { twoStepRequired: true } },
+      memberships: { where: { isActive: true }, select: { business: { select: { twoStepRequired: true } } } },
       _count: { select: { recoveryCodes: { where: { usedAt: null } } } },
     },
   });
@@ -43,7 +43,8 @@ export async function getTwoStepStatus(userId: string): Promise<TwoStepStatus> {
     enabled: user.twoStepEnabledAt !== null,
     enabledAt: user.twoStepEnabledAt?.toISOString() ?? null,
     recoveryCodesLeft: user._count.recoveryCodes,
-    requiredByBusiness: user.business.twoStepRequired,
+    // One brand requiring it is enough: the sign-in is one for all of a person's brands.
+    requiredByBusiness: user.memberships.some(({ business }) => business.twoStepRequired),
   };
 }
 
@@ -88,7 +89,7 @@ export async function confirmTwoStepSetup(userId: string, code: string, now = ne
     await tx.user.update({ where: { id: userId }, data: { twoStepEnabledAt: now, twoStepLastStep: check.step } });
     await tx.recoveryCode.deleteMany({ where: { userId } });
     await tx.recoveryCode.createMany({ data: recoveryCodes.map((recoveryCode) => ({ userId, codeHash: hashRecoveryCode(recoveryCode) })) });
-    await recordAudit(tx, { userId, action: "user.two_step_enabled", entity: "user", entityId: userId, after: { email: user.email } });
+    await recordAccountAudit(tx, { userId, action: "user.two_step_enabled", entity: "user", entityId: userId, after: { email: user.email } });
   });
   return { recoveryCodes };
 }
@@ -123,7 +124,7 @@ export async function disableTwoStep(userId: string, password: string, code: str
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { twoStepSecret: null, twoStepEnabledAt: null, twoStepLastStep: null } });
     await tx.recoveryCode.deleteMany({ where: { userId } });
-    await recordAudit(tx, { userId, action: "user.two_step_disabled", entity: "user", entityId: userId, after: { email: user.email } });
+    await recordAccountAudit(tx, { userId, action: "user.two_step_disabled", entity: "user", entityId: userId, after: { email: user.email } });
   });
 }
 
@@ -137,7 +138,7 @@ export async function regenerateRecoveryCodes(userId: string, password: string, 
   await db.$transaction(async (tx) => {
     await tx.recoveryCode.deleteMany({ where: { userId } });
     await tx.recoveryCode.createMany({ data: recoveryCodes.map((recoveryCode) => ({ userId, codeHash: hashRecoveryCode(recoveryCode) })) });
-    await recordAudit(tx, { userId, action: "user.recovery_codes_replaced", entity: "user", entityId: userId, after: { email: user.email } });
+    await recordAccountAudit(tx, { userId, action: "user.recovery_codes_replaced", entity: "user", entityId: userId, after: { email: user.email } });
   });
   return { recoveryCodes };
 }

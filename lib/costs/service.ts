@@ -124,6 +124,7 @@ export async function setCost(actor: CostActor, input: RuleInput): Promise<SetCo
     if (result.changed) {
       await recordAudit(tx, {
         userId: actor.id,
+        businessId: actor.businessId,
         action: "cost.set",
         entity: "cost_rule",
         entityId: `${clean.costType}:${clean.scope}:${clean.scopeRef ?? ""}`,
@@ -176,6 +177,7 @@ export async function setProductCosts(actor: CostActor, rows: readonly ProductCo
     if (changed > 0) {
       await recordAudit(tx, {
         userId: actor.id,
+        businessId: actor.businessId,
         action: "cost.products_set",
         entity: "cost_rule",
         entityId: "cogs:sku",
@@ -199,6 +201,7 @@ export async function removeCostPeriod(actor: CostActor, ruleId: unknown): Promi
     await tx.costRule.delete({ where: { id: rule.id } });
     await recordAudit(tx, {
       userId: actor.id,
+      businessId: actor.businessId,
       action: "cost.removed",
       entity: "cost_rule",
       entityId: rule.id,
@@ -241,6 +244,7 @@ export async function saveExpense(actor: CostActor, id: unknown, input: ExpenseI
       await tx.expense.update({ where: { id }, data });
       await recordAudit(tx, {
         userId: actor.id,
+        businessId: actor.businessId,
         action: "expense.updated",
         entity: "expense",
         entityId: id,
@@ -250,7 +254,7 @@ export async function saveExpense(actor: CostActor, id: unknown, input: ExpenseI
       return { id };
     }
     const created = await tx.expense.create({ data: { ...data, businessId: actor.businessId }, select: { id: true } });
-    await recordAudit(tx, { userId: actor.id, action: "expense.created", entity: "expense", entityId: created.id, after: { text: expenseWords(clean) } });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "expense.created", entity: "expense", entityId: created.id, after: { text: expenseWords(clean) } });
     return created;
   });
 }
@@ -266,6 +270,7 @@ export async function deleteExpense(actor: CostActor, id: unknown): Promise<void
     await tx.expense.delete({ where: { id: existing.id } });
     await recordAudit(tx, {
       userId: actor.id,
+      businessId: actor.businessId,
       action: "expense.deleted",
       entity: "expense",
       entityId: existing.id,

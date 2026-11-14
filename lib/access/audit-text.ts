@@ -25,7 +25,7 @@ export type AuditEntry = { action: string; before: Json; after: Json; /** What t
 
 /** The actions the activity feed shows. */
 export const ACTIVITY_ACTIONS = {
-  prefixes: ["user.", "role.", "business.", "cost.", "expense."],
+  prefixes: ["user.", "role.", "business.", "brand.", "cost.", "expense."],
   exact: ["import.completed", "import.rolled_back"],
 } as const;
 
@@ -43,6 +43,10 @@ export function describeAudit({ action, before, after, entityId }: AuditEntry): 
   switch (action) {
     case "user.created":
       return `Created the account ${text(after, "email")} (${list(after, "roles")})`;
+    case "user.added_to_brand":
+      return `Gave the existing account ${text(after, "email")} access to this brand (${list(after, "roles")})`;
+    case "brand.created":
+      return `Created the brand ${text(after, "name", "a brand")}`;
     case "user.roles_changed":
       return `Changed the roles of ${text(after, "email")}: ${list(before, "roles")} → ${list(after, "roles")}`;
     case "user.deactivated":

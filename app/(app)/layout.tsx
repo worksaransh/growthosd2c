@@ -4,6 +4,7 @@ import { SidebarContent } from "@/components/shell/Sidebar";
 import { TwoStepNudge } from "@/features/access/TwoStepNudge";
 import { SampleBanner } from "@/features/dashboard/SampleBanner";
 import { permissionSet } from "@/lib/access/current-user";
+import { isOwner } from "@/lib/access/permissions";
 import { openAlertCount } from "@/lib/alerts/service";
 import { getBusiness } from "@/lib/business";
 import { requireUser } from "@/lib/session";
@@ -14,6 +15,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const business = await getBusiness(user.businessId);
   // What is waiting on the Alerts screen, as the last check left it: the count shown beside it.
   const counts = { "/alerts": await openAlertCount(user.businessId, permissionSet(user)) };
+  // Owners may add brands (to the list of those they can already open), so the switcher is worth showing even for a single brand.
+  const brand = { brands: user.brands, activeId: user.businessId, canAdd: isOwner(user.roles) };
 
   return (
     <FilterNavigationProvider>
@@ -26,12 +29,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-h-screen">
         <aside className="hidden w-64 shrink-0 border-r border-line bg-surface lg:block">
           <div className="sticky top-0 h-screen overflow-y-auto">
-            <SidebarContent businessName={business.name} permissions={user.permissions} counts={counts} />
+            <SidebarContent brand={brand} permissions={user.permissions} counts={counts} />
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <Header
-            businessName={business.name}
+            brand={brand}
             timezone={business.timezone}
             fyStartMonth={business.financialYearStart}
             email={user.email}

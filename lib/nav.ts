@@ -411,6 +411,13 @@ export const NAV: NavItem[] = [
         noFilters: true,
       },
       {
+        path: "/settings/brands",
+        title: "Brands",
+        description: "The brands you can open, your role in each, and adding a new one. Each brand keeps its own data, team, imports and alerts.",
+        tool: true,
+        noFilters: true,
+      },
+      {
         path: "/settings/business",
         title: "Business",
         description: "Your business name, currency, time zone and the month your financial year starts.",

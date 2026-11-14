@@ -29,11 +29,12 @@ async function main() {
       data: { name: "Luxor Office", currency: "INR", timezone: "Asia/Kolkata", financialYearStart: 4 },
     }));
 
+  // The built-in roles have no brand: every brand shares them.
   for (const name of ROLES) {
-    await db.role.upsert({ where: { name }, update: {}, create: { name } });
+    if (!(await db.role.findFirst({ where: { name, businessId: null } }))) await db.role.create({ data: { name } });
   }
 
-  const ownerRole = await db.role.findUniqueOrThrow({ where: { name: "Owner" } });
+  const ownerRole = await db.role.findFirstOrThrow({ where: { name: "Owner", businessId: null } });
   const user = await db.user.upsert({
     where: { email },
     update: {},
@@ -41,7 +42,8 @@ async function main() {
       email,
       passwordHash: await bcrypt.hash(password, 12),
       businessId: business.id,
-      roles: { create: { roleId: ownerRole.id } },
+      memberships: { create: { businessId: business.id } },
+      roles: { create: { roleId: ownerRole.id, businessId: business.id } },
     },
   });
 

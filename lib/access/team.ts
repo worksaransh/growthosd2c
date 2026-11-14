@@ -3,6 +3,7 @@
 // a batch limit and a result per person, and one person failing never stops the others.
 import { db } from "@/lib/db";
 import { createAccount } from "./accounts";
+import { rolesOfBrand } from "./brand";
 import { actorOf, type CurrentUser } from "./current-user";
 import { AccessError } from "./errors";
 import { canManageAccounts } from "./rules";
@@ -20,7 +21,7 @@ export async function createTeam(actor: CurrentUser, people: TeamPerson[]): Prom
   if (people.length === 0) throw new AccessError(400, "Add at least one person.");
   if (people.length > MAX_TEAM_BATCH) throw new AccessError(400, `Add up to ${MAX_TEAM_BATCH} people at a time.`);
 
-  const roleNames = (await db.role.findMany({ select: { name: true } })).map((role) => role.name);
+  const roleNames = (await db.role.findMany({ where: rolesOfBrand(actor.businessId), select: { name: true } })).map((role) => role.name);
   const problems = checkTeamRows(people, roleNames);
 
   const results: TeamResult[] = [];

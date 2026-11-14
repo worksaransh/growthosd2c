@@ -4,8 +4,9 @@
 // passwords handed back are never stored or logged.
 import bcrypt from "bcryptjs";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { recordAudit } from "@/lib/audit";
+import { recordAccountAudit, recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { rolesOfBrand } from "./brand";
 import { actorOf, type CurrentUser } from "./current-user";
 import { AccessError } from "./errors";
 import { lockAccessChanges } from "./lock";
@@ -17,6 +18,7 @@ import {
   canDisable,
   canGrantOwner,
   canManageAccounts,
+  canManageSignIn,
   checkAccessRemains,
   normalizeEmail,
   validateDisplayName,
@@ -25,7 +27,7 @@ import {
   type AccountState,
   type Check,
 } from "./rules";
-import { isOwner, type CustomRole } from "./permissions";
+import { isOwner, resolvePermissions, type CustomRole } from "./permissions";
 import type { CreatedAccount, UserRow } from "./types";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -38,64 +40,106 @@ function assertOk(check: Check): void {
 
 const rolesOf = (account: { roles: { role: { name: string } }[] }) => account.roles.map(({ role }) => role.name).sort();
 
-/** Who has an account and which roles are in play, for the "would this lock everyone out" check. */
-async function loadRoster(client: Db, businessId: string): Promise<{ accounts: AccountState[]; customRoles: CustomRole[]; roleNames: string[] }> {
-  const [users, roles] = await Promise.all([
-    client.user.findMany({ where: { businessId }, select: { id: true, isActive: true, roles: { select: { role: { select: { name: true } } } } } }),
-    client.role.findMany({ select: { name: true, permissions: true } }),
+/** Who belongs to a brand and which roles are in play there, for the "would this lock everyone out" check. */
+export async function loadRoster(client: Db, businessId: string): Promise<{ accounts: AccountState[]; customRoles: CustomRole[]; roleNames: string[] }> {
+  const [members, roles] = await Promise.all([
+    client.membership.findMany({
+      where: { businessId },
+      select: { isActive: true, user: { select: { id: true, isActive: true, roles: { where: { businessId }, select: { role: { select: { name: true } } } } } } },
+    }),
+    client.role.findMany({ where: rolesOfBrand(businessId), select: { name: true, permissions: true } }),
   ]);
   return {
-    accounts: users.map((user) => ({ id: user.id, isActive: user.isActive, roles: rolesOf(user) })),
+    accounts: members.map((member) => ({ id: member.user.id, isActive: member.isActive && member.user.isActive, roles: rolesOf(member.user) })),
     customRoles: roles,
     roleNames: roles.map((role) => role.name),
   };
 }
 
+/** A member of the acting person's brand (anyone else, in another brand, doesn't exist as far as this brand is concerned). */
 async function loadTarget(client: Db, actor: CurrentUser, userId: string) {
-  const target = await client.user.findFirst({
-    where: { id: userId, businessId: actor.businessId },
-    select: { id: true, email: true, isActive: true, mustChangePassword: true, roles: { select: { role: { select: { name: true } } } } },
+  const member = await client.membership.findUnique({
+    where: { userId_businessId: { userId, businessId: actor.businessId } },
+    select: {
+      isActive: true,
+      user: { select: { id: true, email: true, isActive: true, mustChangePassword: true, roles: { where: { businessId: actor.businessId }, select: { role: { select: { name: true } } } } } },
+    },
   });
-  if (!target) throw new AccessError(404, "That account doesn't exist.");
-  return { id: target.id, email: target.email, isActive: target.isActive, mustChangePassword: target.mustChangePassword, roles: rolesOf(target) };
+  if (!member) throw new AccessError(404, "That account doesn't exist.");
+  const { user } = member;
+  return { id: user.id, email: user.email, isActive: member.isActive && user.isActive, mustChangePassword: user.mustChangePassword, roles: rolesOf(user) };
 }
 
-async function roleIds(client: Db, names: readonly string[]): Promise<string[]> {
-  const found = await client.role.findMany({ where: { name: { in: [...names] } }, select: { id: true, name: true } });
+async function roleIds(client: Db, businessId: string, names: readonly string[]): Promise<string[]> {
+  const found = await client.role.findMany({ where: { name: { in: [...names] }, ...rolesOfBrand(businessId) }, select: { id: true, name: true } });
   return names.map((name) => found.find((role) => role.name === name)!.id);
+}
+
+/**
+ * A person's password, authenticator and pause are one for all their brands, so before changing them for someone who belongs to more than
+ * one, the person asking has to be able to do it in each of the others too (see canManageSignIn).
+ */
+async function assertCanManageSignIn(client: Db, actor: CurrentUser, userId: string): Promise<void> {
+  const others = await client.membership.findMany({ where: { userId, isActive: true, businessId: { not: actor.businessId } }, select: { businessId: true } });
+  if (others.length === 0) return;
+  const ids = others.map((member) => member.businessId);
+  const [targetRoles, actorMemberships, actorRoles] = await Promise.all([
+    client.userRole.findMany({ where: { userId, businessId: { in: ids } }, select: { businessId: true, role: { select: { name: true } } } }),
+    client.membership.findMany({ where: { userId: actor.id, isActive: true, businessId: { in: ids } }, select: { businessId: true } }),
+    client.userRole.findMany({ where: { userId: actor.id, businessId: { in: ids } }, select: { businessId: true, role: { select: { name: true, permissions: true } } } }),
+  ]);
+  const standings = ids.map((businessId) => {
+    const member = actorMemberships.some((entry) => entry.businessId === businessId);
+    const mine = actorRoles.filter((entry) => entry.businessId === businessId).map((entry) => entry.role);
+    const names = mine.map((role) => role.name);
+    return {
+      businessId,
+      actorCanManage: member && resolvePermissions(names, mine).has("admin.users"),
+      actorIsOwner: member && isOwner(names),
+      targetIsOwner: isOwner(targetRoles.filter((entry) => entry.businessId === businessId).map((entry) => entry.role.name)),
+    };
+  });
+  assertOk(canManageSignIn(standings));
 }
 
 // ── Reading ────────────────────────────────────────────────────────────────────────────────────
 
 export async function listAccounts(businessId: string): Promise<UserRow[]> {
-  const users = await db.user.findMany({
+  const members = await db.membership.findMany({
     where: { businessId },
     orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
     select: {
-      id: true,
-      email: true,
-      name: true,
       isActive: true,
-      mustChangePassword: true,
-      lastLoginAt: true,
-      twoStepEnabledAt: true,
-      lockedUntil: true,
       createdAt: true,
-      roles: { select: { role: { select: { name: true } } } },
+      user: {
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          isActive: true,
+          mustChangePassword: true,
+          lastLoginAt: true,
+          twoStepEnabledAt: true,
+          lockedUntil: true,
+          roles: { where: { businessId }, select: { role: { select: { name: true } } } },
+          _count: { select: { memberships: { where: { isActive: true, businessId: { not: businessId } } } } },
+        },
+      },
     },
   });
   const now = new Date();
-  return users.map((user) => ({
+  return members.map(({ user, isActive, createdAt }) => ({
     id: user.id,
     email: user.email,
     name: user.name,
-    isActive: user.isActive,
+    isActive: isActive && user.isActive,
     mustChangePassword: user.mustChangePassword,
     twoStepEnabled: user.twoStepEnabledAt !== null,
     locked: user.lockedUntil !== null && user.lockedUntil > now,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
-    createdAt: user.createdAt.toISOString(),
+    createdAt: createdAt.toISOString(),
     roles: rolesOf(user),
+    otherBrands: user._count.memberships,
   }));
 }
 
@@ -120,7 +164,7 @@ export async function createAccount(actor: CurrentUser, input: { email: string; 
       if (roleProblem) throw new AccessError(400, roleProblem);
       assertOk(canChangeRoles(actorOf(actor), [], input.roles));
       if (await tx.user.findUnique({ where: { email }, select: { id: true } })) {
-        throw new AccessError(409, "An account with that email already exists.");
+        throw new AccessError(409, EXISTING_ACCOUNT);
       }
 
       const user = await tx.user.create({
@@ -130,20 +174,57 @@ export async function createAccount(actor: CurrentUser, input: { email: string; 
           businessId: actor.businessId,
           passwordHash,
           mustChangePassword: true,
-          roles: { create: (await roleIds(tx, input.roles)).map((roleId) => ({ roleId })) },
+          memberships: { create: { businessId: actor.businessId } },
+          roles: { create: (await roleIds(tx, actor.businessId, input.roles)).map((roleId) => ({ roleId, businessId: actor.businessId })) },
         },
         select: { id: true },
       });
-      await recordAudit(tx, { userId: actor.id, action: "user.created", entity: "user", entityId: user.id, after: { email, roles: input.roles } });
+      await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "user.created", entity: "user", entityId: user.id, after: { email, roles: input.roles } });
       return user;
     });
     return { id: created.id, email, temporaryPassword };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw new AccessError(409, "An account with that email already exists.");
+      throw new AccessError(409, EXISTING_ACCOUNT);
     }
     throw error;
   }
+}
+
+const EXISTING_ACCOUNT = "An account with that email already exists. If it is someone from another of your brands, use “Add an existing person” to give them access to this one.";
+
+/**
+ * Gives a person who already has an account (made for another brand) access to this one, with roles chosen here. Their password, authenticator
+ * and everything in their other brands are untouched; nothing is sent to them and there is no temporary password.
+ */
+export async function addExistingMember(actor: CurrentUser, input: { email: string; roles: string[] }): Promise<{ id: string; email: string }> {
+  assertOk(canManageAccounts(actorOf(actor)));
+  const email = normalizeEmail(input.email);
+  const problem = validateEmail(email);
+  if (problem) throw new AccessError(400, problem);
+
+  return db.$transaction(async (tx) => {
+    await lockAccessChanges(tx, actor.businessId);
+    const roster = await loadRoster(tx, actor.businessId);
+    const roleProblem = validateRoleSelection(input.roles, roster.roleNames);
+    if (roleProblem) throw new AccessError(400, roleProblem);
+    assertOk(canChangeRoles(actorOf(actor), [], input.roles));
+
+    const user = await tx.user.findUnique({ where: { email }, select: { id: true, email: true, mustChangePassword: true } });
+    if (!user) throw new AccessError(404, "There is no account with that email. Use “Add person” to make one.");
+    const existing = await tx.membership.findUnique({ where: { userId_businessId: { userId: user.id, businessId: actor.businessId } }, select: { isActive: true } });
+    if (existing) {
+      throw new AccessError(409, existing.isActive ? "That person already has access to this brand." : "That person belongs to this brand but is switched off. Turn them on in the list.");
+    }
+    assertOk(canGrantOwner([], input.roles, user));
+
+    await tx.membership.create({ data: { userId: user.id, businessId: actor.businessId } });
+    await tx.userRole.createMany({ data: (await roleIds(tx, actor.businessId, input.roles)).map((roleId) => ({ userId: user.id, businessId: actor.businessId, roleId })) });
+    // An account that was switched off everywhere comes back on when a brand takes it in.
+    await tx.user.update({ where: { id: user.id }, data: { isActive: true } });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "user.added_to_brand", entity: "user", entityId: user.id, after: { email: user.email, roles: input.roles } });
+    return { id: user.id, email: user.email };
+  });
 }
 
 export async function changeRoles(actor: CurrentUser, userId: string, roles: string[]): Promise<void> {
@@ -162,10 +243,12 @@ export async function changeRoles(actor: CurrentUser, userId: string, roles: str
     const next = [...roles].sort();
     if (next.join("\u0000") === target.roles.join("\u0000")) return;
 
-    await tx.userRole.deleteMany({ where: { userId } });
-    await tx.userRole.createMany({ data: (await roleIds(tx, roles)).map((roleId) => ({ userId, roleId })) });
+    // Only the roles held in this brand: the same person's roles in other brands are theirs to those brands.
+    await tx.userRole.deleteMany({ where: { userId, businessId: actor.businessId } });
+    await tx.userRole.createMany({ data: (await roleIds(tx, actor.businessId, roles)).map((roleId) => ({ userId, businessId: actor.businessId, roleId })) });
     await recordAudit(tx, {
       userId: actor.id,
+      businessId: actor.businessId,
       action: "user.roles_changed",
       entity: "user",
       entityId: userId,
@@ -176,8 +259,9 @@ export async function changeRoles(actor: CurrentUser, userId: string, roles: str
 }
 
 /**
- * Turning an account off also ends every session it has: a cookie only stops working while the account is
- * off, so without the version bump, turning it back on would revive a stolen laptop's sign-in.
+ * Turns a person off (or on) IN THIS BRAND: their other brands are not touched, and the account itself is off only when it is off in
+ * all of them. Turning someone off also ends every session they have: a cookie only stops working while the person is off, so without
+ * the version bump, turning them back on would revive a stolen laptop's sign-in.
  */
 export async function setActive(actor: CurrentUser, userId: string, active: boolean): Promise<void> {
   await db.$transaction(async (tx) => {
@@ -192,9 +276,12 @@ export async function setActive(actor: CurrentUser, userId: string, active: bool
       assertOk(checkAccessRemains(roster.accounts, roster.customRoles, { kind: "account", id: target.id, isActive: false }));
     }
 
-    await tx.user.update({ where: { id: userId }, data: active ? { isActive: true } : { isActive: false, sessionVersion: { increment: 1 } } });
+    await tx.membership.update({ where: { userId_businessId: { userId, businessId: actor.businessId } }, data: { isActive: active } });
+    const stillOn = (await tx.membership.count({ where: { userId, isActive: true } })) > 0;
+    await tx.user.update({ where: { id: userId }, data: active ? { isActive: true } : { isActive: stillOn, sessionVersion: { increment: 1 } } });
     await recordAudit(tx, {
       userId: actor.id,
+      businessId: actor.businessId,
       action: active ? "user.activated" : "user.deactivated",
       entity: "user",
       entityId: userId,
@@ -213,11 +300,12 @@ export async function resetPassword(actor: CurrentUser, userId: string): Promise
     await lockAccessChanges(tx, actor.businessId);
     const target = await loadTarget(tx, actor, userId);
     assertOk(canActOn(actorOf(actor), target));
+    await assertCanManageSignIn(tx, actor, userId);
     await tx.user.update({
       where: { id: userId },
       data: { passwordHash, mustChangePassword: true, sessionVersion: { increment: 1 }, failedSignIns: 0, lockedUntil: null },
     });
-    await recordAudit(tx, { userId: actor.id, action: "user.password_reset", entity: "user", entityId: userId, after: { email: target.email } });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "user.password_reset", entity: "user", entityId: userId, after: { email: target.email } });
   });
   return { temporaryPassword };
 }
@@ -233,12 +321,13 @@ export async function resetTwoStep(actor: CurrentUser, userId: string): Promise<
     await lockAccessChanges(tx, actor.businessId);
     const target = await loadTarget(tx, actor, userId);
     assertOk(canActOn(actorOf(actor), target));
+    await assertCanManageSignIn(tx, actor, userId);
     await tx.user.update({
       where: { id: userId },
       data: { twoStepSecret: null, twoStepEnabledAt: null, twoStepLastStep: null, failedSignIns: 0, lockedUntil: null, sessionVersion: { increment: 1 } },
     });
     await tx.recoveryCode.deleteMany({ where: { userId } });
-    await recordAudit(tx, { userId: actor.id, action: "user.two_step_reset", entity: "user", entityId: userId, after: { email: target.email } });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "user.two_step_reset", entity: "user", entityId: userId, after: { email: target.email } });
   });
 }
 
@@ -247,8 +336,9 @@ export async function unlockAccount(actor: CurrentUser, userId: string): Promise
   await db.$transaction(async (tx) => {
     const target = await loadTarget(tx, actor, userId);
     assertOk(canActOn(actorOf(actor), target));
+    await assertCanManageSignIn(tx, actor, userId);
     await tx.user.update({ where: { id: userId }, data: { failedSignIns: 0, lockedUntil: null } });
-    await recordAudit(tx, { userId: actor.id, action: "user.unlocked", entity: "user", entityId: userId, after: { email: target.email } });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "user.unlocked", entity: "user", entityId: userId, after: { email: target.email } });
   });
 }
 
@@ -259,7 +349,7 @@ export async function setTwoStepRequired(actor: CurrentUser, required: boolean):
     const business = await tx.business.findUniqueOrThrow({ where: { id: actor.businessId }, select: { twoStepRequired: true } });
     if (business.twoStepRequired === required) return;
     await tx.business.update({ where: { id: actor.businessId }, data: { twoStepRequired: required } });
-    await recordAudit(tx, { userId: actor.id, action: "business.two_step_required", entity: "business", entityId: actor.businessId, after: { required } });
+    await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "business.two_step_required", entity: "business", entityId: actor.businessId, after: { required } });
   });
 }
 
@@ -275,6 +365,6 @@ export async function changeOwnPassword(userId: string, current: string, next: s
   const passwordHash = await bcrypt.hash(next, BCRYPT_COST);
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: false, sessionVersion: { increment: 1 } } });
-    await recordAudit(tx, { userId, action: "user.password_changed", entity: "user", entityId: userId, after: { email: account.email } });
+    await recordAccountAudit(tx, { userId, action: "user.password_changed", entity: "user", entityId: userId, after: { email: account.email } });
   });
 }

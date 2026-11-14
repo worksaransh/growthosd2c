@@ -1,9 +1,10 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { preferredBrand } from "@/lib/access/brand-cookie";
 import { checkSession, type CurrentUser } from "@/lib/access/current-user";
 
-const sessionCheck = cache(async () => checkSession(await auth()));
+const sessionCheck = cache(async () => checkSession(await auth(), await preferredBrand()));
 
 /**
  * The signed-in user, or a redirect: to /login with no session, to a "session ended" page when the

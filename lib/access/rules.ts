@@ -50,6 +50,22 @@ export function canGrantOwner(current: readonly string[], next: readonly string[
   return refuse("This account is still on its temporary password, which whoever set it up knows. Give Owner once its holder has signed in and chosen their own.");
 }
 
+/** What the person asking may do, and what the person acted on is, in one brand the person acted on belongs to. */
+export type BrandStanding = { businessId: string; actorCanManage: boolean; actorIsOwner: boolean; targetIsOwner: boolean };
+
+/**
+ * A person's password, authenticator and sign-in pause are one for every brand they belong to, so changing them for someone else changes
+ * how they get into brands the person asking may have nothing to do with: an Admin of one brand must not be able to take over an Owner's
+ * account in another. It is allowed only when the person asking could do it in each of the other brands too (manage accounts there, and
+ * be an Owner wherever the person is one). A person in one brand only has no other brands, so nothing changes for them.
+ */
+export function canManageSignIn(otherBrands: readonly BrandStanding[]): Check {
+  const blocked = otherBrands.some((brand) => !brand.actorCanManage || (brand.targetIsOwner && !brand.actorIsOwner));
+  return blocked
+    ? refuse("This person also belongs to other brands you don't manage, so only they can change this, from their own account menu. An Owner of each of those brands can do it for them.")
+    : OK;
+}
+
 /** You can't turn off the account you are using. */
 export function canDisable(actor: Pick<Actor, "id">, target: { id: string }): Check {
   return actor.id === target.id ? refuse("You can't disable your own account.") : OK;

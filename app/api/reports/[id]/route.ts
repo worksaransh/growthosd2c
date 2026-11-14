@@ -40,6 +40,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/reports/
     const body = await documentToXlsx(built.document);
     await recordAudit(db, {
       userId: user.id,
+      businessId: user.businessId,
       action: "report.downloaded",
       entity: "report",
       entityId: report.id,

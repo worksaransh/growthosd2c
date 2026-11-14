@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import type { PermissionKey } from "@/lib/access/permissions";
 import { hrefWithFilters } from "@/lib/filter-links";
 import { findGroupForPath, isGroup, visibleNav, type NavGroup, type NavLeaf } from "@/lib/nav";
+import { BrandSwitcher } from "@/features/brands/BrandSwitcher";
+import type { BrandRef } from "@/lib/access/brand";
 
 const ROW = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors";
 const ROW_IDLE = "text-ink-2 hover:bg-wash hover:text-ink";
@@ -121,8 +123,11 @@ function Group({
   );
 }
 
+/** The brands the person may open, which one is open, and whether they may add another. */
+export type BrandSwitch = { brands: BrandRef[]; activeId: string; canAdd: boolean };
+
 type SidebarContentProps = {
-  businessName: string;
+  brand: BrandSwitch;
   /** What the signed-in person may open. Screens outside it aren't listed (pages check again on the server). */
   permissions: readonly PermissionKey[];
   /** How many things need attention on a screen, by its path (the open alerts beside Alerts). Zero or absent shows nothing. */
@@ -130,7 +135,7 @@ type SidebarContentProps = {
   onNavigate?: () => void;
 };
 
-export function SidebarContent({ businessName, permissions, counts = {}, onNavigate }: SidebarContentProps) {
+export function SidebarContent({ brand, permissions, counts = {}, onNavigate }: SidebarContentProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeGroup = findGroupForPath(pathname);
@@ -142,8 +147,7 @@ export function SidebarContent({ businessName, permissions, counts = {}, onNavig
   return (
     <div className="flex flex-col">
       <div className="px-5 pb-4 pt-5">
-        <p className="text-sm font-semibold leading-tight">{businessName}</p>
-        <p className="mt-0.5 text-xs text-muted">Growth Command Center</p>
+        <BrandSwitcher brands={brand.brands} activeId={brand.activeId} canAdd={brand.canAdd} />
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5 px-3 pb-6">
         {nav.map((item) =>

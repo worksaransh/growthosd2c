@@ -10,7 +10,7 @@ export default async function RolesPage() {
   const user = await requireUser();
   if (!can(user, "admin.users")) return <AccessDenied />;
 
-  const roles = await listRoleRows();
+  const roles = await listRoleRows(user.businessId);
   const appModule = findModule("/settings/roles");
 
   return (

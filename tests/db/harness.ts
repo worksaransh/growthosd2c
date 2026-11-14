@@ -24,7 +24,13 @@ export type Tenant = { businessId: string; userId: string; dispose: () => Promis
 export async function createTenant(label: string): Promise<Tenant> {
   const business = await db.business.create({ data: { name: `TEST ${label}` } });
   const user = await db.user.create({
-    data: { businessId: business.id, email: `test-${label}-${Date.now()}@d2c.local`, passwordHash: "x", isActive: true },
+    data: {
+      businessId: business.id,
+      email: `test-${label}-${Date.now()}@d2c.local`,
+      passwordHash: "x",
+      isActive: true,
+      memberships: { create: { businessId: business.id } },
+    },
   });
 
   return {
@@ -32,7 +38,8 @@ export async function createTenant(label: string): Promise<Tenant> {
     userId: user.id,
     async dispose() {
       const businessId = business.id;
-      await db.auditLog.deleteMany({ where: { user: { businessId } } });
+      // Everything done in the brand, and everything its own accounts did anywhere (an account can't go while its log rows point at it).
+      await db.auditLog.deleteMany({ where: { OR: [{ businessId }, { user: { businessId } }] } });
       await db.alert.deleteMany({ where: { businessId } });
       await db.stockLevel.deleteMany({ where: { businessId } });
       await db.businessRule.deleteMany({ where: { businessId } });

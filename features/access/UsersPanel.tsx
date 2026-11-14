@@ -9,6 +9,7 @@ import { formatWhen } from "@/features/imports/format";
 import { OWNER_ROLE, isOwner, type PermissionKey } from "@/lib/access/permissions";
 import { canActOn, type Actor } from "@/lib/access/rules";
 import type { CreatedAccount, RoleRow, UserRow } from "@/lib/access/types";
+import { AddExistingForm } from "./AddExistingForm";
 import { CreateAccountForm } from "./CreateAccountForm";
 import { OneTimePassword } from "./OneTimePassword";
 import { RolePicker } from "./RolePicker";
@@ -21,6 +22,8 @@ const PILL = "inline-flex items-center gap-1 rounded-full border border-line px-
 
 export function UsersPanel({ users, roles, viewer, timeZone }: PanelProps) {
   const [adding, setAdding] = useState(false);
+  const [addingExisting, setAddingExisting] = useState(false);
+  const [addedExisting, setAddedExisting] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedAccount | null>(null);
   const [reset, setReset] = useState<{ email: string; password: string } | null>(null);
   const actor = useMemo<Actor>(() => ({ id: viewer.id, roles: viewer.roles, permissions: new Set(viewer.permissions) }), [viewer]);
@@ -33,13 +36,36 @@ export function UsersPanel({ users, roles, viewer, timeZone }: PanelProps) {
         <p className="text-sm text-ink-2">
           {users.length} account{users.length === 1 ? "" : "s"} · {active} active
         </p>
-        {!adding && (
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            <UserPlus size={16} aria-hidden />
-            Add account
-          </Button>
+        {!adding && !addingExisting && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setAddingExisting(true)}>
+              <UserCheck size={16} aria-hidden />
+              Add an existing person
+            </Button>
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <UserPlus size={16} aria-hidden />
+              Add account
+            </Button>
+          </div>
         )}
       </div>
+
+      {addedExisting && (
+        <p role="status" className="rounded-lg border border-line bg-surface px-4 py-3 text-sm">
+          {addedExisting} now has access to this brand. They sign in as they always do; nothing was sent to them and their password is unchanged.
+        </p>
+      )}
+      {addingExisting && (
+        <AddExistingForm
+          roles={roles}
+          canGiveOwner={viewerIsOwner}
+          onAdded={(email) => {
+            setAddingExisting(false);
+            setAddedExisting(email);
+          }}
+          onCancel={() => setAddingExisting(false)}
+        />
+      )}
 
       {created && (
         <OneTimePassword heading="Account created" email={created.email} password={created.temporaryPassword} onDone={() => setCreated(null)} />
@@ -117,6 +143,11 @@ function RolePills({ user }: { user: UserRow }) {
 function StatusPill({ user }: { user: UserRow }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
+      {user.otherBrands > 0 && (
+        <span className={PILL} title="Their password and authenticator are shared with their other brands">
+          Also in {user.otherBrands} other {user.otherBrands === 1 ? "brand" : "brands"}
+        </span>
+      )}
       <span className={PILL}>
         {user.isActive ? <CircleCheck size={12} aria-hidden className="text-good" /> : <CircleMinus size={12} aria-hidden className="text-muted" />}
         {user.isActive ? "Active" : "Disabled"}

@@ -1,20 +1,25 @@
 import { db } from "@/lib/db";
+import { pickActiveBrand, type BrandRef } from "./brand";
 import { resolvePermissions, type PermissionKey } from "./permissions";
 import type { Actor } from "./rules";
 
 /** The signed-in person, as the database says they are right now. Plain data, safe to hand to the browser. */
 export type CurrentUser = {
   id: string;
+  /** The brand this request is for: every screen, download and action reads this brand and no other. */
   businessId: string;
+  /** Every brand the person may open (the one above is among them), in the order they joined. */
+  brands: BrandRef[];
   email: string;
   name: string | null;
+  /** Their roles in THIS brand. */
   roles: string[];
   permissions: PermissionKey[];
   /** Still on a temporary password: the app sends them to choose their own before anything else. */
   mustChangePassword: boolean;
   /** Signs in with a code from an authenticator app as well as the password. */
   twoStepEnabled: boolean;
-  /** An Owner requires two-step sign-in and this account hasn't set it up: the app sends them to do that next. */
+  /** An Owner of any brand they belong to requires two-step sign-in and this account hasn't set it up: the app sends them to do that next. */
   mustSetUpTwoStep: boolean;
 };
 
@@ -28,10 +33,11 @@ type SessionLike = { user?: { id?: string; sv?: number } } | null;
 
 /**
  * Turns the session cookie into a person, by looking them up. The cookie only proves who signed in;
- * whether the account is still active and what its roles allow are read fresh, so disabling an account
- * or changing a role takes effect on the very next request rather than when the cookie expires.
+ * whether the account is still active, which brands it belongs to and what its roles in the chosen one allow are read fresh, so
+ * disabling an account or changing a role takes effect on the very next request rather than when the cookie expires.
+ * `preferredBrand` is the brand the person last picked: used only if they still belong to it (see brand.ts).
  */
-export async function checkSession(session: SessionLike): Promise<SessionCheck> {
+export async function checkSession(session: SessionLike, preferredBrand: string | null = null): Promise<SessionCheck> {
   const id = session?.user?.id;
   if (!id) return { status: "signed_out" };
 
@@ -46,28 +52,37 @@ export async function checkSession(session: SessionLike): Promise<SessionCheck> 
       mustChangePassword: true,
       sessionVersion: true,
       twoStepEnabledAt: true,
-      business: { select: { twoStepRequired: true } },
-      roles: { select: { role: { select: { name: true, permissions: true } } } },
+      memberships: { where: { isActive: true }, orderBy: { createdAt: "asc" }, select: { business: { select: { id: true, name: true, twoStepRequired: true } } } },
+      roles: { select: { businessId: true, role: { select: { name: true, permissions: true } } } },
     },
   });
   if (!account || !account.isActive) return { status: "ended", reason: "disabled" };
   // Sessions from before this was tracked carry no version, which counts as 0.
   if ((session?.user?.sv ?? 0) !== account.sessionVersion) return { status: "ended", reason: "changed" };
 
-  const roles = account.roles.map(({ role }) => role.name);
-  const permissions = [...resolvePermissions(roles, account.roles.map(({ role }) => role))];
+  const brands = account.memberships.map(({ business }) => ({ id: business.id, name: business.name }));
+  const active = pickActiveBrand(brands, preferredBrand, account.businessId);
+  // An account that belongs, and is switched on, in no brand has nothing to open.
+  if (!active) return { status: "ended", reason: "disabled" };
+
+  // Only the roles held in the brand being used count: being Owner of one brand gives nothing in another.
+  const held = account.roles.filter((entry) => entry.businessId === active.id);
+  const roles = held.map(({ role }) => role.name);
+  const permissions = [...resolvePermissions(roles, held.map(({ role }) => role))];
   return {
     status: "ok",
     user: {
       id: account.id,
-      businessId: account.businessId,
+      businessId: active.id,
+      brands,
       email: account.email,
       name: account.name,
       roles,
       permissions,
       mustChangePassword: account.mustChangePassword,
       twoStepEnabled: account.twoStepEnabledAt !== null,
-      mustSetUpTwoStep: account.business.twoStepRequired && account.twoStepEnabledAt === null,
+      // One brand requiring it is enough: the sign-in is one, whichever brand is open.
+      mustSetUpTwoStep: account.twoStepEnabledAt === null && account.memberships.some(({ business }) => business.twoStepRequired),
     },
   };
 }

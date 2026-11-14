@@ -99,7 +99,7 @@ describe("the activity log", () => {
   beforeAll(async () => {
     tenant = await createTenant("activity");
     other = await createTenant("activity-other");
-    second = await db.user.create({ data: { businessId: tenant.businessId, email: `second-${Date.now()}@d2c.local`, passwordHash: "x", isActive: true }, select: { id: true, email: true } });
+    second = await db.user.create({ data: { businessId: tenant.businessId, email: `second-${Date.now()}@d2c.local`, passwordHash: "x", isActive: true, memberships: { create: { businessId: tenant.businessId } } }, select: { id: true, email: true } });
     const at = (iso: string) => new Date(iso);
     const entries = [
       { userId: tenant.userId, action: "user.created", entity: "user", entityId: "u-1", afterJson: { email: "priya@luxor.example", roles: ["Finance"] }, createdAt: at("2026-10-01T05:00:00Z") },
@@ -109,8 +109,8 @@ describe("the activity log", () => {
       // 19:00 UTC on 31 October is 00:30 on 1 November in India.
       { userId: tenant.userId, action: "import.cancelled", entity: "import", entityId: "i-1", beforeJson: { fileName: "orders.csv" }, createdAt: at("2026-10-31T19:00:00Z") },
     ];
-    for (const entry of entries) await db.auditLog.create({ data: entry });
-    await db.auditLog.create({ data: { userId: other.userId, action: "user.created", entity: "user", entityId: "theirs", afterJson: { email: "stranger@else.example", roles: ["Owner"] }, createdAt: at("2026-10-02T05:00:00Z") } });
+    for (const entry of entries) await db.auditLog.create({ data: { ...entry, businessId: tenant.businessId } });
+    await db.auditLog.create({ data: { userId: other.userId, businessId: other.businessId, action: "user.created", entity: "user", entityId: "theirs", afterJson: { email: "stranger@else.example", roles: ["Owner"] }, createdAt: at("2026-10-02T05:00:00Z") } });
   });
   afterAll(async () => {
     await db.auditLog.deleteMany({ where: { userId: second.id } });
@@ -160,7 +160,7 @@ describe("the activity log", () => {
   it("pages in fifties, with the last page the remainder, and clamps a page that is too high", async () => {
     const total = ACTIVITY_PAGE_SIZE * 2 + 20;
     await db.auditLog.createMany({
-      data: Array.from({ length: total }, (_, i) => ({ userId: tenant.userId, action: "cost.removed", entity: "cost_rule", entityId: `r-${i}`, beforeJson: { subject: "cost", amountText: "₹1", from: "the start" }, createdAt: new Date(Date.UTC(2026, 8, 1, 0, 0, i)) })),
+      data: Array.from({ length: total }, (_, i) => ({ userId: tenant.userId, businessId: tenant.businessId, action: "cost.removed", entity: "cost_rule", entityId: `r-${i}`, beforeJson: { subject: "cost", amountText: "₹1", from: "the start" }, createdAt: new Date(Date.UTC(2026, 8, 1, 0, 0, i)) })),
     });
     const first = await mine({ kind: "costs" });
     expect(first.pages).toBe(3);

@@ -177,7 +177,16 @@ same unified model first.
   2. *"This project have option of multiple brand manage individual."* Half there: every record already belongs to one business (its own `business_id`, or
      its parent's), the screens and downloads read one business at a time, and the database tests run several businesses side by side. Missing: a person belongs to exactly one business, and there is no
      screen to add a brand or switch between brands. Building it means a membership table (a person's roles per brand), an active-brand switcher, and
-     "Add a brand" for Owners. Open question for the owner: one sign-in that switches between brands (recommended), or separate sign-ins per brand.
+     "Add a brand" for Owners. Open question for the owner: one sign-in that switches between brands (recommended), or separate sign-ins per brand. *(Answered and built on 2026-11-14, below.)*
+- **2026-11-14** — The owner asked for a new UI/UX plan, a way to switch between brands, and every platform connected by API. [plan-v2.md](./plan-v2.md)
+  is the plan for all three. The owner answered: **a separate store per brand**, **run on this PC for now** (hosting later), and **brands first, then the
+  new look, then the APIs**. Brands were built the same day: one sign-in, a membership per brand with roles per brand, the brand in use chosen with a
+  cookie that is re-checked on every request, a switcher, Settings → Brands (Owners add a brand), "Add an existing person", custom roles and the
+  activity log kept per brand. Decisions made without asking: the same person's password, authenticator and sign-in pause are one for all their
+  brands, so a brand's Admin may reset them only if they could in every one of the person's other brands (otherwise an Admin of one brand could take
+  over an Owner of another); turning someone off applies to the brand only; two-step is required of a person if any of their brands requires it; the
+  seven built-in roles are shared and custom roles belong to one brand; an Owner of any one brand may add a brand and becomes its Owner.
+  Not built: the "All brands" roll-up, and per-brand connections (they arrive with the API work).
 
 - **2026-11-12 (later)** — **PayU importers and the Payments screens are done** (Transactions, Payment Success, Refunds,
   Gateway Fees; exports; sample files). Decisions made without asking: a payment counts on the day it was made, a refund on

@@ -15,7 +15,7 @@ export default async function UsersPage() {
   const user = await requireUser();
   if (!can(user, "admin.users")) return <AccessDenied />;
 
-  const [business, users, roles] = await Promise.all([getBusiness(user.businessId), listAccounts(user.businessId), listRoleRows()]);
+  const [business, users, roles] = await Promise.all([getBusiness(user.businessId), listAccounts(user.businessId), listRoleRows(user.businessId)]);
   const appModule = findModule("/settings/users");
 
   return (

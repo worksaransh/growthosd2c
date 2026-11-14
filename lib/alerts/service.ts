@@ -38,6 +38,7 @@ export async function setThreshold(actor: AlertsActor, key: string, raw: unknown
       });
       await recordAudit(tx, {
         userId: actor.id,
+        businessId: actor.businessId,
         action: "alert_rule.set",
         entity: "alert_rule",
         entityId: def.key,
@@ -61,7 +62,7 @@ export async function removeThreshold(actor: AlertsActor, key: string): Promise<
       const current = await tx.businessRule.findUnique({ where: { businessId_ruleKey: { businessId: actor.businessId, ruleKey: def.key } }, select: { value: true } });
       if (!current) return false;
       await tx.businessRule.delete({ where: { businessId_ruleKey: { businessId: actor.businessId, ruleKey: def.key } } });
-      await recordAudit(tx, { userId: actor.id, action: "alert_rule.removed", entity: "alert_rule", entityId: def.key, before: { rule: def.title, amount: amountText(def, Number(current.value)) } });
+      await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "alert_rule.removed", entity: "alert_rule", entityId: def.key, before: { rule: def.title, amount: amountText(def, Number(current.value)) } });
       return true;
     },
     { timeout: 30_000 },

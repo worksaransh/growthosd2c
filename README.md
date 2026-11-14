@@ -84,6 +84,9 @@ From a terminal: `npm run app` (the same), `npm run app:status` (what is running
 (`127.0.0.1`), on port 3000; set `D2C_PORT` to change that (an installed app is tied to its address, so it is not changed on its own).
 If something else already uses the port, it says so and does nothing.
 
+**If a development page reloads by itself over and over** (`npm run dev` only), stop it, delete the `.next/dev` folder (its cache; nothing else) and start it again.
+It happens when that cache goes stale, for example after the database client was regenerated or a production build ran beside it.
+
 **Install as an app (PWA).** In Chrome or Edge, account menu → *Install as an app* (or the sign-in page's link, or the browser's own menu:
 Chrome → Cast, save and share → Install page as app; Edge → Apps → Install this site as an app) gives the Command Center its own icon on the
 taskbar and Start menu. The installed app needs the program above to be running, so use the desktop shortcut first; if you open the installed
@@ -157,14 +160,34 @@ written down in [`docs/metric-definitions.md`](docs/metric-definitions.md) and s
   first run), so they are safe to run while `npm run dev` is up and never touch your data. The database
   server has to be running (`npm run db:start`).
 
+## Brands
+
+One sign-in can open several **brands** (businesses): the switcher at the top of the sidebar (top bar on a phone) shows the brand the dashboard is
+on and changes it, staying on the same screen with the same dates. Each brand keeps its own orders, ads, shipments, payments, costs, stock, alerts,
+imports, team, roles, custom roles and activity log; nothing is added across brands and nothing shows in another. The same person can be Owner of
+one brand and Analyst of another.
+
+- **Add a brand**: Settings → **Brands** (or the switcher's "Add a brand"), for Owners. It starts empty, with the person who added it as its Owner,
+  and you land in it (the Overview shows the setup checklist).
+- **Give an existing person a brand**: Settings → Users → **Add an existing person** (their email and the roles they get *here*). Their password,
+  authenticator and other brands are untouched; nothing is sent to them.
+- **What follows a person into every brand**: their password, authenticator and sign-in pause are one. So an Owner or Admin may reset those for
+  someone only if they could do it in *each* of that person's other brands too (an Admin of one brand can't take over an Owner's account through
+  another); otherwise the person changes them themselves from their account menu. Two-step is required of a person if ANY of their brands requires it.
+- **Turning a person off** (Users → Disable) switches them off in this brand only, and ends their sessions; the account itself is off when it is off
+  in all of them.
+- How it works: a membership says which brands a person may open and their roles in each; the brand in use is a cookie that is checked against the
+  memberships on every request (a made-up value changes nothing), and everything downstream still reads `user.businessId`, which is now the brand
+  in use. Activity is logged with the brand it happened in. Roadmap row 29 and [plan-v2.md](docs/plan-v2.md) have the rest of the plan.
+
 ## Accounts and roles
 
 Settings → **Users** (Owner and Admin only) creates accounts. A new account gets a temporary password,
 shown once (copy it then; it can't be looked up later), and its owner must choose their own at first
 sign-in. Accounts are disabled, never deleted. **Roles** are the seven built-in ones (Owner, Admin,
-Marketing, Operations, Warehouse, Finance, Analyst) plus custom roles you create from 21 permissions:
-one per dashboard area, one per import source, and account management. An account can hold several
-roles and gets everything they allow together.
+Marketing, Operations, Warehouse, Finance, Analyst, shared by every brand) plus custom roles you create from 21 permissions:
+one per dashboard area, one per import source, and account management. A custom role belongs to the brand that made it. An account can hold several
+roles in a brand and gets everything they allow together.
 
 Settings → **Team setup** adds up to 25 people in one go (email, optional name, one role each) and then shows the
 **sign-in list**: each person's ID (their email), temporary password, role and the address to open. Copy one person's
@@ -227,8 +250,7 @@ The rest of **Settings** is also for people who manage accounts:
 - Every response carries security headers (`next.config.ts`): no framing by other sites, no content-type
   sniffing, a trimmed referrer, and HSTS in production. There is no script-source policy yet.
 - Not built yet: emailed reset links and emailing temporary passwords (hand them over yourself), and SMS or
-  email codes (they need a sender to be configured; the authenticator app needs nothing). Roles are not per
-  business: this app has one.
+  email codes (they need a sender to be configured; the authenticator app needs nothing).
 
 ## Project structure
 

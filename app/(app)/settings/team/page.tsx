@@ -15,7 +15,7 @@ export default async function TeamSetupPage() {
   const user = await requireUser();
   if (!can(user, "admin.users")) return <AccessDenied />;
 
-  const [roles, users, requestHeaders] = await Promise.all([listRoleRows(), listAccounts(user.businessId), headers()]);
+  const [roles, users, requestHeaders] = await Promise.all([listRoleRows(user.businessId), listAccounts(user.businessId), headers()]);
   const origin = originFrom(requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"), requestHeaders.get("x-forwarded-proto"));
   const appModule = findModule("/settings/team");
 

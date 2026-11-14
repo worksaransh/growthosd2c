@@ -21,14 +21,22 @@ describe("adding a team, against the database", () => {
   const person = (label: string, roles: string[] = ["Marketing"], name = "") => ({ email: email(label), name, roles });
 
   async function actorWith(roles: string[]): Promise<CurrentUser> {
-    const found = await db.role.findMany({ where: { name: { in: roles } }, select: { id: true } });
+    const found = await db.role.findMany({ where: { name: { in: roles }, businessId: null }, select: { id: true } });
     const address = email("actor");
     const user = await db.user.create({
-      data: { businessId: tenant.businessId, email: address, passwordHash: "x", isActive: true, roles: { create: found.map(({ id }) => ({ roleId: id })) } },
+      data: {
+        businessId: tenant.businessId,
+        email: address,
+        passwordHash: "x",
+        isActive: true,
+        memberships: { create: { businessId: tenant.businessId } },
+        roles: { create: found.map(({ id }) => ({ roleId: id, businessId: tenant.businessId })) },
+      },
     });
     return {
       id: user.id,
       businessId: tenant.businessId,
+      brands: [{ id: tenant.businessId, name: "TEST team-setup" }],
       email: address,
       name: null,
       roles,
@@ -41,7 +49,7 @@ describe("adding a team, against the database", () => {
 
   beforeAll(async () => {
     tenant = await createTenant("team-setup");
-    await listRoleRows(); // makes sure every built-in role has its row
+    await listRoleRows(tenant.businessId); // makes sure every built-in role has its row
     owner = await actorWith(["Owner"]);
   });
   afterAll(async () => {
@@ -104,7 +112,7 @@ describe("adding a team, against the database", () => {
       return result.ok ? "" : result.error;
     };
     expect(error(2)).toBe("This email is already in the list above.");
-    expect(error(3)).toBe("An account with that email already exists.");
+    expect(error(3)).toMatch(/^An account with that email already exists./);
     expect(error(4)).toBe('There is no role called "Nonexistent".');
     expect(error(5)).toBe("That doesn't look like an email address.");
     expect(error(6)).toBe("Choose at least one role.");
