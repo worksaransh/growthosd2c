@@ -7,6 +7,8 @@ declare module "next-auth" {
       businessId: string;
       /** The account's session version when this session began; a password change invalidates older ones. */
       sv?: number;
+      /** When this sign-in began (ms): a sign-in ends 30 days after it, whatever the activity. */
+      signedAt?: number;
     } & DefaultSession["user"];
   }
 
@@ -21,5 +23,6 @@ declare module "next-auth/jwt" {
     id?: string;
     businessId?: string;
     sv?: number;
+    signedAt?: number;
   }
 }

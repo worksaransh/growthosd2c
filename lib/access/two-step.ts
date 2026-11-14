@@ -86,7 +86,7 @@ export async function confirmTwoStepSetup(userId: string, code: string, now = ne
 
   const recoveryCodes = generateRecoveryCodes();
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { twoStepEnabledAt: now, twoStepLastStep: check.step } });
+    await tx.user.update({ where: { id: userId }, data: { twoStepEnabledAt: now, twoStepLastStep: check.step, sessionVersion: { increment: 1 } } }); // ends every other session
     await tx.recoveryCode.deleteMany({ where: { userId } });
     await tx.recoveryCode.createMany({ data: recoveryCodes.map((recoveryCode) => ({ userId, codeHash: hashRecoveryCode(recoveryCode) })) });
     await recordAccountAudit(tx, { userId, action: "user.two_step_enabled", entity: "user", entityId: userId, after: { email: user.email } });
@@ -122,7 +122,7 @@ export async function disableTwoStep(userId: string, password: string, code: str
 
   const user = await proveIdentity(userId, password, code);
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { twoStepSecret: null, twoStepEnabledAt: null, twoStepLastStep: null } });
+    await tx.user.update({ where: { id: userId }, data: { twoStepSecret: null, twoStepEnabledAt: null, twoStepLastStep: null, sessionVersion: { increment: 1 } } }); // ends every other session
     await tx.recoveryCode.deleteMany({ where: { userId } });
     await recordAccountAudit(tx, { userId, action: "user.two_step_disabled", entity: "user", entityId: userId, after: { email: user.email } });
   });
@@ -136,6 +136,7 @@ export async function regenerateRecoveryCodes(userId: string, password: string, 
   const user = await proveIdentity(userId, password, code);
   const recoveryCodes = generateRecoveryCodes();
   await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } }); // ends every other session
     await tx.recoveryCode.deleteMany({ where: { userId } });
     await tx.recoveryCode.createMany({ data: recoveryCodes.map((recoveryCode) => ({ userId, codeHash: hashRecoveryCode(recoveryCode) })) });
     await recordAccountAudit(tx, { userId, action: "user.recovery_codes_replaced", entity: "user", entityId: userId, after: { email: user.email } });

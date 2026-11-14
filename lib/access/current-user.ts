@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { pickActiveBrand, type BrandRef } from "./brand";
 import { resolvePermissions, type PermissionKey } from "./permissions";
+import { sessionExpired } from "./session-policy";
 import type { Actor } from "./rules";
 
 /** The signed-in person, as the database says they are right now. Plain data, safe to hand to the browser. */
@@ -26,10 +27,10 @@ export type CurrentUser = {
 export type SessionCheck =
   | { status: "signed_out" }
   /** The cookie is valid but the account isn't any more: disabled, or the password changed since sign-in. */
-  | { status: "ended"; reason: "disabled" | "changed" }
+  | { status: "ended"; reason: "disabled" | "changed" | "expired" }
   | { status: "ok"; user: CurrentUser };
 
-type SessionLike = { user?: { id?: string; sv?: number } } | null;
+type SessionLike = { user?: { id?: string; sv?: number; signedAt?: number } } | null;
 
 /**
  * Turns the session cookie into a person, by looking them up. The cookie only proves who signed in;
@@ -40,6 +41,8 @@ type SessionLike = { user?: { id?: string; sv?: number } } | null;
 export async function checkSession(session: SessionLike, preferredBrand: string | null = null): Promise<SessionCheck> {
   const id = session?.user?.id;
   if (!id) return { status: "signed_out" };
+  // A sign-in lasts at most 30 days, however often the app was opened in between.
+  if (sessionExpired(session?.user?.signedAt)) return { status: "ended", reason: "expired" };
 
   const account = await db.user.findUnique({
     where: { id },
