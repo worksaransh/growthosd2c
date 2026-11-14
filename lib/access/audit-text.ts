@@ -1,4 +1,5 @@
 // Plain-language lines for the activity feed, built from the audit log's own rows.
+import { SPECS, intervalLabel, isConnectionSource } from "@/lib/connections/catalog";
 
 type Json = unknown;
 
@@ -21,11 +22,17 @@ function count(value: Json, key: string): number {
   return typeof found === "number" ? found : 0;
 }
 
+/** The platform's name for a connection's audit entry. */
+function platform(value: Json): string {
+  const source = field(value, "source");
+  return isConnectionSource(source) ? SPECS[source].label : "platform";
+}
+
 export type AuditEntry = { action: string; before: Json; after: Json; /** What the entry is about (an export's name, an import's id), when the wording needs it. */ entityId?: string };
 
 /** The actions the activity feed shows. */
 export const ACTIVITY_ACTIONS = {
-  prefixes: ["user.", "role.", "business.", "brand.", "cost.", "expense."],
+  prefixes: ["user.", "role.", "business.", "brand.", "connection.", "cost.", "expense."],
   exact: ["import.completed", "import.rolled_back"],
 } as const;
 
@@ -73,6 +80,19 @@ export function describeAudit({ action, before, after, entityId }: AuditEntry): 
       return `Unlocked the account ${text(after, "email")}`;
     case "business.two_step_required":
       return field(after, "required") === true ? "Made two-step sign-in compulsory for everyone" : "Made two-step sign-in optional again";
+    case "connection.saved": {
+      const replaced = field(after, "replaced") === true;
+      const hint = text(after, "keyHint", "");
+      return `${replaced ? "Replaced" : "Saved"} the ${platform(after)} key for ${text(after, "account", "an account")}${hint ? ` (ends ${hint})` : ""}`;
+    }
+    case "connection.schedule": {
+      const how = field(after, "autoSync") === true ? `read ${intervalLabel(count(after, "intervalMinutes"))}` : "read only when someone asks";
+      return `Set ${platform(after)} (${text(after, "account", "an account")}) to be ${how}`;
+    }
+    case "connection.sync_requested":
+      return `Asked for ${platform(after)} (${text(after, "account", "an account")}) to be read now`;
+    case "connection.removed":
+      return `Removed the ${platform(before)} connection (${text(before, "account", "an account")})`;
     case "role.created":
       return `Created the role ${text(after, "name", "a role")}`;
     case "role.updated":

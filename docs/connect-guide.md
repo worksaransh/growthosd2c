@@ -1,8 +1,8 @@
 # How to connect every app to the Command Center
 
-There are two ways data gets in. **Files work today. Direct API connections are planned** (step 3 of [plan-v2.md](./plan-v2.md)); part B below says what you will need to hand over when we build them, so you can start asking for access now.
+There are two ways data gets in. **Files work for every platform. A key the app reads by itself works today for Shopify and Meta Ads** (Settings → Connections); the keys of Google Ads, PayU and Prozo can be saved there too, but those three are still imported as files until their connections are built. Part B is the step-by-step for each key.
 
-Nothing is ever read from a platform without you: today you export a report and import it; later you create a key and paste it into the app. No password or key goes in chat, ever.
+Nothing is ever read from a platform without you: you either export a report and import it, or you create a read-only key on the platform and paste it into the app. No password or key goes in chat, ever.
 
 ---
 
@@ -92,19 +92,30 @@ The Overview shows this as a setup checklist for a brand that has nothing yet.
 
 ---
 
-## Part B. Connect directly by API (planned: what to prepare now)
+## Part B. Connect directly by key (Shopify and Meta work now)
 
-Not built yet. Each connection will be a screen in **Settings → Connections** where an Owner pastes the key once; it is stored encrypted, never shown again, and used only to read. Each **brand** has its own connections (its own store, ad accounts, PayU and Prozo accounts). Details of how it will work are in [plan-v2.md](./plan-v2.md), section 3.
+### How it works in the app
 
-Steps marked *(confirm)* come from public pages and must be checked against the platform's current screens when we build that connection. Menu names change.
+1. Open the brand, then **Settings → Connections** (Owners and Admins). There is one card per platform.
+2. **Add key**: enter the account (the store address, the ad account number) and the key, then **Check and save**. The app first tries the key with the platform and keeps it **only if it works**, so a typing mistake is caught on the spot. The key is then sealed in this app's database and **never shown again**; the screen only shows its last four characters.
+3. Within a minute the background importer reads the platform, then again as often as you choose (new connections start at **every 30 minutes for Shopify and every hour for Meta**; the list goes from 15 minutes to once a day). **Read now** reads on request, **Read everything now** does every card, **Test key** checks the key again, **Replace key** swaps it, **Remove** deletes it (what was already imported stays).
+4. Each read is an **ordinary import**: it appears in **Data → Import History** as "API sync - Shopify orders - ...", is checked like a file, never counts a record twice, and **Roll back** undoes it exactly.
+5. If a key stops working (revoked, a permission removed, the platform down) the card turns to **Needs a look** and says why in plain words; the app waits longer between tries (up to six hours) instead of hammering the platform, and goes back to normal once a read works.
+6. **What each platform gives:** *Shopify*: orders (new and changed since the last read), product costs (once a day) and stock by location (every six hours). *Meta Ads*: campaign spend, impressions, reach, link clicks, purchases and purchase value for every day; the last three days are read again each time because Meta restates recent days.
+7. **It only reads while the app is running.** If the computer is off, nothing is read; when you open the app it catches up from where it stopped (Shopify by what changed since the last read, Meta by day). See "Run it anytime" in the README for the shortcut and start-with-Windows.
+
+Keys are one per brand: the same store or ad account in two brands is two separate connections.
+
+Steps marked *(confirm)* come from public pages and must be checked against the platform's current screens. Menu names change.
 
 ### 1. Shopify (one app per store)
 
 1. In the store's admin, create an app for your own store. Shopify now steers single-store apps to its **Dev Dashboard** *(confirm how the token is issued)*.
 2. Give it **read-only** access to: orders, products, inventory, customers, locations. Orders older than 60 days need the extra *read all orders* access.
 3. Copy the token it gives you. Keep it private.
-4. When we build it: paste it in Settings → Connections for that brand, with the store address (for example `luxorcrayola.com`'s Shopify address).
-5. Live updates (webhooks) need the app reachable from the internet, so they wait for hosting. Until then it polls every few minutes.
+4. In the app: **Settings → Connections → Shopify → Add key**. **Shop address** is the store's own `.myshopify.com` address, not the website's domain (for Luxor's Crayola store that is `crayolaindia.myshopify.com`). Paste the Admin API access token (it starts with `shpat_`, and Shopify shows it once).
+5. The permissions the key needs: `read_orders`, `read_products`, `read_inventory` (the app checks them and names any that are missing). `read_locations` is also worth adding. Without `read_all_orders` Shopify only gives orders from the last 60 days, and the screen says so when you save.
+6. Live updates (webhooks) need the app reachable from the internet, so they wait for hosting. Until then it polls on the schedule you choose.
 
 ### 2. Meta Ads (one token for your ad accounts)
 
@@ -112,20 +123,20 @@ Steps marked *(confirm)* come from public pages and must be checked against the 
 2. **Assign assets**: give it access to each brand's ad account (view/read is enough).
 3. **Generate token** for that system user with the **ads_read** permission.
 4. Note each ad account's number (it looks like `act_1234567890`) and which brand it belongs to.
-5. Paste the token and the account numbers in Settings → Connections *(confirm token lifetime)*.
+5. In the app: **Settings → Connections → Meta Ads → Add key**, once per ad account: the number goes in *Ad account number* (digits, with or without `act_`) and the token in *Access token*. A system user's token can be created without an expiry *(confirm on Meta's page)*.
 
-### 3. Google Ads (slowest: start now)
+### 3. Google Ads (slowest: start now; keys can be saved, reading is not built yet)
 
 1. You need a Google Ads **manager account**. In it, open **Tools → API Center** and **apply for a developer token**. Basic access approval can take days.
 2. In Google Cloud Console create an **OAuth client** and grant read access to the Google Ads account once (a consent screen).
 3. Note the **customer ID** of each brand's ads account (and the manager's ID).
-4. If approval is slow or refused, the fallback is today's file import.
+4. The app can keep these keys on the Connections screen now, but it does not read Google Ads yet: keep importing its campaign report as a file until that connection is built.
 
 ### 4. PayU
 
 1. In the merchant dashboard find your **merchant key** and **salt** (the API credentials). They are powerful: never share them in chat or email.
 2. The app only uses the read calls (transaction details, refunds, settlement details).
-3. Ask PayU which API version is current for your account type, and whether webhooks are enabled *(confirm)*.
+3. Ask PayU which API version is current for your account type, and whether webhooks are enabled *(confirm)*. The salt can be saved on the Connections screen now; PayU is not read automatically yet, so keep importing its reports as files.
 
 ### 5. Prozo
 
@@ -140,7 +151,9 @@ Until they confirm what the API returns, Prozo stays on file import.
 - Read-only wherever the platform allows it; one key per brand.
 - Never pasted in chat, a message or an email. Only into the app's Connections screen.
 - If a key leaks or someone leaves, delete it on the platform, then paste a new one in the app.
-- A connection that fails says so on the Connections screen and in the Data health tray. It never quietly goes stale.
+- A connection that fails says so on the Connections screen (**Needs a look**, with the reason). It never quietly goes stale. (The Data health tray comes with the new look.)
+- Replacing a key never needs a new connection: **Replace key** on the card keeps the account and its history.
+- Everything done on the Connections screen (a key saved or replaced, a schedule changed, a read asked for, a connection removed) is in **Settings → Activity log**, without the key.
 
 ---
 

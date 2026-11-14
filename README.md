@@ -14,7 +14,7 @@ rationale (tech stack table, schema, import pipeline design).
 ## Where to read more
 
 - [docs/project-summary.md](docs/project-summary.md): the whole project on one page: what is in it, what is built, what is pending and what is missing.
-- [docs/connect-guide.md](docs/connect-guide.md): how to connect every app (Shopify, Meta, Google, Prozo, PayU): files today, API later.
+- [docs/connect-guide.md](docs/connect-guide.md): how to connect every app (Shopify, Meta, Google, Prozo, PayU): files for all, a key the app reads by itself for Shopify and Meta.
 - [docs/plan-v2.md](docs/plan-v2.md): the plan for brands, the new look and the API connections. [docs/roadmap.md](docs/roadmap.md) has every milestone.
 
 ## Local setup
@@ -186,6 +186,29 @@ one brand and Analyst of another.
   memberships on every request (a made-up value changes nothing), and everything downstream still reads `user.businessId`, which is now the brand
   in use. Activity is logged with the brand it happened in. Roadmap row 29 and [plan-v2.md](docs/plan-v2.md) have the rest of the plan.
 
+## Connections: keys the app reads by itself
+
+**Settings → Connections** (Owners and Admins, per brand) keeps one read-only key per platform and has the app read it on a schedule:
+**Shopify** (orders, product costs, stock by location) and **Meta Ads** (campaigns by day). Google Ads, PayU and Prozo keys can be
+saved there but those platforms are still imported as files. The steps for every key are in [docs/connect-guide.md](docs/connect-guide.md).
+
+- **A sync is an automated import.** The platform's answer is written as the file its own export would be and goes through the same
+  upload, check, confirm and load as a file a person uploads (`lib/connections/runner.ts`), so raw rows are kept, a record is never
+  counted twice, coverage labels work, and **Data → Import History → Roll back** undoes a read exactly. Its file name starts "API sync".
+- **Keys** are checked with the platform before they are kept, sealed with AES-256-GCM (a key of its own derived from `AUTH_SECRET`,
+  `lib/connections/vault.ts`) and never sent to a browser: the screen gets the last four characters and nothing else. A message from a
+  platform that repeats a key is scrubbed before it is stored or shown. Changing `AUTH_SECRET` makes saved keys unreadable: replace them.
+- **Who reads, when:** the import worker (`scripts/worker.ts`, started by `npm run dev` and by the launcher) looks every 30 seconds for
+  connections that are due or were asked for ("Read now") and starts up to two at a time without blocking the import loop. A read that was
+  cut off (the PC was switched off) is released at the next start. After a failure the wait doubles each time, up to six hours.
+- **What is read:** Shopify orders changed since the last read (ten minutes earlier, so nothing slips between two reads; the first read
+  starts three days before the newest order the brand already has, or a year back), product costs at most daily, stock at most every six
+  hours; Meta campaigns by day, re-reading the last three days each time (Meta restates recent days), three months on the first read.
+  Shopify's API version is `SHOPIFY_API_VERSION` in `lib/connections/shopify.ts`, Meta's `META_API_VERSION` in `lib/connections/meta.ts`.
+- **Tests:** the pure parts are unit-tested; `lib/connections/connections.db.test.ts` runs reads through the real importers against the
+  database (Shopify orders, costs and stock; Meta campaigns), with a fake platform standing in for the internet (`fake-http.ts`).
+  Reaching a "platform" on this computer is possible only with `D2C_ALLOW_LOCAL_CONNECTORS=1` outside production (for the browser tests).
+
 ## Accounts and roles
 
 Settings → **Users** (Owner and Admin only) creates accounts. A new account gets a temporary password,
@@ -210,9 +233,10 @@ The rest of **Settings** is also for people who manage accounts:
   on every screen (nothing imported is altered); the financial-year month moves *Year to date* and the quarters. The currency is
   shown and fixed at rupees: the app has no exchange rates. A change is saved in one step, validated (a real time zone from the
   list, a month from one to twelve, a name of 2–80 characters), and written to the activity log.
-- **Integrations** — what is connected to what, as it really is: every source is a file you import, so for each of Shopify, Meta
-  Ads, Google Ads, Prozo and PayU it shows the files imported, the last one (when, by whom, how many rows, which dates), the reports
-  the app reads and those it can only store, and says a direct connection is not built. No credential is asked for or stored.
+- **Connections** — a key per platform per brand, and the app reads Shopify and Meta Ads by itself (see "Connections" below).
+- **Integrations** — what is connected to what, as it really is: for each of Shopify, Meta Ads, Google Ads, Prozo and PayU it shows
+  the files imported, the last one (when, by whom, how many rows, which dates), the reports the app reads and those it can only
+  store, and whether a key is saved and working. It asks for no credential itself; keys go on Connections.
 - **Activity log** — every audit entry of the business in plain words (accounts and roles, settings, costs and expenses, imports,
   downloads), newest first, fifty to a page, filtered by kind, person, a word and dates (days in the business's time zone), with a
   CSV or Excel download for the dates chosen. It shows only this business's people's entries; passwords and codes are never recorded.

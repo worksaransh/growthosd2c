@@ -9,17 +9,17 @@ It never invents numbers. Where data is missing it says so (**Partial**, **Missi
 ## How the data flows
 
 ```
-Shopify / Meta / Google / Prozo / PayU  --(export a file, or later an API)-->  Import Center
+Shopify / Meta / Google / Prozo / PayU  --(export a file, or a read-only key for Shopify and Meta)-->  Import Center
    -> every row kept as it came (raw layer)  -> checked, duplicates ignored
    -> loaded into one common data model  -> metrics worked out live
    -> screens, Excel/CSV downloads, ready-made reports, alerts
 ```
 
-Today every source is a **file you export and import**. Nothing is connected by API yet. How to connect each app is in [connect-guide.md](./connect-guide.md).
+Every source can be a **file you export and import**. **Shopify and Meta Ads can also be connected by a read-only key** (Settings → Connections): the app then reads them by itself on a schedule, and each read goes through the same import pipeline as a file (same checks, history and exact undo). Google Ads, PayU and Prozo are still files only; their keys can be saved for later. How to connect each app is in [connect-guide.md](./connect-guide.md).
 
 ## What is in it (built and working)
 
-**Screens (47 pages)**, grouped as in the sidebar:
+**Screens (48 pages)**, grouped as in the sidebar:
 
 | Group | Screens |
 |---|---|
@@ -33,7 +33,7 @@ Today every source is a **file you export and import**. Nothing is connected by 
 | Data | Import Center, Import History, Data Quality, Reconciliation |
 | Reports | 8 ready-made Excel workbooks (daily business, marketing, product, shipping and RTO, payments, profit and loss, inventory, data trust) |
 | Alerts | 12 thresholds you set (revenue falling, cancellations, ad spend, MER, CAC, RTO rate, payment success, gateway fees, margin, stock days, how old each file is) |
-| Settings | Access overview, Users, Team setup, Roles, Brands, Business, Integrations, Activity log |
+| Settings | Access overview, Users, Team setup, Roles, Brands, Business, **Connections**, Integrations, Activity log |
 | Account | Change password, Two-step sign-in, Install as an app |
 
 **Importers (12):** Shopify orders, products (costs) and inventory; Meta campaigns, ad sets and ads; Google campaigns; Prozo shipments and stock; PayU transactions, refunds and settlement.
@@ -43,6 +43,8 @@ Today every source is a **file you export and import**. Nothing is connected by 
 **People and safety:** accounts with temporary passwords you hand over, 7 built-in roles plus custom roles from 21 permissions, enforced on the server for every screen and download; two-step sign-in with an authenticator app and recovery codes; five wrong tries pause an account; everything is in the activity log; security headers.
 
 **Brands:** one sign-in opens several brands, each with its own data, team, roles, imports and alerts, with a switcher and Settings → Brands.
+
+**Connections:** per brand, a key for each platform (checked with the platform first, sealed in the database, never shown again, one per brand). Shopify (orders, product costs, stock) and Meta Ads (campaigns by day) are read automatically as often as you choose, with **Read now**, a plain **Needs a look** when a key stops working, and a longer wait between tries after failures. The background importer does the reading while the app runs.
 
 **Run anytime:** desktop and Start-menu shortcuts (start and stop), a launcher that starts the database, copies your data before any update, applies it, builds and starts the app; the app is installable (Chrome or Edge) and says plainly when it isn't running.
 
@@ -60,8 +62,9 @@ Today every source is a **file you export and import**. Nothing is connected by 
 | ✔ | Install as an app, launcher and desktop shortcut |
 | ✔ | Brands |
 | ✔ | A plan for the new look and the API connections ([plan-v2.md](./plan-v2.md)) |
+| ✔ | Connections: the key vault, the Connections screen, the scheduler, and the Shopify and Meta connectors |
 
-**Size:** about 34,000 lines of code, 41 database tables, 76 test files with about 1,380 tests (801 unit tests and 582 database tests that push generated files through the real import pipeline and compare every figure with a separately worked-out answer). Over 30 commits, one per milestone.
+**Size:** about 52,000 lines (code, tests and SQL), 43 database tables, 84 test files with about 1,470 tests (860 unit tests and 607 database tests that push generated files through the real import pipeline and compare every figure with a separately worked-out answer). About 33 commits, one per milestone.
 
 ## What is real and what is not
 
@@ -72,11 +75,12 @@ Today every source is a **file you export and import**. Nothing is connected by 
 | **QA Test Business** | **Test data** (1,627 made-up orders) from my testing. Say "remove QA" and I delete it |
 | Meta, Google, Prozo, PayU importers | Built on the platforms' documented formats and best-guess column names. **No real file has been tried**, so the first real file may need a column fixed in the mapping step (and a code fix from me) |
 | Shopify products and inventory importers | Built on Shopify's standard formats; no real file tried |
+| **Connections** (Shopify, Meta) | Built and tested against pretend servers and Shopify's own schema (the queries were checked against this store's schema). **No real key has been tried yet**: the first real read may show a problem on the card (**Needs a look**), and Meta's figures need comparing with Ads Manager |
 
 ## Pending (agreed, not started)
 
 1. **The new look** (plan-v2, step 2): header with the brand switcher, data-freshness pill and search; one Data health tray instead of stacked banners; regrouped menu; a new Overview; loading and empty states; a better phone layout.
-2. **API connections** (steps 3 to 8): a Connections screen and engine, then Shopify, Meta, PayU, Google Ads and Prozo, per brand. Needs your keys (see the guide). Google Ads developer token and Prozo access are slow: ask now.
+2. **More API connections**: PayU, Google Ads and Prozo (Shopify and Meta are done). Each needs something from you: PayU key and salt, a Google Ads developer token (slow to approve), Prozo's API access and documentation (ask now). Their keys can already be saved on the Connections screen.
 3. **All brands** roll-up (one screen comparing brands).
 4. **Always-on hosting**, for seconds-level Shopify updates and for a team that can open it without your PC. You chose "this PC for now".
 5. **Start with Windows** (opt-in, not switched on): `npm run app:shortcuts -- -Autostart on`. Until then, after every restart you double-click the shortcut.
@@ -99,7 +103,7 @@ Today every source is a **file you export and import**. Nothing is connected by 
 
 **Known rough edges** (from the audits, not fixed): turning two-step on or off doesn't sign out other sessions; sessions last 30 days; a campaign that is renamed in the ad platform counts as a new campaign (so spend can double until the old one is dealt with); an ad account that is not in rupees is not converted; customers are matched by email, not phone; some charts draw a day with no data as zero; share bars in some lists use the top rows as 100%; keyboard focus handling in the phone menu and popovers; a very wide custom date range isn't limited; no automated deployment or build check. They are listed in [audit-2026-11-06.md](./audit-2026-11-06.md).
 
-**Things that depend on the computer being on:** the app, its database and every alert check only run while this PC is on and the app is started.
+**Things that depend on the computer being on:** the app, its database, every alert check and every automatic read (Shopify, Meta) only run while this PC is on and the app is started. After a gap the reads catch up from where they stopped.
 
 ## How you use it day to day
 
@@ -113,7 +117,7 @@ Today every source is a **file you export and import**. Nothing is connected by 
 | Look in | For |
 |---|---|
 | `README.md` | Setup, running, accounts, brands, the launcher |
-| `docs/connect-guide.md` | **How to connect every app** (files now, API later) |
+| `docs/connect-guide.md` | **How to connect every app** (files for all; a key for Shopify and Meta) |
 | `docs/plan-v2.md` | The plan for brands, the new look and the APIs |
 | `docs/roadmap.md` | Every milestone and its status |
 | `docs/requirements.md` | Every decision made, and every open question |
@@ -125,6 +129,7 @@ Today every source is a **file you export and import**. Nothing is connected by 
 ## Suggested order from here
 
 1. Remove the QA test brand (say the word).
-2. Start the requests that take time: Google Ads developer token, Prozo API access.
-3. Send one real file each from Meta, Google, Prozo and PayU so their importers are checked.
-4. The new look, then the connections foundation and Shopify, then the rest.
+2. Add the Shopify key and the Meta token on **Settings → Connections** (steps in the connect guide), watch the first read, and compare a few figures with the store and Ads Manager.
+3. Start the requests that take time: Google Ads developer token, Prozo API access.
+4. Send one real file each from Google, Prozo and PayU so their importers are checked.
+5. The new look, then the PayU, Google Ads and Prozo connections.

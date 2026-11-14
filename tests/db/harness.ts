@@ -40,6 +40,7 @@ export async function createTenant(label: string): Promise<Tenant> {
       const businessId = business.id;
       // Everything done in the brand, and everything its own accounts did anywhere (an account can't go while its log rows point at it).
       await db.auditLog.deleteMany({ where: { OR: [{ businessId }, { user: { businessId } }] } });
+      await db.connection.deleteMany({ where: { businessId } }); // its reads go with it; it points at the account that saved it
       await db.alert.deleteMany({ where: { businessId } });
       await db.stockLevel.deleteMany({ where: { businessId } });
       await db.businessRule.deleteMany({ where: { businessId } });

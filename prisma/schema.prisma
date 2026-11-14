@@ -51,6 +51,7 @@ model Business {
   alerts            Alert[]
   businessRules     BusinessRule[]
   imports           Import[]
+  connections       Connection[]
 
   @@map("businesses")
 }
@@ -89,6 +90,7 @@ model User {
   auditLogs     AuditLog[]
   imports       Import[]
   recoveryCodes RecoveryCode[]
+  connections   Connection[]
 
   @@index([businessId])
   @@map("users")
@@ -213,6 +215,70 @@ model DataSource {
   @@unique([businessId, type, displayName])
   @@index([businessId])
   @@map("data_sources")
+}
+
+// A link between one brand and one platform's API: which account it points at, the keys (sealed, never shown again) and how often to read it. A sync
+// fetches what the platform says, turns it into the same file the platform's own export would be, and runs it through the import pipeline, so every
+// guarantee of an import (raw rows kept, no double counting, exact undo) holds for it too.
+model Connection {
+  id              String    @id @default(cuid())
+  businessId      String    @map("business_id")
+  // shopify | meta_ads | google_ads | payu | prozo
+  source          String
+  // What the key belongs to: a shop address, an ad account number.
+  accountRef      String    @map("account_ref")
+  sealedKeys      String    @map("sealed_keys")
+  // The last few characters of the main key, so people can tell which key is saved without it ever being shown.
+  keyHint         String?   @map("key_hint")
+  autoSync        Boolean   @default(true) @map("auto_sync")
+  intervalMinutes Int       @default(60) @map("interval_minutes")
+  // never | ok | failing
+  status          String    @default("never")
+  lastSyncAt      DateTime? @map("last_sync_at")
+  lastSuccessAt   DateTime? @map("last_success_at")
+  lastError       String?   @map("last_error")
+  failures        Int       @default(0)
+  nextRunAt       DateTime? @map("next_run_at")
+  // Set by "Sync now"; the worker picks it up within a minute.
+  syncRequestedAt DateTime? @map("sync_requested_at")
+  // Set while a sync runs, so two never run at once.
+  runningSince    DateTime? @map("running_since")
+  // How far each report has been read, e.g. { orders: "2026-11-14T05:00:00Z" }.
+  cursor          Json?
+  createdById     String    @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  business  Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdBy User      @relation(fields: [createdById], references: [id])
+  runs      SyncRun[]
+
+  @@unique([businessId, source, accountRef])
+  @@index([businessId])
+  @@map("connections")
+}
+
+// One attempt to read one report: what it asked for, how it ended, and the import it made.
+model SyncRun {
+  id           String    @id @default(cuid())
+  connectionId String    @map("connection_id")
+  businessId   String    @map("business_id")
+  // manual | schedule
+  trigger      String
+  // running | ok | nothing_new | failed
+  status       String
+  report       String
+  importId     String?   @map("import_id")
+  rowsFetched  Int       @default(0) @map("rows_fetched")
+  message      String?
+  startedAt    DateTime  @default(now()) @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, startedAt])
+  @@index([businessId, startedAt])
+  @@map("sync_runs")
 }
 
 model ImportMapping {

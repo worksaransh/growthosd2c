@@ -32,3 +32,12 @@ describe("secret box", () => {
     expect(() => open("v2.a.b.c", KEY)).toThrow();
   });
 });
+
+describe("secret box purposes", () => {
+  it("keeps what was sealed for one purpose from being opened as another", () => {
+    const sealed = seal("some-secret-value", KEY, "connection-keys-v1");
+    expect(open(sealed, KEY, "connection-keys-v1")).toBe("some-secret-value");
+    expect(() => open(sealed, KEY)).toThrow();
+    expect(() => open(sealed, KEY, "something-else")).toThrow();
+  });
+});

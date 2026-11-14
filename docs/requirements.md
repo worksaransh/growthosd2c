@@ -173,7 +173,7 @@ same unified model first.
      are daily by nature); **Prozo** only if Prozo gives this account API or webhook access (to be confirmed with them). Each needs credentials that only
      the account owner can create (a Shopify custom app token, a Meta system-user token, a Google Ads developer token and OAuth consent, PayU key and
      salt, a Prozo key). They would be typed into Settings → Integrations and stored encrypted, never sent in chat. File import stays as the fallback and
-     for history. Not built: nothing calls any API today, and Settings → Integrations says so.
+     for history. *(Shopify and Meta were connected on 2026-11-14, below: keys go on Settings → Connections.)*
   2. *"This project have option of multiple brand manage individual."* Half there: every record already belongs to one business (its own `business_id`, or
      its parent's), the screens and downloads read one business at a time, and the database tests run several businesses side by side. Missing: a person belongs to exactly one business, and there is no
      screen to add a brand or switch between brands. Building it means a membership table (a person's roles per brand), an active-brand switcher, and
@@ -186,7 +186,21 @@ same unified model first.
   brands, so a brand's Admin may reset them only if they could in every one of the person's other brands (otherwise an Admin of one brand could take
   over an Owner of another); turning someone off applies to the brand only; two-step is required of a person if any of their brands requires it; the
   seven built-in roles are shared and custom roles belong to one brand; an Owner of any one brand may add a brand and becomes its Owner.
-  Not built: the "All brands" roll-up, and per-brand connections (they arrive with the API work).
+  Not built: the "All brands" roll-up, and per-brand connections (they arrive with the API work). *(Connections were built the same day, below.)*
+- **2026-11-14 (later)** — **Connections: keys and automatic reading, for Shopify and Meta.** The owner asked for "auto sync" buttons and a place to add
+  every API key. Built: Settings → Connections (a card per platform; add, test, replace and remove a key; Read now; Read everything now; automatic
+  reading on or off with an interval from 15 minutes to a day), a key vault, a scheduler in the import worker, and the Shopify and Meta connectors.
+  Decisions made without asking: **a sync is an automated import**, so nothing about imports changes (a read is a normal import named "API sync - ...",
+  checked, deduplicated and undoable); keys are **per brand**, need the permission to manage accounts, are checked with the platform before they are kept,
+  and are never shown again; **defaults**: Shopify every 30 minutes, Meta every hour; **windows**: Shopify orders by *updated at* with a ten-minute
+  overlap, the first read three days before the newest order already held (or a year back for an empty brand), costs at most daily and stock at most every
+  six hours; Meta re-reads the last three days each time and starts three months back; **failures**: a failed report is cancelled (not left in Import
+  History) and read again next time, the wait doubles per failure up to six hours, a revoked key or missing permission reads "Needs attention" on the card;
+  **a refused key is not retried**; Shopify's address must be a `.myshopify.com` address (so a key can only be sent to Shopify); an order with more than 100
+  line items stops the read with a message instead of dropping lines. Reading this computer instead of the internet exists only for tests
+  (`D2C_ALLOW_LOCAL_CONNECTORS=1`, never in production). Open: no real key has been tried; Shopify's *read all orders* access decides whether orders older
+  than 60 days can be read; whether Meta's figures match Ads Manager's own export; Google Ads, PayU and Prozo connections (keys can be saved, reading is
+  not built); the "updated" count on a re-read order counts every order sent, whether or not it changed.
 
 - **2026-11-12 (later)** — **PayU importers and the Payments screens are done** (Transactions, Payment Success, Refunds,
   Gateway Fees; exports; sample files). Decisions made without asking: a payment counts on the day it was made, a refund on

@@ -425,6 +425,13 @@ export const NAV: NavItem[] = [
         noFilters: true,
       },
       {
+        path: "/settings/connections",
+        title: "Connections",
+        description: "Add each platform's key once and the app reads it by itself, as often as you choose, with a button to read it right now.",
+        tool: true,
+        noFilters: true,
+      },
+      {
         path: "/settings/integrations",
         title: "Integrations",
         description: "How each source reaches the app, which files have come in, and which reports the app can read.",

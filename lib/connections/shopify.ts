@@ -1,0 +1,307 @@
+// Shopify, read through its Admin GraphQL API with the store's own read-only key. What it says is written as the files Shopify's own exports are
+// (Orders, Products with Cost per item, Inventory), so the importer that already reads those reads this too.
+// The three queries were checked against Shopify's Admin schema for this store.
+import { exportMoment, numericId, toCsv } from "./csv";
+import { realHttp, requestJson, type Http } from "./http";
+import { ConnectorError, type CollectContext, type Connector, type SyncJob, type VerifyResult } from "./types";
+
+export const SHOPIFY_API_VERSION = "2026-10";
+
+const ORDERS_QUERY = `query SyncOrders($query: String!, $after: String) {
+  orders(first: 40, after: $after, query: $query, sortKey: UPDATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id name createdAt updatedAt cancelledAt
+      displayFinancialStatus displayFulfillmentStatus
+      currencyCode email phone sourceName
+      paymentGatewayNames discountCodes
+      subtotalPriceSet { shopMoney { amount } }
+      totalShippingPriceSet { shopMoney { amount } }
+      totalTaxSet { shopMoney { amount } }
+      totalPriceSet { shopMoney { amount } }
+      totalDiscountsSet { shopMoney { amount } }
+      totalRefundedSet { shopMoney { amount } }
+      shippingAddress { name city province zip phone }
+      billingAddress { name }
+      transactions(first: 5) { gateway paymentId }
+      lineItems(first: 100) {
+        pageInfo { hasNextPage }
+        nodes { name sku quantity originalUnitPriceSet { shopMoney { amount } } totalDiscountSet { shopMoney { amount } } }
+      }
+    }
+  }
+}`;
+
+const COSTS_QUERY = `query SyncCosts($query: String, $after: String) {
+  productVariants(first: 100, after: $after, query: $query) {
+    pageInfo { hasNextPage endCursor }
+    nodes { sku displayName product { handle title } inventoryItem { unitCost { amount } } }
+  }
+}`;
+
+const STOCK_QUERY = `query SyncStock($query: String, $after: String) {
+  productVariants(first: 25, after: $after, query: $query) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      sku displayName
+      product { handle title }
+      inventoryItem {
+        tracked
+        unitCost { amount }
+        inventoryLevels(first: 10) {
+          pageInfo { hasNextPage }
+          nodes { location { name } quantities(names: ["available", "committed", "incoming", "on_hand", "damaged", "quality_control", "reserved", "safety_stock"]) { name quantity } }
+        }
+      }
+    }
+  }
+}`;
+
+const PROBE_QUERY = `query Probe { shop { name currencyCode ianaTimezone } currentAppInstallation { accessScopes { handle } } }`;
+
+type Money = { shopMoney: { amount: string } } | null;
+const amount = (money: Money | undefined): string => money?.shopMoney?.amount ?? "";
+
+type OrderNode = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt: string | null;
+  displayFinancialStatus: string | null;
+  displayFulfillmentStatus: string | null;
+  currencyCode: string;
+  email: string | null;
+  phone: string | null;
+  sourceName: string | null;
+  paymentGatewayNames: string[];
+  discountCodes: string[];
+  subtotalPriceSet: Money;
+  totalShippingPriceSet: Money;
+  totalTaxSet: Money;
+  totalPriceSet: Money;
+  totalDiscountsSet: Money;
+  totalRefundedSet: Money;
+  shippingAddress: { name: string | null; city: string | null; province: string | null; zip: string | null; phone: string | null } | null;
+  billingAddress: { name: string | null } | null;
+  transactions: { gateway: string | null; paymentId: string | null }[];
+  lineItems: { pageInfo: { hasNextPage: boolean }; nodes: { name: string; sku: string | null; quantity: number; originalUnitPriceSet: Money; totalDiscountSet: Money }[] };
+};
+
+/** Shopify's own wording in its export: lower case, with an underscore ("partially_refunded"). */
+const financial = (status: string | null): string => (status ?? "").toLowerCase();
+const fulfillment = (status: string | null): string => {
+  switch (status) {
+    case "FULFILLED":
+      return "fulfilled";
+    case "PARTIALLY_FULFILLED":
+      return "partial";
+    case "RESTOCKED":
+      return "restocked";
+    default:
+      return "unfulfilled";
+  }
+};
+
+export const ORDER_HEADERS = [
+  "Name", "Id", "Email", "Created at", "Financial Status", "Fulfillment Status", "Currency", "Subtotal", "Shipping", "Taxes", "Total", "Discount Code",
+  "Discount Amount", "Payment Method", "Payment Reference", "Refunded Amount", "Cancelled at", "Source", "Shipping Name", "Shipping City",
+  "Shipping Province Name", "Shipping Zip", "Phone", "Lineitem quantity", "Lineitem name", "Lineitem price", "Lineitem sku", "Lineitem discount",
+] as const;
+
+/** Orders as Shopify's "Export orders" CSV has them: one row per line item, the order's own columns on its first row only. */
+export function ordersCsv(orders: readonly OrderNode[]): { csv: string; rows: number } {
+  const rows: (string | number)[][] = [];
+  for (const order of orders) {
+    const items = order.lineItems.nodes.length > 0 ? order.lineItems.nodes : [null];
+    items.forEach((item, index) => {
+      const first = index === 0;
+      const address = order.shippingAddress;
+      const reference = order.transactions.map((transaction) => transaction.paymentId).find((value) => value && value.trim() !== "") ?? "";
+      rows.push([
+        order.name,
+        first ? numericId(order.id) : "",
+        first ? (order.email ?? "") : "",
+        first ? exportMoment(order.createdAt) : "",
+        first ? financial(order.displayFinancialStatus) : "",
+        first ? fulfillment(order.displayFulfillmentStatus) : "",
+        first ? order.currencyCode : "",
+        first ? amount(order.subtotalPriceSet) : "",
+        first ? amount(order.totalShippingPriceSet) : "",
+        first ? amount(order.totalTaxSet) : "",
+        first ? amount(order.totalPriceSet) : "",
+        first ? order.discountCodes.join(", ") : "",
+        first ? amount(order.totalDiscountsSet) : "",
+        first ? order.paymentGatewayNames.join(", ") : "",
+        first ? reference : "",
+        first ? amount(order.totalRefundedSet) : "",
+        first ? exportMoment(order.cancelledAt) : "",
+        first ? (order.sourceName ?? "") : "",
+        first ? (address?.name ?? order.billingAddress?.name ?? "") : "",
+        first ? (address?.city ?? "") : "",
+        first ? (address?.province ?? "") : "",
+        first ? (address?.zip ?? "") : "",
+        first ? (address?.phone ?? order.phone ?? "") : "",
+        item ? item.quantity : 0,
+        item?.name ?? "",
+        item ? amount(item.originalUnitPriceSet) : "",
+        item?.sku ?? "",
+        item ? amount(item.totalDiscountSet) : "",
+      ]);
+    });
+  }
+  return { csv: toCsv(ORDER_HEADERS, rows), rows: rows.length };
+}
+
+type VariantNode = {
+  sku: string | null;
+  displayName: string;
+  product: { handle: string; title: string };
+  inventoryItem: {
+    tracked?: boolean;
+    unitCost: { amount: string } | null;
+    inventoryLevels?: { nodes: { location: { name: string }; quantities: { name: string; quantity: number }[] }[] };
+  } | null;
+};
+
+export function costsCsv(variants: readonly VariantNode[]): { csv: string; rows: number } {
+  const rows = variants.filter((variant) => (variant.sku ?? "").trim() !== "").map((variant) => [variant.product.handle, variant.product.title, variant.sku, variant.inventoryItem?.unitCost?.amount ?? ""]);
+  return { csv: toCsv(["Handle", "Title", "Variant SKU", "Cost per item"], rows), rows: rows.length };
+}
+
+/** "Unavailable" in Shopify's export is everything that is on hand but can't be sold: damaged, in quality control, reserved, or kept as safety stock. */
+const UNAVAILABLE = ["damaged", "quality_control", "reserved", "safety_stock"];
+
+export function stockCsv(variants: readonly VariantNode[]): { csv: string; rows: number } {
+  const rows: (string | number)[][] = [];
+  for (const variant of variants) {
+    const item = variant.inventoryItem;
+    // A variant the store doesn't count says nothing about stock (its export says "not stocked"), so it has no row.
+    if (!item || item.tracked === false || (variant.sku ?? "").trim() === "") continue;
+    for (const level of item.inventoryLevels?.nodes ?? []) {
+      const quantity = (name: string) => level.quantities.find((entry) => entry.name === name)?.quantity ?? 0;
+      rows.push([
+        variant.displayName,
+        variant.sku as string,
+        level.location.name,
+        quantity("available"),
+        quantity("committed"),
+        UNAVAILABLE.reduce((sum, name) => sum + quantity(name), 0),
+        quantity("incoming"),
+        quantity("on_hand"),
+      ]);
+    }
+  }
+  return {
+    csv: toCsv(["Title", "SKU", "Location", "Available (not editable)", "Committed (not editable)", "Unavailable (not editable)", "Incoming (not editable)", "On hand (current)"], rows),
+    rows: rows.length,
+  };
+}
+
+// ── Talking to Shopify ─────────────────────────────────────────────────────────────────────────
+
+const endpointFor = (shop: string, allowLocal: boolean) => `${allowLocal && /^(127\.0\.0\.1|localhost):/.test(shop) ? "http" : "https"}://${shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
+
+type GraphqlBody = { data?: Record<string, unknown>; errors?: { message?: string; extensions?: { code?: string } }[] };
+
+async function graphql<T>(shop: string, keys: Record<string, string>, query: string, variables: Record<string, unknown>, http: Http, allowLocal: boolean): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    const body = (await requestJson(
+      endpointFor(shop, allowLocal),
+      { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": keys.accessToken }, body: JSON.stringify({ query, variables }) },
+      http,
+      keys,
+      "Shopify",
+    )) as GraphqlBody;
+    if (body.errors?.length) {
+      const throttled = body.errors.some((error) => error.extensions?.code === "THROTTLED");
+      if (throttled && attempt < 6) {
+        await http.wait(2000 * (attempt + 1));
+        continue;
+      }
+      const access = body.errors.some((error) => error.extensions?.code === "ACCESS_DENIED");
+      throw new ConnectorError(`Shopify said: ${body.errors.map((error) => error.message ?? "an error").join("; ").slice(0, 300)}`, access);
+    }
+    if (!body.data) throw new ConnectorError("Shopify sent an empty answer.");
+    return body.data as T;
+  }
+}
+
+type Page<N> = { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: N[] };
+
+async function pages<N>(read: (after: string | null) => Promise<Page<N>>, maxPages: number): Promise<{ nodes: N[]; complete: boolean }> {
+  const nodes: N[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < maxPages; page += 1) {
+    const result = await read(after);
+    nodes.push(...result.nodes);
+    if (!result.pageInfo.hasNextPage || !result.pageInfo.endCursor) return { nodes, complete: true };
+    after = result.pageInfo.endCursor;
+  }
+  return { nodes, complete: false };
+}
+
+const DAY = 86_400_000;
+/** The costs and the stock change slowly: the costs are read at most daily, the stock every few hours. */
+const COSTS_EVERY_MS = DAY;
+const STOCK_EVERY_MS = 6 * 3_600_000;
+const OVERLAP_MS = 10 * 60_000;
+const MAX_ORDER_PAGES = 400;
+
+export function createShopifyConnector(http: Http = realHttp): Connector {
+  return {
+    source: "shopify",
+
+    async verify(keys, shop, { allowLocal }): Promise<VerifyResult> {
+      try {
+        const data = await graphql<{ shop: { name: string; currencyCode: string; ianaTimezone: string }; currentAppInstallation: { accessScopes: { handle: string }[] } }>(shop, keys, PROBE_QUERY, {}, http, allowLocal);
+        const scopes = new Set(data.currentAppInstallation.accessScopes.map((scope) => scope.handle));
+        const missing = ["read_orders", "read_products", "read_inventory"].filter((scope) => !scopes.has(scope));
+        if (missing.length > 0) return { ok: false, error: `The key works for ${data.shop.name}, but it can't read everything the app needs. Add these permissions to the app and try again: ${missing.join(", ")}.` };
+        const older = scopes.has("read_all_orders") ? " It can read orders of any age." : " It can read the last 60 days of orders (add read_all_orders to reach older ones).";
+        return { ok: true, detail: `Connected to ${data.shop.name} (${data.shop.currencyCode}, ${data.shop.ianaTimezone}).${older}` };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : "Shopify couldn't be reached." };
+      }
+    },
+
+    async collect(context: CollectContext): Promise<SyncJob[]> {
+      const { keys, account: shop, cursor, now, allowLocal } = context;
+      const jobs: SyncJob[] = [];
+      const run = async <T>(query: string, variables: Record<string, unknown>) => graphql<T>(shop, keys, query, variables, http, allowLocal);
+
+      // Orders: everything changed since the cursor (a little earlier, so nothing slips between two syncs). The first time: from a few days before the
+      // newest order this brand already has, or a year back (Shopify gives only 60 days unless the key may read all orders).
+      const since = cursor.orders ? new Date(new Date(cursor.orders).getTime() - OVERLAP_MS) : context.latestOrderAt ? new Date(context.latestOrderAt.getTime() - 3 * DAY) : new Date(now.getTime() - 365 * DAY);
+      const found = await pages<OrderNode>(async (after) => (await run<{ orders: Page<OrderNode> }>(ORDERS_QUERY, { query: `updated_at:>='${since.toISOString()}'`, after })).orders, MAX_ORDER_PAGES);
+      if (found.nodes.some((order) => order.lineItems.pageInfo.hasNextPage)) {
+        // More than 100 lines on one order is unheard of for this business; say so rather than quietly dropping some.
+        throw new ConnectorError("An order has more than 100 line items, which this connection doesn't read yet. Import that order from Shopify's export file.");
+      }
+      const newest = found.nodes.reduce((latest, order) => (order.updatedAt > latest ? order.updatedAt : latest), cursor.orders ?? "");
+      const orders = ordersCsv(found.nodes);
+      jobs.push({ report: "orders", source: "shopify", reportType: "orders", label: "orders", csv: orders.csv, rows: found.nodes.length, cursor: found.complete ? newest || now.toISOString() : newest });
+
+      const due = (key: string, every: number) => !cursor[key] || now.getTime() - new Date(cursor[key]).getTime() >= every;
+      const costsDue = due("products", COSTS_EVERY_MS);
+      const stockDue = due("inventory", STOCK_EVERY_MS);
+
+      if (stockDue) {
+        const variants = await pages<VariantNode>(async (after) => (await run<{ productVariants: Page<VariantNode> }>(STOCK_QUERY, { query: null, after })).productVariants, 400);
+        const stock = stockCsv(variants.nodes);
+        jobs.push({ report: "inventory", source: "shopify", reportType: "inventory", label: "inventory", csv: stock.csv, rows: stock.rows, cursor: now.toISOString() });
+        if (costsDue) {
+          const costs = costsCsv(variants.nodes);
+          jobs.push({ report: "products", source: "shopify", reportType: "products", label: "product costs", csv: costs.csv, rows: costs.rows, cursor: now.toISOString() });
+        }
+      } else if (costsDue) {
+        const variants = await pages<VariantNode>(async (after) => (await run<{ productVariants: Page<VariantNode> }>(COSTS_QUERY, { query: null, after })).productVariants, 400);
+        const costs = costsCsv(variants.nodes);
+        jobs.push({ report: "products", source: "shopify", reportType: "products", label: "product costs", csv: costs.csv, rows: costs.rows, cursor: now.toISOString() });
+      }
+      return jobs;
+    },
+  };
+}
+
+export const shopifyConnector = createShopifyConnector();

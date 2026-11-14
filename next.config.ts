@@ -16,6 +16,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // The "X-Powered-By: Next.js" header tells a visitor what to look up exploits for.
   poweredByHeader: false,
+  // In development Next prints every Server Action's arguments to the terminal. Some of ours carry a password or a platform's key
+  // (Connections), and a terminal is copied, pasted and screenshotted, so nothing is printed.
+  logging: { serverFunctions: false },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

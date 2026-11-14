@@ -155,6 +155,8 @@ Least privilege (read-only wherever possible), keys encrypted at rest and never 
 
 Each milestone is committed on its own, with unit tests and database tests, and checked in a browser as several roles, as before.
 
+**Status (2026-11-14):** 1 (brands) is done. 4 (foundation), 5 (Shopify) and 6 (Meta) are built and tested against pretend servers and Shopify's schema, **but no real key has been tried**, so the first real read is still a check to do. 2, 3 and 7 to 12 are not started.
+
 ## 5. What to start on your side now (nothing needs to wait for me)
 
 1. **Google Ads developer token**: apply from your Google Ads manager account (approval is the slowest step).

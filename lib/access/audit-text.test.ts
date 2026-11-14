@@ -36,6 +36,15 @@ describe("describeAudit", () => {
     expect(entry("user.added_to_brand", null, { email: "priya@luxor.example", roles: ["Marketing", "Analyst"] })).toBe("Gave the existing account priya@luxor.example access to this brand (Marketing, Analyst)");
   });
 
+  it("describes connection events without ever naming a key", () => {
+    expect(entry("connection.saved", null, { source: "shopify", account: "crayolaindia.myshopify.com", keyHint: "a1b2", replaced: false })).toBe("Saved the Shopify key for crayolaindia.myshopify.com (ends a1b2)");
+    expect(entry("connection.saved", null, { source: "meta_ads", account: "1234567890", replaced: true })).toBe("Replaced the Meta Ads key for 1234567890");
+    expect(entry("connection.schedule", null, { source: "meta_ads", account: "1234567890", autoSync: true, intervalMinutes: 60 })).toBe("Set Meta Ads (1234567890) to be read every hour");
+    expect(entry("connection.schedule", null, { source: "meta_ads", account: "1234567890", autoSync: false, intervalMinutes: 60 })).toBe("Set Meta Ads (1234567890) to be read only when someone asks");
+    expect(entry("connection.sync_requested", null, { source: "shopify", account: "x.myshopify.com" })).toBe("Asked for Shopify (x.myshopify.com) to be read now");
+    expect(entry("connection.removed", { source: "shopify", account: "x.myshopify.com" }, null)).toBe("Removed the Shopify connection (x.myshopify.com)");
+  });
+
   it("describes role events", () => {
     expect(entry("role.created", null, { name: "Team lead" })).toBe("Created the role Team lead");
     expect(entry("role.updated", { name: "Team lead" }, { name: "Team lead" })).toBe("Updated the role Team lead");
@@ -76,7 +85,7 @@ describe("describeAudit", () => {
   });
 
   it("lists exactly the actions the feed shows", () => {
-    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "brand.", "cost.", "expense."]);
+    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "brand.", "connection.", "cost.", "expense."]);
     expect(ACTIVITY_ACTIONS.exact).toContain("import.completed");
   });
 });

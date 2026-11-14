@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { addExistingMember, changeRoles, createAccount, resetPassword, resetTwoStep, setActive, setTwoStepRequired, unlockAccount } from "@/lib/access/accounts";
 import { rememberBrand } from "@/lib/access/brand-cookie";
 import { createBrand } from "@/lib/access/brands";
+import { removeConnection, requestSync, requestSyncAll, saveConnection, setSchedule, testConnection } from "@/lib/connections/service";
 import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
@@ -128,6 +129,42 @@ export async function updateRoleAction(roleId: unknown, input: RoleFields): Prom
 export async function deleteRoleAction(roleId: unknown): Promise<ActionResult<null>> {
   return run(async (actor) => {
     await deleteRole(actor, text(roleId));
+    return null;
+  });
+}
+
+// ── Connections: keys for the platforms the app reads by itself ───────────────────────────────────
+// The key comes in through saveConnectionAction and is never sent back: the screen only ever gets the last four characters as a hint.
+
+/** Saves a platform's key for this brand after trying it with the platform. */
+export async function saveConnectionAction(input: { source: unknown; account: unknown; keys: unknown; autoSync: unknown; intervalMinutes: unknown }): Promise<ActionResult<{ id: string; detail: string }>> {
+  return run((actor) => saveConnection(actor, { source: field(input, "source"), account: field(input, "account"), keys: field(input, "keys"), autoSync: field(input, "autoSync"), intervalMinutes: field(input, "intervalMinutes") }));
+}
+
+/** Tries a saved key again and says what it opens. */
+export async function testConnectionAction(id: unknown): Promise<ActionResult<{ ok: boolean; message: string }>> {
+  return run((actor) => testConnection(actor, text(id)));
+}
+
+export async function setScheduleAction(id: unknown, input: { autoSync: unknown; intervalMinutes: unknown }): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await setSchedule(actor, text(id), { autoSync: field(input, "autoSync"), intervalMinutes: field(input, "intervalMinutes") });
+    return null;
+  });
+}
+
+/** "Sync now": asks the background importer to read it. */
+export async function syncNowAction(id: unknown): Promise<ActionResult<{ queued: boolean }>> {
+  return run((actor) => requestSync(actor, text(id)));
+}
+
+export async function syncAllAction(): Promise<ActionResult<{ queued: number }>> {
+  return run((actor) => requestSyncAll(actor));
+}
+
+export async function removeConnectionAction(id: unknown): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await removeConnection(actor, text(id));
     return null;
   });
 }

@@ -1,0 +1,167 @@
+// What each platform needs to be connected, in words a person can follow, and what the app does with it. Pure and browser-safe: the Connections
+// screen is drawn from it and the server checks every value again.
+
+export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo"] as const;
+export type ConnectionSource = (typeof CONNECTION_SOURCES)[number];
+
+export const isConnectionSource = (value: unknown): value is ConnectionSource => typeof value === "string" && (CONNECTION_SOURCES as readonly string[]).includes(value);
+
+export type KeyField = {
+  key: string;
+  label: string;
+  /** Kept sealed and never shown again. A field that isn't secret is still stored sealed, but may be typed in plain. */
+  secret: boolean;
+  placeholder?: string;
+  optional?: boolean;
+};
+
+export type SourceSpec = {
+  source: ConnectionSource;
+  label: string;
+  /** What the "account" box is called, and an example. */
+  accountLabel: string;
+  accountPlaceholder: string;
+  keys: KeyField[];
+  /** Where to find the key, one step at a time. */
+  steps: string[];
+  /** Whether the app can read this platform by itself yet. Keys for the others can be saved now and are used when it can. */
+  syncs: boolean;
+  /** What a sync reads. */
+  reads: string[];
+  /** Said on the card when something needs saying. */
+  caution?: string;
+};
+
+export const SPECS: Record<ConnectionSource, SourceSpec> = {
+  shopify: {
+    source: "shopify",
+    label: "Shopify",
+    accountLabel: "Shop address",
+    accountPlaceholder: "your-store.myshopify.com",
+    keys: [{ key: "accessToken", label: "Admin API access token", secret: true, placeholder: "shpat_…" }],
+    steps: [
+      "In this brand's Shopify admin, create an app for your own store (Settings → Apps and sales channels → Develop apps, or the Dev Dashboard if Shopify sends you there).",
+      "Give it read-only access: read_orders, read_products, read_inventory, read_locations (and read_all_orders to reach orders older than 60 days, if Shopify offers it).",
+      "Install the app on the store and copy its Admin API access token (it starts with shpat_ and is shown once).",
+      "Shop address is the store's own .myshopify.com address (not the website's domain).",
+    ],
+    syncs: true,
+    reads: ["Orders (new and changed ones)", "Product costs (Cost per item)", "Stock by location"],
+  },
+  meta_ads: {
+    source: "meta_ads",
+    label: "Meta Ads",
+    accountLabel: "Ad account number",
+    accountPlaceholder: "1234567890",
+    keys: [{ key: "accessToken", label: "Access token", secret: true, placeholder: "EAAB…" }],
+    steps: [
+      "In Meta Business Settings, open Users → System users and add a system user (for example \"Command Center\").",
+      "Give it access to this brand's ad account (view access is enough).",
+      "Generate a token for that system user with the ads_read permission and copy it.",
+      "Ad account number is the number in Ads Manager (digits only; \"act_\" in front is fine).",
+    ],
+    syncs: true,
+    reads: ["Campaign spend, impressions, clicks, purchases and purchase value, for every day"],
+    caution: "Meta restates recent days for up to a month, so each sync re-reads the last few days.",
+  },
+  google_ads: {
+    source: "google_ads",
+    label: "Google Ads",
+    accountLabel: "Customer ID",
+    accountPlaceholder: "123-456-7890",
+    keys: [
+      { key: "developerToken", label: "Developer token", secret: true },
+      { key: "clientId", label: "OAuth client ID", secret: false },
+      { key: "clientSecret", label: "OAuth client secret", secret: true },
+      { key: "refreshToken", label: "Refresh token", secret: true },
+      { key: "loginCustomerId", label: "Manager account ID", secret: false, optional: true, placeholder: "if you use one" },
+    ],
+    steps: [
+      "In your Google Ads manager account open Tools → API Center and apply for a developer token (approval can take days).",
+      "In Google Cloud Console create an OAuth client, and give the app read access to the Google Ads account once to get the refresh token.",
+      "Customer ID is the 10-digit number at the top of Google Ads.",
+    ],
+    syncs: false,
+    reads: ["Campaign cost, clicks and conversions, for every day"],
+    caution: "Saved keys are kept safely but Google Ads isn't read automatically yet. Until it is, import its campaign report as a file.",
+  },
+  payu: {
+    source: "payu",
+    label: "PayU",
+    accountLabel: "Merchant key",
+    accountPlaceholder: "your merchant key",
+    keys: [{ key: "salt", label: "Merchant salt", secret: true }],
+    steps: [
+      "In the PayU merchant dashboard find the merchant key and salt (the API credentials).",
+      "They are powerful. The app only uses them to read transactions, refunds and settlements.",
+    ],
+    syncs: false,
+    reads: ["Transactions", "Refunds", "Settlements (payouts)"],
+    caution: "Saved keys are kept safely but PayU isn't read automatically yet. Until it is, import its reports as files.",
+  },
+  prozo: {
+    source: "prozo",
+    label: "Prozo",
+    accountLabel: "Account or client ID",
+    accountPlaceholder: "as Prozo gave it",
+    keys: [{ key: "apiKey", label: "API key", secret: true }],
+    steps: [
+      "Prozo gives API credentials on request: ask your account manager for the key, the documentation and a sandbox, and whether stock is available through the API.",
+      "Enter the account ID and the key they send.",
+    ],
+    syncs: false,
+    reads: ["Shipments and their status", "Stock"],
+    caution: "Saved keys are kept safely but Prozo isn't read automatically yet (we need their documentation first). Until then, import its reports as files.",
+  },
+};
+
+/** How often a connection may be read, in minutes. Shopify and Meta both allow far more; an hour is plenty for a dashboard. */
+export const INTERVAL_CHOICES = [15, 30, 60, 180, 360, 720, 1440] as const;
+export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60 };
+
+export const intervalLabel = (minutes: number): string =>
+  minutes < 60 ? `every ${minutes} minutes` : minutes === 60 ? "every hour" : minutes < 1440 ? `every ${minutes / 60} hours` : "once a day";
+
+export type CleanAccount = { ok: true; value: string } | { ok: false; error: string };
+
+/** The account box, tidied and checked per platform. The shop address in particular is where the key is sent, so it must be a Shopify address. */
+export function cleanAccount(source: ConnectionSource, input: string, options: { allowLocal?: boolean } = {}): CleanAccount {
+  const raw = input.trim();
+  if (raw === "") return { ok: false, error: `Enter the ${SPECS[source].accountLabel.toLowerCase()}.` };
+  switch (source) {
+    case "shopify": {
+      const host = raw.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+      if (options.allowLocal && /^(127\.0\.0\.1|localhost):\d{2,5}$/.test(host)) return { ok: true, value: host };
+      const full = host.includes(".") ? host : `${host}.myshopify.com`;
+      if (!/^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/.test(full)) {
+        return { ok: false, error: "Use the store's own address, like your-store.myshopify.com. A website domain such as example.com can't be used for the connection." };
+      }
+      return { ok: true, value: full };
+    }
+    case "meta_ads": {
+      const digits = raw.replace(/^act_/i, "").replace(/[\s-]/g, "");
+      return /^\d{5,20}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "The ad account number is digits only (for example 1234567890)." };
+    }
+    case "google_ads": {
+      const digits = raw.replace(/[\s-]/g, "");
+      return /^\d{10}$/.test(digits) ? { ok: true, value: digits } : { ok: false, error: "The customer ID is 10 digits (like 123-456-7890)." };
+    }
+    default:
+      return raw.length <= 120 && !/\s/.test(raw) ? { ok: true, value: raw } : { ok: false, error: `Enter the ${SPECS[source].accountLabel.toLowerCase()} without spaces.` };
+  }
+}
+
+/** The keys typed in, checked against what the platform needs. Optional ones may be empty; everything is trimmed. */
+export function cleanKeys(source: ConnectionSource, input: Record<string, unknown>): { ok: true; value: Record<string, string> } | { ok: false; error: string } {
+  const value: Record<string, string> = {};
+  for (const field of SPECS[source].keys) {
+    const raw = typeof input[field.key] === "string" ? (input[field.key] as string).trim() : "";
+    if (raw === "") {
+      if (field.optional) continue;
+      return { ok: false, error: `Enter the ${field.label.toLowerCase()}.` };
+    }
+    if (raw.length > 4096) return { ok: false, error: `The ${field.label.toLowerCase()} is too long.` };
+    value[field.key] = raw;
+  }
+  return { ok: true, value };
+}
