@@ -130,7 +130,9 @@ function launchServer() {
     `-RedirectStandardError ${quote(logFile)}`,
     `-RedirectStandardOutput ${quote(`${logFile}.out`)}`,
   ].join(" ");
-  mustSucceed(run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command]), "starting Postgres");
+  // No pipes: output captured through a pipe would keep this call waiting for as long as the server it started holds the pipe open, i.e. for ever.
+  const launched = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { stdio: "ignore", env: process.env });
+  if (launched.error || launched.status !== 0) throw new Error(`Starting Postgres failed. See ${logFile}`);
 }
 
 async function start() {
