@@ -337,3 +337,89 @@ describe("an order with the same item on two lines", () => {
     expect(row.items).toBe(4);
   });
 });
+
+describe("customers: one person, never two people merged on a guess", () => {
+  const money = (amount: string) => ({ shopMoney: { amount } });
+  const order = (n: number, email: string | null, phone: string | null) => ({
+    id: `gid://shopify/Order/${8000 + n}`,
+    name: `#${8000 + n}`,
+    createdAt: `2026-11-0${Math.min(n, 9)}T05:38:10Z`,
+    updatedAt: "2026-11-09T06:00:00Z",
+    cancelledAt: null,
+    displayFinancialStatus: "PAID",
+    displayFulfillmentStatus: "UNFULFILLED",
+    currencyCode: "INR",
+    email,
+    phone,
+    sourceName: "web",
+    paymentGatewayNames: ["PayU"],
+    discountCodes: [],
+    subtotalPriceSet: money("500.00"),
+    totalShippingPriceSet: money("0.00"),
+    totalTaxSet: money("0.00"),
+    totalPriceSet: money("500.00"),
+    totalDiscountsSet: money("0.00"),
+    totalRefundedSet: money("0.00"),
+    shippingAddress: { name: "Buyer", city: "Pune", province: "Maharashtra", zip: "411001", phone },
+    billingAddress: { name: "Buyer" },
+    transactions: [],
+    lineItems: { pageInfo: { hasNextPage: false }, nodes: [{ name: "Pen", sku: "PEN-1", quantity: 1, originalUnitPriceSet: money("500.00"), totalDiscountSet: money("0.00") }] },
+  });
+  const customerOf = async (businessId: string, number: number) => {
+    const row = await db.order.findFirstOrThrow({ where: { businessId, orderNumber: `#${8000 + number}` }, select: { customer: { select: { shopifyCustomerId: true } } } });
+    return row.customer?.shopifyCustomerId ?? null;
+  };
+  let tenant: Tenant;
+
+  beforeAll(async () => {
+    tenant = await createTenant("shopify-customers");
+  });
+  afterAll(async () => {
+    await tenant?.dispose();
+  });
+
+  it("puts a phone-only order with the one email customer who has that number, and keeps strangers apart", async () => {
+    const result = await importFile(tenant, {
+      ...FILE,
+      fileName: "customers-1.csv",
+      content: ordersCsv([
+        order(1, "asha@gmail.com", "+91 98123 45678"), // Asha, with her email
+        order(2, null, "098123-45678"), //                 the same number, no email: Asha again
+        order(3, null, "9800000003"), //                   a number nobody else has: its own customer
+        order(4, "n/a", "9811111114"), //                  a placeholder email: the phone is used
+        order(5, null, "9999999999"), //                   a made-up number: no customer (never shared)
+        order(6, "no email", "9999999999"), //             another made-up number: no customer either
+        order(7, "g@gmail.com", "9822222227"), //          two email customers share one number...
+        order(8, "h@gmail.com", "9822222227"),
+        order(9, null, "9822222227"), //                   ...so a phone-only order isn't given to either
+      ]).csv,
+    });
+    expect(result.summary.imported).toMatchObject({ created: 9 });
+    const id = tenant.businessId;
+    expect(await customerOf(id, 1)).toBe("email:asha@gmail.com");
+    expect(await customerOf(id, 2)).toBe("email:asha@gmail.com");
+    expect(await customerOf(id, 3)).toBe("phone:9800000003");
+    expect(await customerOf(id, 4)).toBe("phone:9811111114");
+    expect(await customerOf(id, 5)).toBeNull();
+    expect(await customerOf(id, 6)).toBeNull();
+    expect(await customerOf(id, 7)).toBe("email:g@gmail.com");
+    expect(await customerOf(id, 8)).toBe("email:h@gmail.com");
+    expect(await customerOf(id, 9)).toBe("phone:9822222227");
+    expect(await db.customer.count({ where: { businessId: id } })).toBe(6); // asha, 9800000003, 9811111114, g, h, 9822222227
+  });
+
+  it("links to a customer found in the database too, not only in the same file", async () => {
+    const id = tenant.businessId;
+    await importFile(tenant, { ...FILE, fileName: "customers-2.csv", content: ordersCsv([order(10, null, "+91 98123 45678")]).csv });
+    expect(await customerOf(id, 10)).toBe("email:asha@gmail.com");
+    expect(await db.customer.count({ where: { businessId: id } })).toBe(6); // no new customer
+  });
+
+  it("doesn't merge a phone-only order into an email customer when the number already has a customer of its own", async () => {
+    const id = tenant.businessId;
+    // 9800000003 has a phone customer from the first import; a customer with an email now gives the same number: ambiguous, so nothing is guessed.
+    await importFile(tenant, { ...FILE, fileName: "customers-3.csv", content: ordersCsv([order(11, "ravi@gmail.com", "9800000003"), order(12, null, "9800000003")]).csv });
+    expect(await customerOf(id, 11)).toBe("email:ravi@gmail.com");
+    expect(await customerOf(id, 12)).toBe("phone:9800000003");
+  });
+});

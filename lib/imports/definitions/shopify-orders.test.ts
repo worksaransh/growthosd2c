@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { inferColumns } from "../infer";
 import { suggestMapping } from "../mapping";
 import type { MappedRecord, NormalizeRow } from "../types";
-import { SHOPIFY_ORDERS, buildOrderDrafts, classifyPayment, cleanText, customerKeyOf } from "./shopify-orders";
+import { SHOPIFY_ORDERS, buildOrderDrafts, classifyPayment, cleanText, customerKeyOf, usableEmail, usablePhone } from "./shopify-orders";
 
 // The header row of Shopify's "Export orders" CSV.
 const SHOPIFY_HEADERS = [
@@ -223,5 +223,36 @@ describe("buildOrderDrafts", () => {
       "Asia/Kolkata",
     );
     expect(drafts.map((order) => order.key)).toEqual(["5123", "#1002"]);
+  });
+});
+
+describe("who is a customer: emails and phone numbers that can identify one person", () => {
+  it("accepts a real email, in any case and with spaces or angle brackets round it", () => {
+    expect(usableEmail(" Asha.Rao@Gmail.com ")).toBe("asha.rao@gmail.com");
+    expect(usableEmail("<priya@luxor.example>")).toBe("priya@luxor.example");
+  });
+
+  it("refuses blanks, text that isn't an address, and the placeholders people type to get past the form", () => {
+    for (const value of [null, "", "  ", "n/a", "-", "none", "no email", "asha@", "@gmail.com", "asha@gmail", "a b@c.com", "a@b.com, c@d.com", "noemail@gmail.com", "na@yahoo.com", "none@hotmail.com", "dummy@gmail.com"]) {
+      expect(usableEmail(value), String(value)).toBeNull();
+    }
+  });
+
+  it("reads a phone number whichever way it is written, to its last ten digits", () => {
+    for (const value of ["9812345678", "+91 98123 45678", "+91-9812345678", "098123 45678", "(+91) 98123-45678", "'9812345678"]) expect(usablePhone(value), value).toBe("9812345678");
+  });
+
+  it("refuses a phone number that can't identify one person", () => {
+    for (const value of [null, "", "12345", "98123456", "9.81235E+09", "9.8E+09", "9999999999", "0000000000", "1111111111", "1234567890", "9876543210", "+91 99999 99999"]) {
+      expect(usablePhone(value), String(value)).toBeNull();
+    }
+  });
+
+  it("keys a buyer by email, else phone, else not at all, and never keys two strangers the same way", () => {
+    expect(customerKeyOf("asha@gmail.com", "9812345678")).toBe("email:asha@gmail.com");
+    expect(customerKeyOf("n/a", "+91 98123 45678")).toBe("phone:9812345678");
+    expect(customerKeyOf("", "9999999999")).toBeNull();
+    expect(customerKeyOf("none", "12345")).toBeNull();
+    expect(customerKeyOf(null, "9.81235E+09")).toBeNull();
   });
 });

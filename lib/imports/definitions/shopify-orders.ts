@@ -54,12 +54,80 @@ export function cleanText(value: string | null): string | null {
   return text === "" ? null : text;
 }
 
-/** Who the buyer is, as a stable key: the email, else the phone number. Orders with neither stay anonymous. */
+// Words people type where an email is required, so the order goes through. Many different people write them, and none of them is one person.
+const PLACEHOLDER_LOCAL = new Set(["no", "none", "na", "nil", "null", "noemail", "no-email", "no.email", "nomail", "dummy"]);
+
+/** An email address that could belong to one person, lower-cased; null for blanks, placeholders ("n/a", "-", "noemail@x.com") and text that isn't an address. */
+export function usableEmail(value: string | null): string | null {
+  const mail = value?.trim().toLowerCase().replace(/^<|>$/g, "") ?? "";
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(mail)) return null;
+  return PLACEHOLDER_LOCAL.has(mail.slice(0, mail.lastIndexOf("@"))) ? null : mail;
+}
+
+// Excel turns 9876543210 into 9.87654E+09 when a CSV is opened and saved; what is left is not the phone number.
+const MANGLED_NUMBER = /^[\d.,\s+-]*\d[\d.,]*e[+-]?\d+$/i;
+const PLACEHOLDER_PHONES = new Set(["1234567890", "0123456789", "9876543210", "1234512345", "1111122222"]);
+
+/**
+ * The last ten digits of a phone number written any way ("+91 98123 45678", "098123-45678", "9812345678"), or null when it can't identify one person: fewer
+ * than ten digits, a number Excel has shortened, or a number people make up ("9999999999", "1234567890").
+ */
+export function usablePhone(value: string | null): string | null {
+  const raw = value?.trim() ?? "";
+  if (raw === "" || MANGLED_NUMBER.test(raw)) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const ten = digits.slice(-10);
+  return /^(\d)\1{9}$/.test(ten) || PLACEHOLDER_PHONES.has(ten) ? null : ten;
+}
+
+/** Who the buyer is, as a stable key: the email, else the phone number. Orders with neither (or only a placeholder) stay anonymous: never lumped with other people's. */
 export function customerKeyOf(email: string | null, phone: string | null): string | null {
-  const mail = email?.trim().toLowerCase();
+  const mail = usableEmail(email);
   if (mail) return `email:${mail}`;
-  const digits = phone?.replace(/\D/g, "") ?? "";
-  return digits.length >= 8 ? `phone:${digits.slice(-10)}` : null;
+  const ten = usablePhone(phone);
+  return ten ? `phone:${ten}` : null;
+}
+
+/**
+ * Orders with no email but a phone number are keyed by the phone, which would make a person who gave their email on one order and not on the next two
+ * customers. When exactly ONE customer holds that phone number (in the database, or in this file with an email) and it is an email customer, the order
+ * is put with it. When two or more customers share the number (a family, an office), or it already has a customer of its own, nothing is guessed and
+ * the order keeps its own phone key, so two people are never merged on a guess.
+ */
+export async function linkPhoneOnlyOrders(tx: Prisma.TransactionClient, businessId: string, drafts: OrderDraft[]): Promise<number> {
+  const phoneOnly = drafts.filter((draft) => draft.customerKey?.startsWith("phone:"));
+  if (phoneOnly.length === 0) return 0;
+  const phones = [...new Set(phoneOnly.map((draft) => draft.customerKey!.slice(6)))];
+
+  const owners = new Map<string, Set<string>>();
+  const own = (ten: string, key: string) => owners.set(ten, (owners.get(ten) ?? new Set()).add(key));
+  for (const draft of drafts) {
+    const ten = usablePhone(draft.phone);
+    if (draft.customerKey?.startsWith("email:") && ten) own(ten, draft.customerKey);
+  }
+  for (const group of chunk(phones, 2000)) {
+    const stored = await tx.$queryRaw<{ key: string; ten: string }[]>(Prisma.sql`
+      SELECT shopify_customer_id AS key, right(regexp_replace(phone, '[^0-9]', '', 'g'), 10) AS ten
+      FROM customers
+      WHERE business_id = ${businessId} AND phone IS NOT NULL AND right(regexp_replace(phone, '[^0-9]', '', 'g'), 10) IN (${Prisma.join(group)})
+      UNION
+      SELECT shopify_customer_id AS key, substring(shopify_customer_id from 7) AS ten
+      FROM customers WHERE business_id = ${businessId} AND shopify_customer_id IN (${Prisma.join(group.map((ten) => `phone:${ten}`))})`);
+    for (const row of stored) own(row.ten, row.key);
+  }
+
+  let linked = 0;
+  for (const draft of phoneOnly) {
+    const held = owners.get(draft.customerKey!.slice(6));
+    if (held?.size !== 1) continue;
+    const [only] = held;
+    if (only.startsWith("email:")) {
+      draft.customerKey = only;
+      linked += 1;
+    }
+  }
+  return linked;
 }
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -198,7 +266,7 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
       orderNumber: pickText("order_name") ?? name,
       firstRow,
       customerKey: customerKeyOf(email, phone),
-      email: email?.toLowerCase() ?? null,
+      email: usableEmail(email),
       phone,
       customerName: pickText("customer_name"),
       orderDate: instantOf(created, timeZone),
@@ -303,6 +371,8 @@ export async function loadOrders(ctx: NormalizeContext, rows: NormalizeRow[]): P
   const result: NormalizeResult = { created: 0, updated: 0, skipped: problems.length, problems };
   if (drafts.length === 0) return result;
   const ledger = new Ledger(tx, importId);
+
+  await linkPhoneOnlyOrders(tx, businessId, drafts);
 
   // Customers: find the ones we know, create the rest, and keep each one's first order date right.
   const earliest = new Map<string, OrderDraft[]>();
