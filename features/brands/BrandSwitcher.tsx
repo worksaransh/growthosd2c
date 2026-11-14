@@ -96,7 +96,8 @@ export function BrandSwitcher({ brands, activeId, canAdd, compact = false }: Pro
               onChange={(event) => setFilter(event.target.value)}
               placeholder="Find a brand"
               aria-label="Find a brand"
-              autoFocus
+              // Focused at once with a keyboard and mouse, but not on a touch screen, where it would open the on-screen keyboard over the list.
+              autoFocus={typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches}
               className="mb-1 h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm"
             />
           )}

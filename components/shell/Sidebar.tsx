@@ -10,7 +10,8 @@ import { findGroupForPath, isGroup, visibleNav, type NavGroup, type NavLeaf } fr
 import { BrandSwitcher } from "@/features/brands/BrandSwitcher";
 import type { BrandRef } from "@/lib/access/brand";
 
-const ROW = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors";
+// Rows are 44px tall on a phone (the drawer), where a thumb is the pointer, and compact on a desktop.
+const ROW = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-3 text-sm transition-colors lg:py-1.5";
 const ROW_IDLE = "text-ink-2 hover:bg-wash hover:text-ink";
 const ROW_ACTIVE = "bg-wash font-medium text-ink";
 
