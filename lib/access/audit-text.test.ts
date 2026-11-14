@@ -45,6 +45,11 @@ describe("describeAudit", () => {
     expect(entry("connection.removed", { source: "shopify", account: "x.myshopify.com" }, null)).toBe("Removed the Shopify connection (x.myshopify.com)");
   });
 
+  it("describes a source check", () => {
+    expect(entry("check.recorded", null, { source: "shopify", from: "2026-09-17", to: "2026-11-13", verified: 4, mismatched: 0 })).toBe("Compared the dashboard with Shopify's own report for 2026-09-17 to 2026-11-13: 4 figures agree");
+    expect(entry("check.recorded", null, { source: "shopify", from: "2026-10-01", to: "2026-10-31", verified: 3, mismatched: 1 })).toBe("Compared the dashboard with Shopify's own report for 2026-10-01 to 2026-10-31: 3 figures agree, 1 doesn't");
+  });
+
   it("describes role events", () => {
     expect(entry("role.created", null, { name: "Team lead" })).toBe("Created the role Team lead");
     expect(entry("role.updated", { name: "Team lead" }, { name: "Team lead" })).toBe("Updated the role Team lead");
@@ -85,7 +90,7 @@ describe("describeAudit", () => {
   });
 
   it("lists exactly the actions the feed shows", () => {
-    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "brand.", "connection.", "cost.", "expense."]);
+    expect(ACTIVITY_ACTIONS.prefixes).toEqual(["user.", "role.", "business.", "brand.", "connection.", "check.", "cost.", "expense."]);
     expect(ACTIVITY_ACTIONS.exact).toContain("import.completed");
   });
 });

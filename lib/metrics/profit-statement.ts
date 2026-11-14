@@ -60,14 +60,14 @@ export type Statement = {
   partial: string[];
 };
 
-const RANK: Record<DataStatus, number> = { actual: 0, calculated: 1, estimated: 2, partial: 3, missing: 4 };
+const RANK: Record<DataStatus, number> = { verified: 0, actual: 0, calculated: 1, estimated: 2, partial: 3, mismatch: 3, missing: 4 };
 
 /** How far to trust a total built from lines: any missing or partial part makes it Partial, else any estimate makes it Estimated. */
 export function combineStatus(parts: readonly DataStatus[]): DataStatus {
   if (parts.length === 0) return "calculated";
   const worst = parts.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
-  if (worst === "missing") return "partial";
-  if (worst === "actual") return "calculated"; // a sum is worked out, even from figures that were each read from a report
+  if (worst === "missing" || worst === "mismatch") return "partial"; // a part nobody can vouch for, or that disagrees with its source, makes the total partial
+  if (worst === "actual" || worst === "verified") return "calculated"; // a sum is worked out, even from figures that were each read from a report
   return worst;
 }
 

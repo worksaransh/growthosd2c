@@ -6,6 +6,7 @@ import { AccessDenied } from "@/features/access/AccessDenied";
 import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
 import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
+import { SourceCheckNotice } from "@/features/source-check/SourceCheckNotice";
 import { formatWhen } from "@/features/imports/format";
 import { ModuleEmptyState } from "@/features/modules/ModuleEmptyState";
 import { can } from "@/lib/access/current-user";
@@ -58,6 +59,7 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
       {header}
       <div className="flex flex-col gap-8">
         <PeriodNotice range={scope.range} coverage={sales.coverage} />
+        <SourceCheckNotice check={sales.check} />
         <KpiGrid
           compareLabel={comparedWith(filters.compare.preset, scope.compare)}
           items={[tiles.orders, tiles.net_orders, tiles.cancellation_rate, tiles.aov, tiles.upt, tiles.cod_share]}

@@ -9,6 +9,7 @@ import { AccessDenied } from "@/features/access/AccessDenied";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
 import { PageActions } from "@/features/dashboard/PageActions";
 import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
+import { SourceCheckNotice } from "@/features/source-check/SourceCheckNotice";
 import { ModuleEmptyState } from "@/features/modules/ModuleEmptyState";
 import { importableSources } from "@/lib/access/permissions";
 import { getCoverage } from "@/lib/coverage";
@@ -86,6 +87,7 @@ export default async function RevenuePage(props: PageProps<"/revenue">) {
       {header}
       <div className="flex flex-col gap-8">
         <PeriodNotice range={scope.range} coverage={sales.coverage} />
+        <SourceCheckNotice check={sales.check} />
 
         <KpiGrid
           compareLabel={comparedWith(filters.compare.preset, scope.compare)}

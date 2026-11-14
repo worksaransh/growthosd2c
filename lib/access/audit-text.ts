@@ -32,7 +32,7 @@ export type AuditEntry = { action: string; before: Json; after: Json; /** What t
 
 /** The actions the activity feed shows. */
 export const ACTIVITY_ACTIONS = {
-  prefixes: ["user.", "role.", "business.", "brand.", "connection.", "cost.", "expense."],
+  prefixes: ["user.", "role.", "business.", "brand.", "connection.", "check.", "cost.", "expense."],
   exact: ["import.completed", "import.rolled_back"],
 } as const;
 
@@ -93,6 +93,11 @@ export function describeAudit({ action, before, after, entityId }: AuditEntry): 
       return `Asked for ${platform(after)} (${text(after, "account", "an account")}) to be read now`;
     case "connection.removed":
       return `Removed the ${platform(before)} connection (${text(before, "account", "an account")})`;
+    case "check.recorded": {
+      const bad = count(after, "mismatched");
+      const range = typeof field(after, "from") === "string" && typeof field(after, "to") === "string" ? ` for ${field(after, "from")} to ${field(after, "to")}` : "";
+      return `Compared the dashboard with Shopify's own report${range}: ${count(after, "verified")} figure${count(after, "verified") === 1 ? "" : "s"} agree${count(after, "verified") === 1 ? "s" : ""}${bad > 0 ? `, ${bad} ${bad === 1 ? "doesn't" : "don't"}` : ""}`;
+    }
     case "role.created":
       return `Created the role ${text(after, "name", "a role")}`;
     case "role.updated":

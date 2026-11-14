@@ -18,6 +18,7 @@ const ACCESS_RULES: readonly { prefix: string; access: Access }[] = [
   { prefix: "/data/import-history", access: ANY_IMPORT },
   { prefix: "/data/data-quality", access: "view.data_quality" },
   { prefix: "/data/reconciliation", access: "view.data_quality" },
+  { prefix: "/data/source-check", access: "view.data_quality" },
   { prefix: "/reports", access: "view.reports" },
   { prefix: "/alerts", access: "view.alerts" },
   { prefix: "/settings", access: "admin.users" },

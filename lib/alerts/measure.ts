@@ -38,7 +38,8 @@ export type Measured = {
 };
 
 /** The figures a check can stand on: worked out from whole, imported days. */
-export const TRUSTED: readonly DataStatus[] = ["actual", "calculated", "estimated"];
+// A figure that disagrees with its source (mismatch) is not trusted: an alert on it could be an alert about the dashboard's error.
+export const TRUSTED: readonly DataStatus[] = ["verified", "actual", "calculated", "estimated"];
 export const isTrusted = (measured: Measured): boolean => measured.value !== null && TRUSTED.includes(measured.status);
 
 type Tiles = Record<string, KpiItem>;

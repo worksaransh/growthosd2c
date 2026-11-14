@@ -1,8 +1,10 @@
-import { Calculator, CircleCheck, CircleMinus, EqualApproximately, TriangleAlert, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Calculator, CircleAlert, CircleCheck, CircleMinus, EqualApproximately, TriangleAlert, type LucideIcon } from "lucide-react";
 import { DATA_STATUS_HELP, DATA_STATUS_LABEL, type DataStatus } from "@/lib/data-status";
 
 // Icon plus text label on every status, so meaning never rests on color alone.
 const ICON: Record<DataStatus, { icon: LucideIcon; className: string }> = {
+  verified: { icon: BadgeCheck, className: "text-good" },
+  mismatch: { icon: CircleAlert, className: "text-critical" },
   actual: { icon: CircleCheck, className: "text-good" },
   calculated: { icon: Calculator, className: "text-ink-2" },
   estimated: { icon: EqualApproximately, className: "text-ink-2" },

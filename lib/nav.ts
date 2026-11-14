@@ -361,6 +361,13 @@ export const NAV: NavItem[] = [
         requiresAny: ["prozo", "payu"],
         unlocks: ["Orders with no matching payment or shipment", "Parcels and payments with no order", "Cancelled orders that were paid or shipped, double and mismatched payments"],
       },
+      {
+        path: "/data/source-check",
+        title: "Source check",
+        description: "Compare the dashboard with Shopify's own report for a period. A figure is Verified only when the two agree, and Mismatch when they don't.",
+        tool: true,
+        noFilters: true,
+      },
     ],
   },
   {

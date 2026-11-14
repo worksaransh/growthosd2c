@@ -52,6 +52,7 @@ model Business {
   businessRules     BusinessRule[]
   imports           Import[]
   connections       Connection[]
+  metricChecks      MetricCheck[]
 
   @@map("businesses")
 }
@@ -91,6 +92,7 @@ model User {
   imports       Import[]
   recoveryCodes RecoveryCode[]
   connections   Connection[]
+  metricChecks  MetricCheck[]
 
   @@index([businessId])
   @@map("users")
@@ -1088,4 +1090,35 @@ model BusinessRule {
 
   @@unique([businessId, ruleKey])
   @@map("business_rules")
+}
+
+/// One dashboard figure compared with what the source system's own report says for the same period, typed in by a person. A figure is only ever
+/// "Verified" because a row here says the two agreed, and only for as long as the dashboard still gives the value that was compared.
+model MetricCheck {
+  id             String   @id @default(cuid())
+  businessId     String   @map("business_id")
+  /// The system whose report was used: "shopify".
+  source         String
+  /// Which figure: "orders", "sales_before_shipping", "shipping" or "taxes".
+  metric         String
+  periodFrom     DateTime @map("period_from") @db.Date
+  periodTo       DateTime @map("period_to") @db.Date
+  /// What the dashboard said at the time, what the source said, and the gap (dashboard minus source).
+  dashboardValue Decimal  @map("dashboard_value") @db.Decimal(16, 2)
+  sourceValue    Decimal  @map("source_value") @db.Decimal(16, 2)
+  difference     Decimal  @db.Decimal(16, 2)
+  tolerance      Decimal  @db.Decimal(16, 2)
+  /// "verified" (within the tolerance) or "mismatch".
+  status         String
+  note           String?
+  /// Where the numbers came from, in words ("Shopify Analytics, Sales over time, 17 Sep to 13 Nov 2026").
+  sourceReport   String   @map("source_report")
+  checkedById    String   @map("checked_by")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  checkedBy User     @relation(fields: [checkedById], references: [id])
+
+  @@index([businessId, source, periodFrom, periodTo])
+  @@map("metric_checks")
 }

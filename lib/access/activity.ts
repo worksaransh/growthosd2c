@@ -10,7 +10,7 @@ export const ACTIVITY_KINDS = [
   { key: "all", label: "Everything", prefixes: [] as string[] },
   { key: "access", label: "Accounts, roles and sign-in", prefixes: ["user.", "role."] },
   { key: "settings", label: "Brand settings", prefixes: ["business.", "brand.", "connection."] },
-  { key: "imports", label: "Imports", prefixes: ["import."] },
+  { key: "imports", label: "Imports and source checks", prefixes: ["import.", "check."] },
   { key: "costs", label: "Costs and expenses", prefixes: ["cost.", "expense."] },
   { key: "alerts", label: "Alert thresholds", prefixes: ["alert_rule."] },
   { key: "downloads", label: "Downloads", prefixes: ["export.", "report."] },
