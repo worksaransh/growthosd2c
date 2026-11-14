@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CAMPAIGN_DEF, ORDERS_DEF, SHOPIFY_HEADERS, SHOPIFY_ROWS } from "@/tests/fixtures/definitions";
 import { inferColumns } from "./infer";
-import { defaultDateOrders, missingRequired, nameScore, reconcileMapping, suggestMapping, typeCompatible } from "./mapping";
+import { defaultDateOrders, missingRequired, nameScore, reconcileMapping, rejectsHeader, suggestMapping, typeCompatible } from "./mapping";
+import type { ColumnProfile, ImportDefinition } from "./types";
 
 const shopifyColumns = inferColumns(SHOPIFY_HEADERS, SHOPIFY_ROWS);
 
@@ -122,5 +123,39 @@ describe("missingRequired and defaultDateOrders", () => {
     expect(defaultDateOrders(CAMPAIGN_DEF, { day: "Day" }, columns)).toEqual({ day: "DMY" });
     const us = inferColumns(["Day"], [["09/13/2026"], ["09/01/2026"]]);
     expect(defaultDateOrders(CAMPAIGN_DEF, { day: "Day" }, us)).toEqual({ day: "MDY" });
+  });
+});
+
+describe("a header a field rules out", () => {
+  const def = {
+    source: "prozo",
+    reportType: "shipments",
+    label: "Test",
+    fields: [
+      { key: "state", label: "Delivery state", type: "string", aliases: ["state", "delivery state"], notHeaders: ["pickup", "warehouse"] },
+      { key: "attempts", label: "Failed attempts", type: "integer", aliases: ["attempts"], notHeaders: ["total"] },
+    ],
+  } as unknown as ImportDefinition;
+  const column = (header: string, index: number) => ({ header, index, type: "text", blanks: 0, samples: [] }) as unknown as ColumnProfile;
+
+  it("is never suggested, but another column that fits still is", () => {
+    expect(suggestMapping(def, [column("Pickup State", 0)]).map.state).toBeNull();
+    expect(suggestMapping(def, [column("Pickup State", 0), column("Delivery State", 1)]).map.state).toBe("Delivery State");
+    expect(suggestMapping(def, [column("Total Attempts", 0)]).map.attempts).toBeNull();
+  });
+
+  it("is dropped from a saved mapping, so an old mapping can't keep reading it", () => {
+    const columns = [column("Pickup State", 0), column("Total Attempts", 1)];
+    const mapped = reconcileMapping(def, columns, { state: "Pickup State", attempts: "Total Attempts" });
+    expect(mapped.state).toBeNull();
+    expect(mapped.attempts).toBeNull();
+    expect(reconcileMapping(def, [column("Pickup State", 0), column("State", 1)], { state: "Pickup State", attempts: null }).state).toBe("State");
+  });
+
+  it("matches whole words only", () => {
+    expect(rejectsHeader({ notHeaders: ["total"] }, "Total Attempts")).toBe(true);
+    expect(rejectsHeader({ notHeaders: ["total"] }, "Subtotal Attempts")).toBe(false);
+    expect(rejectsHeader({ notHeaders: ["pickup"] }, "pickup_state")).toBe(true);
+    expect(rejectsHeader({}, "Anything")).toBe(false);
   });
 });

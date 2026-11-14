@@ -11,6 +11,7 @@ import type {
   RowIssue,
   SummaryIssue,
 } from "./types";
+import { rejectsHeader } from "./mapping";
 import { foreignCurrencyOf, foreignCurrencyOfHeader, isBlank, parseBoolean, parseNumber, parsePercent } from "./values";
 
 // Exports end with a totals row ("Total", "Results from 12 campaigns"). It is not data, and
@@ -85,7 +86,7 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
     const header = ctx.columnMap[field.key];
     return {
       field,
-      column: header != null ? (columnIndex.get(header) ?? -1) : -1,
+      column: header != null && !rejectsHeader(field, header) ? (columnIndex.get(header) ?? -1) : -1,
       order: ctx.options.dateOrders[field.key],
       // A rupees-only column whose own header names another currency: every value in it is in that currency.
       headerCurrency: field.rupeesOnly && header != null ? foreignCurrencyOfHeader(header) : null,

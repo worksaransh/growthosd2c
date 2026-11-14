@@ -34,6 +34,13 @@ export function nameScore(alias: string, header: string): number {
   return jaccard >= 0.5 ? 0.5 + 0.3 * jaccard : 0;
 }
 
+/** True when a header carries a word its field rules out ("Pickup State" for a delivery state). */
+export function rejectsHeader(field: Pick<FieldDef, "notHeaders">, header: string): boolean {
+  if (!field.notHeaders || field.notHeaders.length === 0) return false;
+  const present = new Set(words(header));
+  return field.notHeaders.some((word) => present.has(word));
+}
+
 function fieldNames(field: FieldDef): string[] {
   return [...field.aliases, field.label, field.key.replace(/_/g, " ")];
 }
@@ -51,6 +58,7 @@ export function suggestMapping(def: ImportDefinition, columns: ColumnProfile[]):
   const candidates: (MappingMatch & { required: boolean; index: number })[] = [];
   for (const field of def.fields) {
     for (const column of columns) {
+      if (rejectsHeader(field, column.header)) continue;
       // Names listed first are the preferred ones: a tiny penalty per place breaks ties between two columns that
       // match equally well ("Phone" over "Billing Phone", the state's full name over its code).
       const base = Math.max(...fieldNames(field).map((name, rank) => {
@@ -97,7 +105,7 @@ export function reconcileMapping(def: ImportDefinition, columns: ColumnProfile[]
   const used = new Set<string>();
   for (const field of def.fields) {
     const header = saved[field.key];
-    map[field.key] = header && headers.has(header) && !used.has(header) ? header : null;
+    map[field.key] = header && headers.has(header) && !used.has(header) && !rejectsHeader(field, header) ? header : null;
     if (map[field.key]) used.add(map[field.key]!);
   }
   for (const field of def.fields) {

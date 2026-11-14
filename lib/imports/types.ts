@@ -35,6 +35,12 @@ export type FieldDef = {
    * header does ("Amount spent (USD)"), is rejected instead of being read as rupees and added to them.
    */
   rupeesOnly?: boolean;
+  /**
+   * Words that, found in a column's header, mean the column is NOT this field: "Pickup State" is where a parcel was picked up, not where it is going, and
+   * "Total Attempts" counts the successful attempt too. Checked as whole words. Such a header is never suggested, is dropped from a saved mapping, and is
+   * ignored if it is mapped by hand and then loaded.
+   */
+  notHeaders?: string[];
 };
 
 export type ColumnProfile = {

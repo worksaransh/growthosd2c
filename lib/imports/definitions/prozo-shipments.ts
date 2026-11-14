@@ -11,6 +11,9 @@ import { Ledger, chunk, clearEffects, effectsOf, snapshot } from "../ledger";
 import type { FieldDef, ImportDefinition, LoadProblem, MappedRecord, NormalizeContext, NormalizeResult, NormalizeRow, ParsedDate, RowIssue } from "../types";
 import { classifyPayment, cleanText } from "./shopify-orders";
 
+// Where a parcel was PICKED UP is not where it is going: a "Pickup State" column read as the delivery state made every parcel go to the warehouse's state.
+const PICKUP_WORDS = ["pickup", "origin", "warehouse", "sender", "seller"];
+
 export const SHIPMENT_FIELDS: FieldDef[] = [
   { key: "awb", label: "AWB number", type: "id", required: true, aliases: ["awb", "awb number", "awb no", "awb code", "waybill", "waybill number", "waybill no", "tracking number", "tracking no", "tracking id", "lr number", "lr no"] },
   { key: "order_ref", label: "Order number", type: "string", aliases: ["order id", "order number", "order no", "order name", "client order id", "client order no", "channel order id", "reference number", "reference no", "order reference", "customer order id", "seller order id"] },
@@ -29,11 +32,13 @@ export const SHIPMENT_FIELDS: FieldDef[] = [
   { key: "rto_cost", label: "RTO charges", type: "currency", aliases: ["rto charges", "rto charge", "rto freight", "reverse charges", "reverse freight", "rto shipping charges", "return charges"] },
   { key: "other_charges", label: "Other charges", type: "currency", aliases: ["other charges", "additional charges", "extra charges", "surcharge", "fuel surcharge", "handling charges", "insurance charges"] },
   { key: "total_charges", label: "Total charges", type: "currency", aliases: ["total charges", "total freight", "total shipping charges", "total shipping cost", "total amount charged", "billed amount", "final charges", "net charges", "total cost", "total freight charges"] },
-  { key: "state", label: "Delivery state", type: "string", aliases: ["state", "delivery state", "consignee state", "ship to state", "destination state", "customer state", "shipping state"] },
-  { key: "city", label: "Delivery city", type: "string", aliases: ["city", "delivery city", "consignee city", "destination city", "customer city", "shipping city"] },
-  { key: "pincode", label: "Delivery pincode", type: "string", aliases: ["pincode", "pin code", "pin", "zip", "zip code", "postal code", "delivery pincode", "destination pincode", "consignee pincode", "customer pincode", "shipping pincode"] },
+  { key: "state", label: "Delivery state", type: "string", aliases: ["state", "delivery state", "consignee state", "ship to state", "destination state", "customer state", "shipping state"], notHeaders: PICKUP_WORDS },
+  { key: "city", label: "Delivery city", type: "string", aliases: ["city", "delivery city", "consignee city", "destination city", "customer city", "shipping city"], notHeaders: PICKUP_WORDS },
+  { key: "pincode", label: "Delivery pincode", type: "string", aliases: ["pincode", "pin code", "pin", "zip", "zip code", "postal code", "delivery pincode", "destination pincode", "consignee pincode", "customer pincode", "shipping pincode"], notHeaders: PICKUP_WORDS },
   { key: "zone", label: "Zone", type: "string", aliases: ["zone", "shipping zone", "delivery zone", "courier zone"] },
-  { key: "ndr_attempts", label: "NDR attempts", type: "integer", nonNegative: true, aliases: ["ndr count", "ndr attempts", "ndr attempt count", "number of ndr", "attempt count", "attempts", "delivery attempts", "number of attempts", "undelivered attempts"] },
+  { key: "ndr_attempts", label: "Failed delivery attempts", type: "integer", nonNegative: true, aliases: ["ndr count", "ndr attempts", "ndr attempt count", "number of ndr", "undelivered attempts", "failed attempts", "failed delivery attempts"], notHeaders: ["total"] },
+  // Prozo's "Total Attempts" counts every attempt including the one that delivered the parcel, so a parcel delivered first time has 1. It is not a failed count.
+  { key: "total_attempts", label: "Total delivery attempts", type: "integer", nonNegative: true, aliases: ["total attempts", "total delivery attempts", "attempts", "attempt count", "delivery attempts", "number of attempts"] },
   { key: "ndr_reason", label: "NDR reason", type: "string", aliases: ["ndr reason", "last ndr reason", "latest ndr reason", "ndr remark", "ndr remarks", "undelivered reason", "non delivery reason", "failure reason"] },
   { key: "warehouse", label: "Warehouse", type: "string", aliases: ["warehouse", "warehouse name", "pickup location", "pickup warehouse", "pickup address name", "origin warehouse", "fulfilment center", "fulfillment center"] },
   { key: "cod_remitted_at", label: "COD remittance date", type: "date", aliases: ["cod remittance date", "remittance date", "cod remitted on", "cod remitted date", "cod settlement date", "cod paid date", "remitted on"] },
@@ -151,6 +156,21 @@ export type ShipmentDraft = {
   firstRow: number;
 };
 
+/**
+ * How many delivery attempts failed. A report that says so (an NDR count) is taken as it is. Prozo's report gives TOTAL attempts, which include the one
+ * that delivered the parcel: a parcel delivered first time has 1 and no failures, so a delivered parcel, or one out for delivery now (its latest attempt
+ * hasn't failed yet), has one fewer failure than attempts; every attempt of any other parcel failed. Nothing reported is 0.
+ */
+export function failedAttempts(reported: (number | null)[], totals: (number | null)[], status: ShipmentStatus, rawStatus: string | null): number {
+  const given = reported.filter((value): value is number => value !== null);
+  if (given.length > 0) return Math.max(0, ...given);
+  const all = totals.filter((value): value is number => value !== null);
+  if (all.length === 0) return 0;
+  const total = Math.max(...all);
+  const underway = /out[ _]for[ _]delivery|\bofd\b/i.test(rawStatus ?? "");
+  return status === "delivered" || underway ? Math.max(0, total - 1) : total;
+}
+
 /** An order reference as a person would write it: no "#", no stray spaces. */
 export const cleanRef = (value: string | null): string | null => {
   const cleaned = cleanText(value)?.replace(/^#+/, "").trim() ?? "";
@@ -227,7 +247,12 @@ export function buildShipmentDrafts(rows: NormalizeRow[], timeZone: string): { d
       city: pickText("city"),
       pincode: pickText("pincode"),
       zone: pickText("zone"),
-      ndrAttempts: Math.max(0, ...group.map(({ record }) => money(record, "ndr_attempts") ?? 0)),
+      ndrAttempts: failedAttempts(
+        group.map(({ record }) => money(record, "ndr_attempts")),
+        group.map(({ record }) => money(record, "total_attempts")),
+        status,
+        rawStatus,
+      ),
       ndrReason: pickText("ndr_reason"),
       codRemittedAt: pickWhen("cod_remitted_at"),
       codRemittanceRef: pickText("cod_remittance_ref"),

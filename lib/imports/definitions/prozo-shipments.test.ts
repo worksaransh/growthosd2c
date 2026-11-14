@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { inferColumns } from "../infer";
 import { suggestMapping } from "../mapping";
 import type { MappedRecord, NormalizeRow, ParsedDate } from "../types";
-import { PROZO_SHIPMENTS, buildShipmentDrafts, checkShipment, classifyShipmentStatus, cleanRef } from "./prozo-shipments";
+import { PROZO_SHIPMENTS, buildShipmentDrafts, checkShipment, classifyShipmentStatus, cleanRef, failedAttempts } from "./prozo-shipments";
 
 const D = (date: string): ParsedDate => ({ date });
 const row = (rowNumber: number, record: MappedRecord): NormalizeRow => ({ rowNumber, record });
@@ -201,5 +201,81 @@ describe("building drafts from rows", () => {
     const { drafts, problems } = buildShipmentDrafts([row(2, base({ awb: null })), row(3, base({ awb: "AWB2", shipped_at: null }))], "UTC");
     expect(drafts).toEqual([]);
     expect(problems).toHaveLength(2);
+  });
+});
+
+// The columns of the real Parker shipments file that matter here, as Prozo names them.
+describe("column mapping for the real Prozo shipments report", () => {
+  const headers = [
+    "AWB", "Order ID", "Courier Partner", "Status", "Order Date", "Pickup Date", "Delivery Date", "RTO Mark Date", "RTO Delivery Date", "Payment Mode", "COD Value", "Invoice Value",
+    "Total Attempts", "Zone", "Pickup Name", "Pickup City", "Pickup State", "Pickup Pincode",
+  ];
+  const rows = [["DLV1", "1001", "Delhivery", "DELIVERED", "2026-10-01 10:00:00", "2026-10-02 15:30:00", "2026-10-05 14:00:00", "", "", "COD", "1250", "1250", "1", "B", "Gurugram", "Gurugram", "Haryana", "122001"]];
+  const { map } = suggestMapping(PROZO_SHIPMENTS, inferColumns(headers, rows));
+
+  it("doesn't read where a parcel was picked up as where it is going", () => {
+    expect(map.state).toBeNull();
+    expect(map.city).toBeNull();
+    expect(map.pincode).toBeNull();
+    expect(map.warehouse).toBe("Pickup Name");
+  });
+
+  it("reads Total Attempts as total attempts, not as failed ones", () => {
+    expect(map.total_attempts).toBe("Total Attempts");
+    expect(map.ndr_attempts).toBeNull();
+  });
+
+  it("still finds the columns it did before", () => {
+    expect(map.awb).toBe("AWB");
+    expect(map.status).toBe("Status");
+    expect(map.shipped_at).toBe("Pickup Date");
+    expect(map.delivered_at).toBe("Delivery Date");
+    expect(map.rto_at).toBe("RTO Mark Date");
+  });
+});
+
+describe("failedAttempts", () => {
+  it("takes an explicit failed count as it is", () => {
+    expect(failedAttempts([2], [5], "delivered", "DELIVERED")).toBe(2);
+    expect(failedAttempts([0], [5], "rto", "RTO")).toBe(0);
+  });
+
+  it("takes the delivering attempt off a delivered parcel's total: first-time delivery is no failure", () => {
+    expect(failedAttempts([null], [1], "delivered", "DELIVERED")).toBe(0);
+    expect(failedAttempts([null], [2], "delivered", "DELIVERED")).toBe(1);
+    expect(failedAttempts([null], [4], "delivered", "DELIVERED")).toBe(3);
+  });
+
+  it("takes the attempt in progress off a parcel that is out for delivery", () => {
+    expect(failedAttempts([null], [1], "in_transit", "OUT_FOR_DELIVERY")).toBe(0);
+    expect(failedAttempts([null], [3], "in_transit", "OUT_FOR_DELIVERY")).toBe(2);
+  });
+
+  it("counts every attempt of a parcel that wasn't delivered as failed", () => {
+    expect(failedAttempts([null], [2], "ndr", "FAILED_DELIVERY")).toBe(2);
+    expect(failedAttempts([null], [6], "rto", "RTO_DELIVERED")).toBe(6);
+  });
+
+  it("is 0 when nothing was reported, and never negative", () => {
+    expect(failedAttempts([null], [null], "delivered", "DELIVERED")).toBe(0);
+    expect(failedAttempts([], [], "in_transit", null)).toBe(0);
+    expect(failedAttempts([null], [0], "delivered", "DELIVERED")).toBe(0);
+  });
+
+  it("is what a parcel row carries: a delivered parcel with Total Attempts 1 has no failed attempt", () => {
+    const base = { awb: D("x"), shipped_at: { date: "2026-10-01", instant: new Date("2026-10-01T05:00:00Z") }, courier: "DTDC", total_attempts: 1 } as unknown as MappedRecord;
+    const { drafts } = buildShipmentDrafts(
+      [
+        row(2, { ...base, awb: "A1", status: "DELIVERED", delivered_at: { date: "2026-10-03", instant: new Date("2026-10-03T05:00:00Z") } } as unknown as MappedRecord),
+        row(3, { ...base, awb: "A2", status: "FAILED_DELIVERY", total_attempts: 2 } as unknown as MappedRecord),
+        row(4, { ...base, awb: "A3", status: "OUT_FOR_DELIVERY", total_attempts: 1 } as unknown as MappedRecord),
+      ],
+      "Asia/Kolkata",
+    );
+    expect(drafts.map((d) => [d.awb, d.status, d.ndrAttempts])).toEqual([
+      ["A1", "delivered", 0],
+      ["A2", "ndr", 2],
+      ["A3", "in_transit", 0],
+    ]);
   });
 });
