@@ -505,6 +505,40 @@ sheets and is told what was left out (with no figure from a left-out sheet anywh
 them or nothing is imported, and what is done with a sheet that is too long. A browser run downloaded each report as an Owner, Finance, Operations and an Analyst
 and read the workbooks' sheets and About sheets.
 
+## Data statuses and source checks (exact rules)
+
+Every important figure carries one of seven statuses (`lib/data-status.ts`). The label says how far the number can be trusted and why.
+
+| Status | Meaning | Can it be shown for a figure that is... |
+|---|---|---|
+| **Verified** | Compared with the source system's own report for exactly this period, and the two agree | only one that was Actual or Calculated |
+| **Actual** | Read straight from an imported report or an API read | |
+| **Calculated** | Worked out from imported data with a documented formula | |
+| **Estimated** | A Cost Master rule or a projection stands in for a figure no report carries | never Verified |
+| **Partial** | Some of what it needs is missing (the imports cover only part of the period) | never Verified |
+| **Missing** | Nothing to go on | never Verified |
+| **Mismatch** | Compared with the source's own report and they disagree | |
+
+A total built from parts takes the worst of them: any Missing, Mismatch or Partial part makes it Partial; any Estimated part makes it Estimated.
+Alerts trust Verified, Actual, Calculated and Estimated figures; a Mismatch or Partial figure is "unchecked" and opens no alert.
+
+**Source check** (Data, Source check; `lib/reconciliation/source-check.ts`). A person enters the totals of Shopify's *Sales over time* report for a period
+(Orders, Total sales, Shipping charges, Taxes, Returns). The dashboard works out the same four figures from its orders, counting **every order placed in the
+period, cancelled ones included** (Shopify's report counts them, and an unpaid cancelled order has no refund to take it out):
+
+| Figure | Dashboard | Shopify report | Tolerance |
+|---|---|---|---|
+| Orders placed | orders placed | Orders | exact |
+| Sales before shipping, refunds and cancellations (tax included) | Σ unit price × quantity − discounts | Total sales − Shipping charges + Returns (the refunds put back) | ₹1 |
+| Shipping charged | Σ shipping | Shipping charges | ₹1 |
+| Taxes charged | Σ tax | Taxes | ₹1 |
+
+Not compared, because the two systems book them differently: cancellations and refunds (Shopify books a refund on the day it was made, the dashboard on the day
+the order was placed), and gross revenue and discounts as separate figures (in a store whose prices include tax, Shopify's gross sales and discounts leave the
+tax out and the dashboard's include it). A check needs the period to have ended and the imported orders to cover all of it. It applies to a screen only when the
+screen's period is **exactly** the checked one, and only while the dashboard still gives the values that were compared (an import, a rollback or an edit since
+makes it "out of date", and the label goes). Today the Orders placed tile takes the label.
+
 ## Attribution note (important, see brief §9)
 
 Platform-reported revenue (Meta/Google "purchase conversion value") is **not** the same as

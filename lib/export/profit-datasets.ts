@@ -4,8 +4,9 @@
 // notes, because a margin that doesn't say what it leaves out is worse than none.
 import { expensesInRange } from "@/lib/costs/expenses";
 import { listExpenses } from "@/lib/costs/queries";
-import { profitByMonth } from "@/lib/dashboard/profit-months";
+import { MAX_MONTHS, profitByMonth } from "@/lib/dashboard/profit-months";
 import { DATA_STATUS_LABEL } from "@/lib/data-status";
+import { addMonths, startOfMonth } from "@/lib/date-range";
 import { instantOf } from "@/lib/imports/date-time";
 import { PROFIT_DEFINITIONS } from "@/lib/metrics/definitions";
 import { periodCoverage } from "@/lib/metrics/kpis";
@@ -178,6 +179,13 @@ async function pnl(ctx: ExportContext): Promise<ExportDocument> {
     periodStatement(ctx),
   ]);
   const hasExpenses = expenses.length > 0;
+  // A range of more than MAX_MONTHS months is listed for its latest months only. Say so in the file: the totals row adds up the listed months, not the period.
+  let monthsInRange = 0;
+  for (let cursor = startOfMonth(ctx.range.from); cursor <= ctx.range.to; cursor = addMonths(cursor, 1)) monthsInRange += 1;
+  const trimmed: [string, string][] =
+    monthsInRange > MAX_MONTHS
+      ? [["Months shown", `This period covers ${monthsInRange} months. Only the latest ${MAX_MONTHS} are listed, and the Total row adds up those ${MAX_MONTHS} months only, not the whole period. The second sheet is worked out for the whole period.`]]
+      : [];
   const amount = (s: Statement, key: string): number => s.lines.find((line) => line.key === key)?.amount ?? 0;
   const columns: ExportColumn[] = [
     col("month", "Month", "text"),
@@ -258,6 +266,7 @@ async function pnl(ctx: ExportContext): Promise<ExportDocument> {
       "pnl",
       statement,
       [
+        ...trimmed,
         ["Operating profit", hasExpenses ? "Contribution less fixed and other expenses (Cost Master); a monthly expense is spread evenly over the days of each month. Before tax, interest and depreciation." : "Not worked out: no expenses are entered in Cost Master, so the profit columns are left out. Contribution is not profit."],
         ...definitions("Revenue kept", "Contribution", "GST"),
       ],

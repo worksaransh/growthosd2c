@@ -19,7 +19,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 
 ## What is in it (built and working)
 
-**Screens (48 pages)**, grouped as in the sidebar:
+**Screens (49 pages)**, grouped as in the sidebar:
 
 | Group | Screens |
 |---|---|
@@ -30,7 +30,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 | Operations | Shipping, Delivery, RTO, NDR, Returns |
 | Inventory | Stock Overview, SKU Analysis, Stock Alerts, Forecast |
 | Payments | Transactions, Payment Success, Refunds, Gateway Fees |
-| Data | Import Center, Import History, Data Quality, Reconciliation |
+| Data | Import Center, Import History, Data Quality, Reconciliation, **Source check** |
 | Reports | 8 ready-made Excel workbooks (daily business, marketing, product, shipping and RTO, payments, profit and loss, inventory, data trust) |
 | Alerts | 12 thresholds you set (revenue falling, cancellations, ad spend, MER, CAC, RTO rate, payment success, gateway fees, margin, stock days, how old each file is) |
 | Settings | Access overview, Users, Team setup, Roles, Brands, Business, **Connections**, Integrations, Activity log |
@@ -64,18 +64,19 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 | ✔ | A plan for the new look and the API connections ([plan-v2.md](./plan-v2.md)) |
 | ✔ | Connections: the key vault, the Connections screen, the scheduler, and the Shopify and Meta connectors |
 
-**Size:** about 52,000 lines (code, tests and SQL), 43 database tables, 84 test files with about 1,480 tests (872 unit tests and 607 database tests that push generated files through the real import pipeline and compare every figure with a separately worked-out answer). About 33 commits, one per milestone.
+**Size:** about 54000 lines (code, tests and SQL), 44 database tables, 90 test files with about 1,570 tests (931 unit tests and 639 database tests that push generated files through the real import pipeline and compare every figure with a separately worked-out answer). About 45 commits, one per milestone.
 
 ## What is real and what is not
 
 | Data | State |
 |---|---|
-| **Luxor parker** brand: Shopify orders | **Real**: 1,229 orders (13 Jun to 6 Nov 2026) from your own export. The screens' figures have **not yet been checked against the store's own reports** |
-| Everything else in that brand | Nothing imported yet: no ads, shipments, payments, stock or costs |
+| **Luxor parker** brand: Shopify orders | **Real**: 1,229 orders (13 Jun to 6 Nov 2026) from `orders_export_1.csv`. **Checked against that file** (2026-11-14): every total ties to the paisa; three repeated order lines had been dropped by the importer (fixed; re-import the file with *Update it* to restore ₹1,618 and 3 units). **Not yet compared with Shopify's own report**: the Parker store is not the one the connector reads. See [reconciliation-2026-11-14.md](./reconciliation-2026-11-14.md) |
+| Prozo in that brand | **Real** files imported 13 Nov: 1,320 shipments (parsed) and 32 NDR rows (stored raw only: no NDR importer yet). Not checked against Prozo's own reports |
+| **LUXOR CRAYOLA** brand | **Real**, read by the Shopify connection: 148 orders (17 Sep to 13 Nov 2026), 33 stock rows, 33 product costs. **Ties to Shopify's own Sales report to the paisa** for 17 Sep to 13 Nov (one cancelled order is the only, explained, difference). Orders before 17 Sep are missing (the key reads 60 days). The comparison was done by hand; it is not yet recorded as a Verified check in the app |
 | **QA Test Business** | **Test data** (1,627 made-up orders) from my testing. Say "remove QA" and I delete it |
-| Meta, Google, Prozo, PayU importers | Built on the platforms' documented formats and best-guess column names. **No real file has been tried**, so the first real file may need a column fixed in the mapping step (and a code fix from me) |
-| Shopify products and inventory importers | Built on Shopify's standard formats; no real file tried |
-| **Connections** (Shopify, Meta) | Built and tested against pretend servers and Shopify's own schema (the queries were checked against this store's schema). **No real key has been tried yet**: the first real read may show a problem on the card (**Needs a look**), and Meta's figures need comparing with Ads Manager |
+| Meta, Google, PayU importers | Built on the platforms' documented formats and best-guess column names. **No real file has been tried**, so the first real file may need a column fixed in the mapping step (and a code fix from me) |
+| Shopify products and inventory importers | Used for real through the Shopify connection (33 rows each); no export file tried |
+| **Connections** (Shopify, Meta) | **Shopify: used on the real Crayola store** (works; orders tie to Shopify's report). **Meta: tested against pretend servers only**; a real token has not been tried, and its figures need comparing with Ads Manager |
 
 ## Pending (agreed, not started)
 

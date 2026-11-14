@@ -323,6 +323,17 @@ describe("profitability, against the database and the sample's own logic", () =>
       expect(lines.every((line) => typeof line.basis === "string" && (line.basis as string).length > 10)).toBe(true);
     });
 
+    it("pnl says so in the file when a long range is cut to its latest months", async () => {
+      const long = { from: "2022-01-01", to: "2026-10-31" }; // 58 months: only the latest 24 are listed
+      const document = await build("pnl", long);
+      expect(document.sheets[0].rows).toHaveLength(24);
+      expect(document.sheets[0].rows[0].month).toBe("2024-11");
+      const note = document.notes.find((entry) => entry[0] === "Months shown");
+      expect(note?.[1]).toMatch(/covers 58 months/);
+      expect(note?.[1]).toMatch(/latest 24 are listed/);
+      expect((await build("pnl")).notes.some((entry) => entry[0] === "Months shown")).toBe(false); // a short range carries no such note
+    });
+
     it("splits a range into calendar months that add up to the range", async () => {
       const range = { from: "2026-08-10", to: "2026-10-20" };
       const months = await profitByMonth({

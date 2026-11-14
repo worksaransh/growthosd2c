@@ -202,6 +202,24 @@ same unified model first.
   than 60 days can be read; whether Meta's figures match Ads Manager's own export; Google Ads, PayU and Prozo connections (keys can be saved, reading is
   not built); the "updated" count on a re-read order counts every order sent, whether or not it changed.
 
+- **2026-11-14 (evening)** — **The next-phase brief** (nine phases: reliability, real-data validation, integrations, redesign, all-brands, backups, importers,
+  notifications, audit). Started with phases 1 and 2. Decisions made without asking, and why:
+  **Statuses.** Two were added to the five that existed: **Verified** (a person compared the figure with the source system's own report for exactly that period
+  and they agree) and **Mismatch** (compared, and they don't). Actual and Calculated stay: they say where a figure comes from, Verified says it was checked.
+  Only an Actual or Calculated figure can become Verified; an estimate, partial or missing figure never does; a Mismatch is not trusted by alerts; a check
+  stops vouching the moment the imported orders change; a check needs the period to have ended and to be fully covered by imported orders; only Owners and
+  Admins record one. **What a check compares** (four figures, because Shopify's refunds and cancellations are booked on different days from the dashboard's):
+  orders placed; items less discounts with tax (Shopify total sales less shipping, returns put back); shipping; taxes, counting every order placed, cancelled
+  ones included, as Shopify's report does; money within one rupee, counts exactly. **Findings from real data**, in [reconciliation-2026-11-14.md](./reconciliation-2026-11-14.md):
+  Crayola ties to Shopify's report to the paisa; the Parker import lost three repeated order lines (fixed: an importer can now say its repeated rows are lines).
+  **Ads.** An id wins over a name: an export with an id keeps one campaign through a rename (the latest name is shown); a name-only export can't follow a rename.
+  Another currency is refused, never converted: this app has no exchange rates. **Customers.** A buyer is an email that looks like one, else a usable phone number;
+  placeholders mean "no buyer" rather than one shared buyer; a phone-only order joins an email customer only when that is unambiguous. **Sessions.** 7 days idle,
+  30 days absolute; the three two-step changes end other sessions, and only a server-made proof lets the changing session keep its cookie. **Ranges.** Five
+  years at most. **Not done and why:** hosting and HTTPS (needs the owner's approval to expose anything), email and SMS (no provider chosen), PayU, Google Ads and
+  Prozo connections (credentials or API access needed), Parker's Shopify report (the connector reads another store). Open questions for the owner: the Parker store's
+  official Sales report totals (or a connection for it); whether the Crayola Shopify app has *read all orders*; whether to re-import `orders_export_1.csv` to restore
+  the three dropped lines (it changes production data, so it was not done); a real Meta token.
 - **2026-11-12 (later)** — **PayU importers and the Payments screens are done** (Transactions, Payment Success, Refunds,
   Gateway Fees; exports; sample files). Decisions made without asking: a payment counts on the day it was made, a refund on
   its refund day, a payout on its settlement day; the success rate is successful ÷ (successful + failed + backed out), with
