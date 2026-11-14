@@ -112,3 +112,20 @@ describe("the Meta connector", () => {
     expect(calls[1].url.startsWith("http://127.0.0.1:4011/")).toBe(true);
   });
 });
+
+describe("the Meta connector and other currencies", () => {
+  it("won't connect an ad account that isn't billed in rupees", async () => {
+    const { http } = fakeHttp(() => ({ body: { name: "Overseas", currency: "USD", account_status: 1 } }));
+    const result = await createMetaConnector(http).verify(KEYS, ACCOUNT, { allowLocal: false });
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toMatch(/billed in USD/);
+  });
+
+  it("refuses to read spend that Meta reports in another currency", async () => {
+    const { http } = fakeHttp(() => ({ body: { data: [row({ account_currency: "USD" })] } }));
+    const error = (await createMetaConnector(http).collect(context()).catch((caught) => caught)) as ConnectorError;
+    expect(error).toBeInstanceOf(ConnectorError);
+    expect(error.needsAttention).toBe(true);
+    expect(error.message).toMatch(/in USD/);
+  });
+});

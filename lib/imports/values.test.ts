@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasCurrencyMarker, isBlank, parseBoolean, parseNumber, parsePercent } from "./values";
+import { foreignCurrencyOf, foreignCurrencyOfHeader, hasCurrencyMarker, isBlank, parseBoolean, parseNumber, parsePercent } from "./values";
 
 describe("parseNumber", () => {
   it("reads plain, grouped and decimal numbers", () => {
@@ -76,5 +76,33 @@ describe("blank and currency helpers", () => {
     expect(isBlank("0")).toBe(false);
     expect(hasCurrencyMarker("₹1,200")).toBe(true);
     expect(hasCurrencyMarker("1,200")).toBe(false);
+  });
+});
+
+describe("foreignCurrencyOf and foreignCurrencyOfHeader", () => {
+  it("names the currency of a value that isn't rupees", () => {
+    expect(foreignCurrencyOf("USD 50")).toBe("USD");
+    expect(foreignCurrencyOf("$50.25")).toBe("USD");
+    expect(foreignCurrencyOf("US$ 1,200")).toBe("USD");
+    expect(foreignCurrencyOf("€ 40")).toBe("EUR");
+    expect(foreignCurrencyOf("£40")).toBe("GBP");
+    expect(foreignCurrencyOf("(USD 12)")).toBe("USD");
+    expect(foreignCurrencyOf("50 EUR")).toBe("EUR");
+    expect(foreignCurrencyOf("AED 99")).toBe("AED");
+  });
+
+  it("leaves rupees, plain numbers and words alone", () => {
+    for (const text of ["₹ 1,200", "Rs. 500", "INR 99", "1,234.50", "12", "", "Search - USD campaign", "usdz"]) expect(foreignCurrencyOf(text), text).toBeNull();
+  });
+
+  it("names the currency a column header declares", () => {
+    expect(foreignCurrencyOfHeader("Amount spent (USD)")).toBe("USD");
+    expect(foreignCurrencyOfHeader("Cost [EUR]")).toBe("EUR");
+    expect(foreignCurrencyOfHeader("Amount spent ($)")).toBe("USD");
+    expect(foreignCurrencyOfHeader("Spend GBP")).toBe("GBP");
+  });
+
+  it("leaves rupee and plain headers alone", () => {
+    for (const header of ["Amount spent (INR)", "Amount spent", "Cost", "Purchases conversion value", "Cadence", "Day"]) expect(foreignCurrencyOfHeader(header), header).toBeNull();
   });
 });

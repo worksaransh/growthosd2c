@@ -387,3 +387,91 @@ describe("rolling ad imports back in the wrong order", () => {
     }
   });
 });
+
+describe("a campaign that is renamed in the platform", () => {
+  const FILE = { source: "meta_ads", reportType: "campaign_performance" } as const;
+  const HEADER = ["Day", "Campaign name", "Campaign ID", "Amount spent (INR)", "Impressions"];
+  const csv = (rows: [string, string, string, string, string][]) => toCsv(HEADER, rows);
+  const days = async (businessId: string) =>
+    (await db.adMetric.findMany({ where: { campaign: { channel: { businessId } } }, orderBy: { date: "asc" } })).map((row) => [row.date.toISOString().slice(0, 10), Number(row.spend)]);
+  const campaignsOf = async (businessId: string) => (await db.campaign.findMany({ where: { channel: { businessId } }, select: { externalCampaignId: true, name: true } })).sort((a, b) => a.name.localeCompare(b.name));
+
+  it("stays one campaign when both exports carry its id: the new name wins, overlapping days are replaced not added, and undo puts the old name back", async () => {
+    const tenant = await createTenant("meta-rename");
+    try {
+      const before = await importFile(tenant, { ...FILE, fileName: "before-rename.csv", content: csv([["2026-10-01", "Spring", "555", "100.00", "1000"], ["2026-10-02", "Spring", "555", "200.00", "2000"], ["2026-10-03", "Spring", "555", "300.00", "3000"]]) });
+      const after = await importFile(tenant, { ...FILE, fileName: "after-rename.csv", content: csv([["2026-10-03", "Summer", "555", "310.00", "3100"], ["2026-10-04", "Summer", "555", "400.00", "4000"]]) });
+
+      expect(await campaignsOf(tenant.businessId)).toEqual([{ externalCampaignId: "555", name: "Summer" }]);
+      expect(await days(tenant.businessId)).toEqual([["2026-10-01", 100], ["2026-10-02", 200], ["2026-10-03", 310], ["2026-10-04", 400]]);
+      expect((await totals(tenant.businessId)).spend).toBeCloseTo(1010, 2); // never 1,320: the 3rd is not counted under both names
+
+      await rollback(tenant, after.importId);
+      expect(await campaignsOf(tenant.businessId)).toEqual([{ externalCampaignId: "555", name: "Spring" }]);
+      expect(await days(tenant.businessId)).toEqual([["2026-10-01", 100], ["2026-10-02", 200], ["2026-10-03", 300]]);
+
+      await rollback(tenant, before.importId);
+      expect(await counts(tenant.businessId)).toEqual({ channels: 0, campaigns: 0, adSets: 0, ads: 0 });
+    } finally {
+      await tenant.dispose();
+    }
+  });
+
+  it("takes the id onto a campaign first stored by its name, so a later rename still finds it; undo puts the name back as the key", async () => {
+    const tenant = await createTenant("meta-backfill");
+    try {
+      const named = toCsv(["Day", "Campaign name", "Amount spent (INR)", "Impressions"], [["2026-10-01", "Spring", "100.00", "1000"], ["2026-10-02", "Spring", "200.00", "2000"]]);
+      await importFile(tenant, { ...FILE, fileName: "names-only.csv", content: named });
+      expect(await campaignsOf(tenant.businessId)).toEqual([{ externalCampaignId: "Spring", name: "Spring" }]);
+
+      const withId = await importFile(tenant, { ...FILE, fileName: "with-id.csv", content: csv([["2026-10-02", "Spring", "555", "200.00", "2000"], ["2026-10-03", "Spring", "555", "300.00", "3000"]]) });
+      expect(await campaignsOf(tenant.businessId)).toEqual([{ externalCampaignId: "555", name: "Spring" }]);
+
+      await importFile(tenant, { ...FILE, fileName: "renamed.csv", content: csv([["2026-10-03", "Summer", "555", "300.00", "3000"], ["2026-10-04", "Summer", "555", "400.00", "4000"]]) });
+      expect(await campaignsOf(tenant.businessId)).toEqual([{ externalCampaignId: "555", name: "Summer" }]); // one campaign, not two
+      expect((await totals(tenant.businessId)).spend).toBeCloseTo(1000, 2);
+
+      await rollback(tenant, (await db.import.findFirstOrThrow({ where: { businessId: tenant.businessId, fileName: "renamed.csv" } })).id);
+      await rollback(tenant, withId.importId);
+      expect(await campaignsOf(tenant.businessId)).toEqual([{ externalCampaignId: "Spring", name: "Spring" }]);
+    } finally {
+      await tenant.dispose();
+    }
+  });
+});
+
+describe("ad files that could be mixed into rupees or merge two campaigns", () => {
+  const FILE = { source: "meta_ads", reportType: "campaign_performance" } as const;
+  let tenant: Tenant;
+
+  beforeAll(async () => {
+    tenant = await createTenant("ads-unsafe");
+  });
+  afterAll(async () => {
+    await tenant?.dispose();
+  });
+
+  it("rejects a file whose spend column is headed with another currency, even with no Currency column", async () => {
+    const result = await importFile(tenant, { ...FILE, fileName: "usd-header.csv", content: toCsv(["Day", "Campaign name", "Amount spent (USD)", "Impressions"], [["2026-10-01", "Spring", "50.00", "1000"]]), validateOnly: true });
+    expect(result.summary.validRows).toBe(0);
+    expect(result.summary.issues.find((issue) => issue.code === "currency")?.examples[0].message).toMatch(/in USD/);
+    expect((await totals(tenant.businessId)).rows).toBe(0);
+  });
+
+  it("rejects spend written with another currency's marker", async () => {
+    const result = await importFile(tenant, { ...FILE, fileName: "usd-value.csv", content: toCsv(["Day", "Campaign name", "Amount spent", "Impressions"], [["2026-10-01", "Spring", "USD 50.00", "1000"], ["2026-10-02", "Spring", "$60", "1000"], ["2026-10-03", "Spring", "70.00", "1000"]]), validateOnly: true });
+    expect(result.summary.validRows).toBe(1);
+    expect(result.summary.invalidRows).toBe(2);
+  });
+
+  it("rejects campaign ids that Excel has shortened, instead of merging different campaigns into one", async () => {
+    const result = await importFile(tenant, {
+      ...FILE,
+      fileName: "shortened.csv",
+      content: toCsv(["Day", "Campaign name", "Campaign ID", "Amount spent (INR)", "Impressions"], [["2026-10-01", "One", "1.20211E+14", "10.00", "100"], ["2026-10-01", "Two", "1.20211E+14", "20.00", "200"]]),
+      validateOnly: true,
+    });
+    expect(result.summary.validRows).toBe(0);
+    expect(result.summary.issues.map((issue) => issue.code)).toContain("id_shortened");
+  });
+});

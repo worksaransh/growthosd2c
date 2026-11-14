@@ -12,6 +12,28 @@ export function isBlank(value: string | null | undefined): boolean {
   return value == null || value.trim() === "";
 }
 
+// Currencies a file might be in instead of rupees. A marker is a symbol or a three-letter code written next to the number.
+const FOREIGN_CODES = "usd|eur|gbp|aed|sgd|cad|aud|nzd|chf|jpy|cny|zar|sar|qar|myr|thb|hkd";
+const FOREIGN_SYMBOL: Record<string, string> = { $: "USD", "US$": "USD", "€": "EUR", "£": "GBP" };
+const FOREIGN_VALUE = new RegExp(`^(?:[-+(]?\\s*)?(US\\$|\\$|€|£|(${FOREIGN_CODES}))\\s*[\\d.,(]|[\\d.,)]\\s*(${FOREIGN_CODES})$`, "i");
+const FOREIGN_HEADER = new RegExp(`(?:[(\\[]\\s*(${FOREIGN_CODES})\\s*[)\\]])|(?:\\b(${FOREIGN_CODES})\\b)|(?:[(\\[]\\s*(US\\$|\\$|€|£)\\s*[)\\]])`, "i");
+
+/** The currency a cell's text names when it isn't rupees ("USD 50", "$50", "50 EUR"), else null. */
+export function foreignCurrencyOf(raw: string): string | null {
+  const match = FOREIGN_VALUE.exec(raw.trim().replace(/ /g, " "));
+  if (!match) return null;
+  const word = (match[2] ?? match[3] ?? match[1]).toUpperCase();
+  return FOREIGN_SYMBOL[word] ?? FOREIGN_SYMBOL[match[1]] ?? word;
+}
+
+/** The currency a column header names when it isn't rupees ("Amount spent (USD)", "Cost (EUR)"), else null. */
+export function foreignCurrencyOfHeader(header: string): string | null {
+  const match = FOREIGN_HEADER.exec(header);
+  if (!match) return null;
+  const word = (match[1] ?? match[2] ?? match[3]).toUpperCase();
+  return FOREIGN_SYMBOL[word] ?? word;
+}
+
 /** True when the text carries a currency marker (₹, Rs, INR, $, ...). */
 export function hasCurrencyMarker(raw: string): boolean {
   const text = raw.trim();

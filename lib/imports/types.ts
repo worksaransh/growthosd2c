@@ -30,6 +30,11 @@ export type FieldDef = {
   aliases: string[];
   /** Flag negative values as a warning (quantities, prices). */
   nonNegative?: boolean;
+  /**
+   * Money that can only be rupees: this app has no exchange rates, so a value that names another currency ("USD 50", "$50"), or a column whose
+   * header does ("Amount spent (USD)"), is rejected instead of being read as rupees and added to them.
+   */
+  rupeesOnly?: boolean;
 };
 
 export type ColumnProfile = {

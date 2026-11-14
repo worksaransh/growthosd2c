@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { inferColumns } from "../infer";
 import { suggestMapping } from "../mapping";
 import type { MappedRecord, NormalizeRow, ParsedDate } from "../types";
-import { GOOGLE_CAMPAIGNS, META_ADS, META_AD_SETS, META_CAMPAIGNS, buildAdDrafts, checkAdRecord, draftKey, matchIdentities } from "./ads";
+import { GOOGLE_CAMPAIGNS, META_ADS, META_AD_SETS, META_CAMPAIGNS, buildAdDrafts, checkAdRecord, draftKey, identityChanges, matchIdentities } from "./ads";
 
 const D = (date: string): ParsedDate => ({ date });
 const row = (rowNumber: number, record: MappedRecord): NormalizeRow => ({ rowNumber, record });
@@ -189,5 +189,53 @@ describe("matching a campaign named by id in one export and by name in another",
 
   it("finds nothing for a campaign that was never stored", () => {
     expect(matchIdentities([wanted("Autumn", "Autumn", false)], [stored("c1", "555", "Spring")]).size).toBe(0);
+  });
+});
+
+describe("identityChanges", () => {
+  const stored = [
+    { id: "c1", scope: "ch", key: "Spring", name: "Spring" }, // first stored by its name
+    { id: "c2", scope: "ch", key: "555", name: "Spring sale" }, // stored with its id
+  ];
+  const matchedFor = (items: { key: string; name: string; hasId: boolean }[]) => {
+    const wanted = items.map((item) => ({ ...item, scope: "ch" }));
+    return { wanted, matched: matchIdentities(wanted, stored) };
+  };
+
+  it("gives a row that was keyed by its name the id, and the latest name", () => {
+    const { wanted, matched } = matchedFor([{ key: "111", name: "Spring", hasId: true }]);
+    expect(identityChanges(wanted, stored, matched)).toEqual([{ id: "c1", key: "111", name: "Spring", before: { key: "Spring", name: "Spring" } }]);
+  });
+
+  it("keeps a renamed campaign as one row: same id, new name", () => {
+    const { wanted, matched } = matchedFor([{ key: "555", name: "Summer sale", hasId: true }]);
+    expect(identityChanges(wanted, stored, matched)).toEqual([{ id: "c2", key: "555", name: "Summer sale", before: { key: "555", name: "Spring sale" } }]);
+  });
+
+  it("changes nothing when nothing differs, or when the entry has no id", () => {
+    const same = matchedFor([{ key: "555", name: "Spring sale", hasId: true }]);
+    expect(identityChanges(same.wanted, stored, same.matched)).toEqual([]);
+    const nameOnly = matchedFor([{ key: "Spring", name: "Spring", hasId: false }]);
+    expect(identityChanges(nameOnly.wanted, stored, nameOnly.matched)).toEqual([]);
+  });
+
+  it("never gives an id to a row that already has a different one", () => {
+    const wanted = [{ key: "999", name: "Spring sale", hasId: true, scope: "ch" }];
+    expect(identityChanges(wanted, stored, matchIdentities(wanted, stored))).toEqual([]);
+  });
+});
+
+describe("checkAdRecord: ids that Excel has shortened", () => {
+  const record = (over: Record<string, string>) => ({ date: { date: "2026-10-01", instant: null }, ...over }) as never;
+
+  it("refuses a shortened campaign, ad set or ad id", () => {
+    for (const [field, value] of [["campaign_id", "1.20211E+14"], ["ad_set_id", "1.2E+17"], ["ad_id", "5e+16"]] as const) {
+      const issues = checkAdRecord(record({ [field]: value }));
+      expect(issues.map((issue) => [issue.code, issue.field]), field).toContainEqual(["id_shortened", field]);
+    }
+  });
+
+  it("accepts the real ids", () => {
+    expect(checkAdRecord(record({ campaign_id: "120211000000104" })).filter((issue) => issue.code === "id_shortened")).toEqual([]);
   });
 });

@@ -263,3 +263,37 @@ describe("ValidationRun: the same item on two lines of one order", () => {
     expect(validation.counts.duplicate).toBe(1);
   });
 });
+
+describe("ValidationRun: rupees-only money fields", () => {
+  const MONEY_DEF: ImportDefinition = {
+    source: "meta_ads",
+    reportType: "campaign_performance",
+    label: "Money (test)",
+    dateField: "day",
+    fields: [
+      { key: "day", label: "Day", type: "date", required: true, aliases: ["day"] },
+      { key: "spend", label: "Amount spent", type: "currency", required: true, rupeesOnly: true, aliases: ["amount spent", "amount spent inr", "amount spent usd"] },
+      { key: "other", label: "Other", type: "currency", aliases: ["other"] },
+    ],
+  };
+  const make = (header: string) =>
+    new ValidationRun({ def: MONEY_DEF, headers: ["Day", header, "Other"], columnMap: { day: "Day", spend: header, other: "Other" }, options: { dateOrders: { day: "YMD" } }, timeZone: "Asia/Kolkata" });
+
+  it("rejects every value of a column whose header names another currency", () => {
+    const run = make("Amount spent (USD)");
+    const verdict = run.process(2, ["2026-10-01", "50", ""]);
+    expect(verdict?.status).toBe("invalid");
+    expect(verdict?.reason).toMatch(/Amount spent is in USD/);
+    expect(run.tally.toArray().map((issue) => issue.code)).toContain("currency");
+  });
+
+  it("rejects a value that names another currency", () => {
+    for (const value of ["USD 50", "$50", "€40", "50 GBP"]) expect(make("Amount spent").process(2, ["2026-10-01", value, ""])?.status, value).toBe("invalid");
+  });
+
+  it("takes rupees and plain numbers, and doesn't police other fields", () => {
+    const run = make("Amount spent (INR)");
+    expect(run.process(2, ["2026-10-01", "₹ 1,200.50", ""])?.status).toBe("valid");
+    expect(run.process(3, ["2026-10-02", "99", "$5"])?.status).toBe("valid");
+  });
+});

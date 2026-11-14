@@ -11,7 +11,7 @@ import type {
   RowIssue,
   SummaryIssue,
 } from "./types";
-import { isBlank, parseBoolean, parseNumber, parsePercent } from "./values";
+import { foreignCurrencyOf, foreignCurrencyOfHeader, isBlank, parseBoolean, parseNumber, parsePercent } from "./values";
 
 // Exports end with a totals row ("Total", "Results from 12 campaigns"). It is not data, and
 // importing it would double every figure, so it is skipped and reported.
@@ -87,6 +87,8 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
       field,
       column: header != null ? (columnIndex.get(header) ?? -1) : -1,
       order: ctx.options.dateOrders[field.key],
+      // A rupees-only column whose own header names another currency: every value in it is in that currency.
+      headerCurrency: field.rupeesOnly && header != null ? foreignCurrencyOfHeader(header) : null,
     };
   });
 
@@ -103,13 +105,19 @@ export function compileValidator(ctx: ValidationContext): (cells: string[]) => R
     }
 
     const record: MappedRecord = {};
-    for (const { field, column, order } of bound) {
+    for (const { field, column, order, headerCurrency } of bound) {
       const raw = column >= 0 ? (cells[column] ?? "") : "";
       if (isBlank(raw)) {
         record[field.key] = null;
         if (field.required) {
           issues.push({ code: "required_missing", severity: "error", field: field.key, message: `${field.label} is required` });
         }
+        continue;
+      }
+      const foreign = field.rupeesOnly ? (headerCurrency ?? foreignCurrencyOf(raw)) : null;
+      if (foreign) {
+        record[field.key] = null;
+        issues.push({ code: "currency", severity: "error", field: field.key, message: `${field.label} is in ${foreign}. Only INR is supported: nothing here converts currencies.`, value: raw.trim().slice(0, 80) });
         continue;
       }
       const parsed = parseField(field, raw, order, ctx.timeZone);

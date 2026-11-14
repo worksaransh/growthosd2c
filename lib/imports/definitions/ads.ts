@@ -53,6 +53,7 @@ export function adFields(source: AdSource, level: AdLevel): FieldDef[] {
       type: "currency",
       required: true,
       nonNegative: true,
+      rupeesOnly: true,
       aliases: meta ? ["amount spent inr", "amount spent", "spend", "cost"] : ["cost", "spend", "amount spent"],
     },
     { key: "impressions", label: "Impressions", type: "integer", nonNegative: true, aliases: ["impressions", "impr"] },
@@ -73,6 +74,7 @@ export function adFields(source: AdSource, level: AdLevel): FieldDef[] {
       label: "Conversion value",
       type: "currency",
       nonNegative: true,
+      rupeesOnly: true,
       aliases: meta
         ? ["purchases conversion value", "website purchases conversion value", "purchase conversion value", "purchases value"]
         : ["conv value", "conversion value", "conversions value"],
@@ -131,8 +133,23 @@ export function checkAdRecord(record: MappedRecord): RowIssue[] {
   if (currency && currency !== "INR") {
     issues.push({ code: "currency", severity: "error", field: "currency", message: `This row is in ${currency}. Only INR is supported.`, value: currency });
   }
+  for (const [key, label] of [["campaign_id", "campaign ID"], ["ad_set_id", "ad set ID"], ["ad_id", "ad ID"]] as const) {
+    const id = text(record, key);
+    if (id && SHORTENED_NUMBER.test(id)) {
+      issues.push({
+        code: "id_shortened",
+        severity: "error",
+        field: key,
+        message: `"${id}" is a number Excel has shortened, so the real ${label} is lost (two campaigns could read the same). Download the report again and open it as a CSV, or format the column as text first.`,
+        value: id,
+      });
+    }
+  }
   return issues;
 }
+
+/** Platform ids are 15 to 18 digits long: Excel turns them into 1.20211E+14 when a CSV is opened and saved. */
+const SHORTENED_NUMBER = /^\d+(?:\.\d+)?e[+-]?\d+$/i;
 
 // ── Reading rows ───────────────────────────────────────────────────────────────────────────────
 
@@ -263,6 +280,27 @@ export function matchIdentities(wanted: readonly Wanted[], stored: readonly Stor
   return matched;
 }
 
+export type IdentityChange = { id: string; key: string; name: string; before: { key: string; name: string } };
+
+/**
+ * What to change on the stored rows that a file's entries were matched to, so a campaign (ad set, ad) that was renamed, or first stored by its name
+ * and now has an id, stays ONE row instead of becoming a second one that counts its days twice. An entry with an id takes its id onto a row that was
+ * keyed by its name, and brings the row's name up to the latest one. An entry without an id never changes anything (it has nothing to add).
+ */
+export function identityChanges(wanted: readonly Wanted[], stored: readonly StoredIdentity[], matched: ReadonlyMap<string, string>): IdentityChange[] {
+  const byId = new Map(stored.map((row) => [row.id, row]));
+  const changes = new Map<string, IdentityChange>();
+  for (const item of wanted) {
+    if (!item.hasId) continue;
+    const row = byId.get(matched.get(`${item.scope}\u0001${item.key}`) ?? "");
+    if (!row || changes.has(row.id)) continue;
+    const key = row.key === row.name ? item.key : row.key; // only a row that was keyed by its name takes an id
+    const name = item.name;
+    if (key !== row.key || name !== row.name) changes.set(row.id, { id: row.id, key, name, before: { key: row.key, name: row.name } });
+  }
+  return [...changes.values()];
+}
+
 export async function loadAds(ctx: NormalizeContext, rows: NormalizeRow[], target: { channel: AdChannel; level: AdLevel }): Promise<NormalizeResult> {
   const { tx, businessId, importId, strategy } = ctx;
   const { level } = target;
@@ -296,6 +334,14 @@ export async function loadAds(ctx: NormalizeContext, rows: NormalizeRow[], targe
     const id = matchedCampaigns.get(adSetKey(channelId, key));
     if (id) campaigns.set(key, id);
   }
+  for (const change of identityChanges(
+    [...campaignWanted.values()].map((item) => ({ ...item, scope: channelId })),
+    storedCampaigns.map((row) => ({ id: row.id, scope: channelId, key: row.externalCampaignId, name: row.name })),
+    matchedCampaigns,
+  )) {
+    await ledger.updated("campaign", [{ id: change.id, before: snapshot({ externalCampaignId: change.before.key, name: change.before.name }) }]);
+    await tx.campaign.update({ where: { id: change.id }, data: { externalCampaignId: change.key, name: change.name } });
+  }
   const newCampaigns = [...campaignWanted].filter(([key]) => !campaigns.has(key));
   if (newCampaigns.length > 0) {
     const created = await tx.campaign.createManyAndReturn({
@@ -322,8 +368,13 @@ export async function loadAds(ctx: NormalizeContext, rows: NormalizeRow[], targe
         },
         select: { id: true, campaignId: true, externalAdSetId: true, name: true },
       });
-      const matched = matchIdentities(group, found.map((row) => ({ id: row.id, scope: row.campaignId, key: row.externalAdSetId, name: row.name })));
+      const storedSets = found.map((row) => ({ id: row.id, scope: row.campaignId, key: row.externalAdSetId, name: row.name }));
+      const matched = matchIdentities(group, storedSets);
       for (const [slot, id] of matched) adSets.set(slot, id);
+      for (const change of identityChanges(group, storedSets, matched)) {
+        await ledger.updated("adSet", [{ id: change.id, before: snapshot({ externalAdSetId: change.before.key, name: change.before.name }) }]);
+        await tx.adSet.update({ where: { id: change.id }, data: { externalAdSetId: change.key, name: change.name } });
+      }
     }
     const missing = [...wanted].filter(([slot]) => !adSets.has(slot)).map(([, item]) => item);
     if (missing.length > 0) {
@@ -351,8 +402,13 @@ export async function loadAds(ctx: NormalizeContext, rows: NormalizeRow[], targe
         },
         select: { id: true, adSetId: true, externalAdId: true, name: true },
       });
-      const matched = matchIdentities(group, found.map((row) => ({ id: row.id, scope: row.adSetId, key: row.externalAdId, name: row.name })));
+      const storedAds = found.map((row) => ({ id: row.id, scope: row.adSetId, key: row.externalAdId, name: row.name }));
+      const matched = matchIdentities(group, storedAds);
       for (const [slot, id] of matched) ads.set(slot, id);
+      for (const change of identityChanges(group, storedAds, matched)) {
+        await ledger.updated("ad", [{ id: change.id, before: snapshot({ externalAdId: change.before.key, name: change.before.name }) }]);
+        await tx.ad.update({ where: { id: change.id }, data: { externalAdId: change.key, name: change.name } });
+      }
     }
     const missing = [...wanted].filter(([slot]) => !ads.has(slot)).map(([, item]) => item);
     if (missing.length > 0) {
@@ -452,6 +508,33 @@ export async function rollbackAds({ tx, importId }: { tx: Prisma.TransactionClie
   for (const ids of chunk(metrics.filter((entry) => entry.action === "created").map((entry) => entry.entityId))) {
     await tx.adMetric.deleteMany({ where: { id: { in: ids } } });
   }
+
+  // Campaigns, ad sets and ads whose name (or id) this import changed go back to how they were. An id goes back only if nothing else holds it now.
+  const restore = async (entity: "campaign" | "adSet" | "ad") => {
+    for (const effect of (await effectsOf(tx, importId, entity)).filter((entry) => entry.action === "updated")) {
+      const before = effect.before as Record<string, string> | null;
+      if (!before) continue;
+      if (entity === "campaign") {
+        const row = await tx.campaign.findUnique({ where: { id: effect.entityId }, select: { channelId: true } });
+        if (!row) continue;
+        const taken = await tx.campaign.findFirst({ where: { channelId: row.channelId, externalCampaignId: before.externalCampaignId, id: { not: effect.entityId } }, select: { id: true } });
+        await tx.campaign.update({ where: { id: effect.entityId }, data: { name: before.name, ...(taken ? {} : { externalCampaignId: before.externalCampaignId }) } });
+      } else if (entity === "adSet") {
+        const row = await tx.adSet.findUnique({ where: { id: effect.entityId }, select: { campaignId: true } });
+        if (!row) continue;
+        const taken = await tx.adSet.findFirst({ where: { campaignId: row.campaignId, externalAdSetId: before.externalAdSetId, id: { not: effect.entityId } }, select: { id: true } });
+        await tx.adSet.update({ where: { id: effect.entityId }, data: { name: before.name, ...(taken ? {} : { externalAdSetId: before.externalAdSetId }) } });
+      } else {
+        const row = await tx.ad.findUnique({ where: { id: effect.entityId }, select: { adSetId: true } });
+        if (!row) continue;
+        const taken = await tx.ad.findFirst({ where: { adSetId: row.adSetId, externalAdId: before.externalAdId, id: { not: effect.entityId } }, select: { id: true } });
+        await tx.ad.update({ where: { id: effect.entityId }, data: { name: before.name, ...(taken ? {} : { externalAdId: before.externalAdId }) } });
+      }
+    }
+  };
+  await restore("ad");
+  await restore("adSet");
+  await restore("campaign");
 
   const created = async (entity: "ad" | "adSet" | "campaign" | "marketingChannel") => (await effectsOf(tx, importId, entity)).filter((entry) => entry.action === "created").map((entry) => entry.entityId);
   for (const ids of chunk(await created("ad"))) await tx.ad.deleteMany({ where: { id: { in: ids }, adMetrics: { none: {} } } });

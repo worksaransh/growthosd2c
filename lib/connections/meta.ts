@@ -70,6 +70,9 @@ export function createMetaConnector(http: Http = realHttp): Connector {
     async verify(keys, account, { allowLocal }): Promise<VerifyResult> {
       try {
         const body = (await get(`${base(account, allowLocal)}/${META_API_VERSION}/act_${account}?fields=name,currency,account_status`, keys.accessToken, keys)) as { name?: string; currency?: string };
+        if (body.currency && body.currency.toUpperCase() !== "INR") {
+          return { ok: false, error: `This ad account is billed in ${body.currency.toUpperCase()}. The app only handles rupees (nothing converts currencies), so its spend can't be read without mixing currencies.` };
+        }
         return { ok: true, detail: `Connected to the ad account ${body.name ?? account}${body.currency ? ` (${body.currency})` : ""}.` };
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : "Meta couldn't be reached." };
@@ -89,6 +92,8 @@ export function createMetaConnector(http: Http = realHttp): Connector {
         url = body.paging?.next;
       }
       if (url) throw new ConnectorError("Meta returned more pages of results than one sync reads. Import the older days from a file, then sync again.");
+      const foreign = rows.find((row) => row.account_currency && row.account_currency.toUpperCase() !== "INR");
+      if (foreign) throw new ConnectorError(`Meta reports this account's spend in ${foreign.account_currency}. The app only handles rupees, so nothing was imported.`, true);
       const csv = campaignsCsv(rows);
       return [{ report: "campaigns", source: "meta_ads", reportType: "campaign_performance", label: "campaigns by day", csv: csv.csv, rows: csv.rows, cursor: until }];
     },
