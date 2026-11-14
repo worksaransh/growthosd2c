@@ -1,4 +1,5 @@
 import { formatDay } from "@/features/imports/format";
+import { maxOf, minOf } from "./extent";
 
 export type Point = { x: string; y: number };
 
@@ -32,7 +33,7 @@ export function LineChart({ label, points, compare, format, height = 220 }: Prop
   if (points.length === 0) return null;
   const innerW = WIDTH - PAD.left - PAD.right;
   const innerH = height - PAD.top - PAD.bottom;
-  const max = niceMax(Math.max(...points.map((p) => p.y), ...(compare ?? []).map((p) => p.y)));
+  const max = niceMax(maxOf([...points.map((p) => p.y), ...(compare ?? []).map((p) => p.y)], 0));
   const x = (index: number, count: number) => PAD.left + (count <= 1 ? innerW / 2 : (index / (count - 1)) * innerW);
   const y = (value: number) => PAD.top + innerH - (Math.max(0, value) / max) * innerH;
 
@@ -47,7 +48,7 @@ export function LineChart({ label, points, compare, format, height = 220 }: Prop
       <svg
         viewBox={`0 0 ${WIDTH} ${height}`}
         role="img"
-        aria-label={`${label}: ${points.length} days, from ${format(Math.min(...points.map((p) => p.y)))} to ${format(Math.max(...points.map((p) => p.y)))}, ${format(total)} in all`}
+        aria-label={`${label}: ${points.length} days, from ${format(minOf(points.map((p) => p.y), 0))} to ${format(maxOf(points.map((p) => p.y), 0))}, ${format(total)} in all`}
         className="h-auto w-full"
       >
         {ticks.map((tick) => (

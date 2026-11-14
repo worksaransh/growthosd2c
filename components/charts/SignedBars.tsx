@@ -1,4 +1,5 @@
 import { formatDay } from "@/features/imports/format";
+import { maxOf, minOf } from "./extent";
 
 export type SignedPoint = { x: string; y: number };
 
@@ -31,7 +32,7 @@ export function SignedBars({ label, points, format, height = 220 }: Props) {
   if (points.length === 0) return null;
   const innerW = WIDTH - PAD.left - PAD.right;
   const innerH = height - PAD.top - PAD.bottom;
-  const top = niceBound(Math.max(...points.map((p) => p.y), 0));
+  const top = niceBound(maxOf(points.map((p) => p.y), 0));
   const bottom = Math.min(...points.map((p) => p.y), 0) < 0 ? niceBound(-Math.min(...points.map((p) => p.y))) : 0;
   const span = top + bottom;
   const y = (value: number) => PAD.top + ((top - value) / span) * innerH;
@@ -46,7 +47,7 @@ export function SignedBars({ label, points, format, height = 220 }: Props) {
       <svg
         viewBox={`0 0 ${WIDTH} ${height}`}
         role="img"
-        aria-label={`${label}: ${points.length} days, ${format(total)} in all, from ${format(Math.min(...points.map((p) => p.y)))} to ${format(Math.max(...points.map((p) => p.y)))} a day`}
+        aria-label={`${label}: ${points.length} days, ${format(total)} in all, from ${format(minOf(points.map((p) => p.y), 0))} to ${format(maxOf(points.map((p) => p.y), 0))} a day`}
         className="h-auto w-full"
       >
         {ticks.map((tick) => (

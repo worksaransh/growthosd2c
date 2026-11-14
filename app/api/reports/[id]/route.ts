@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { hasAccess } from "@/lib/access/permissions";
 import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
-import { parseFilters, resolveFilters, todayInTimezone } from "@/lib/date-range";
+import { filtersProblem, parseFilters, resolveFilters, todayInTimezone } from "@/lib/date-range";
 import { db } from "@/lib/db";
 import { buildExportContext } from "@/lib/export/context";
 import { documentToXlsx } from "@/lib/export/xlsx";
@@ -32,6 +32,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/reports/
     if (format !== "xlsx") throw new ImportError(400, "A report is an Excel workbook with several sheets. For a CSV, download one of its sheets from the Export menu of its screen.");
 
     const business = await getBusiness(user.businessId);
+    const problem = filtersProblem(Object.fromEntries(request.nextUrl.searchParams));
+    if (problem) throw new ImportError(400, problem);
     const filters = parseFilters(Object.fromEntries(request.nextUrl.searchParams));
     const { range } = resolveFilters(filters, todayInTimezone(business.timezone), business.financialYearStart);
 

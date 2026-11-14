@@ -17,7 +17,7 @@ import { COMPARE_LABELS, comparedWith } from "@/lib/date-range";
 import { formatInr, formatInteger, formatPercent } from "@/lib/format";
 import { SALES_DEFINITIONS } from "@/lib/metrics/definitions";
 import { ratio } from "@/lib/metrics/formulas";
-import { salesByDay, salesByPayment, salesByProduct, salesByState } from "@/lib/metrics/sales";
+import { productTotals, salesByDay, salesByPayment, salesByProduct, salesByState } from "@/lib/metrics/sales";
 import { findModule } from "@/lib/nav";
 
 const PAYMENT_LABEL: Record<string, string> = { cod: "Cash on delivery", prepaid: "Paid online", unknown: "Not stated" };
@@ -57,12 +57,13 @@ export default async function RevenuePage(props: PageProps<"/revenue">) {
     );
   }
 
-  const [daily, previousDaily, payment, states, products] = await Promise.all([
+  const [daily, previousDaily, payment, states, products, productSum] = await Promise.all([
     salesByDay(user.businessId, current, scope.range, timeZone),
     salesByDay(user.businessId, previous, scope.compare, timeZone),
     salesByPayment(user.businessId, current),
     salesByState(user.businessId, current, 8),
     salesByProduct(user.businessId, current, 8),
+    productTotals(user.businessId, current),
   ]);
 
   const { current: c, tiles } = sales;
@@ -133,13 +134,13 @@ export default async function RevenuePage(props: PageProps<"/revenue">) {
                 <h2 id="state-title" className="mb-3 text-sm font-semibold">
                   Top states
                 </h2>
-                <BarList label="Net revenue by state" bars={states.map((slice) => ({ label: slice.key, value: slice.netRevenue, detail: `${formatInteger(slice.orders)} orders` }))} format={formatInr} />
+                <BarList label="Net revenue by state" bars={states.map((slice) => ({ label: slice.key, value: slice.netRevenue, detail: `${formatInteger(slice.orders)} orders` }))} format={formatInr} total={c.netRevenue} />
               </section>
               <section aria-labelledby="product-title" className="rounded-lg border border-line bg-surface p-4">
                 <h2 id="product-title" className="mb-3 text-sm font-semibold">
                   Top products
                 </h2>
-                <BarList label="Value by product" bars={products.map((product) => ({ label: product.title ?? product.key, value: product.netOfDiscounts, detail: `${formatInteger(product.units)} units · ${product.sku ?? "no SKU"}` }))} format={formatInr} />
+                <BarList label="Value by product" bars={products.map((product) => ({ label: product.title ?? product.key, value: product.netOfDiscounts, detail: `${formatInteger(product.units)} units · ${product.sku ?? "no SKU"}` }))} format={formatInr} total={productSum.netOfDiscounts} />
               </section>
             </div>
           </>

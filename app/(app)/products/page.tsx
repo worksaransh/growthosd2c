@@ -12,7 +12,7 @@ import { loadSales } from "@/lib/dashboard/sales-data";
 import { comparedWith } from "@/lib/date-range";
 import { formatInr, formatInteger } from "@/lib/format";
 import { PRODUCT_DEFINITIONS } from "@/lib/metrics/definitions";
-import { salesByProduct } from "@/lib/metrics/sales";
+import { productTotals, salesByProduct } from "@/lib/metrics/sales";
 import { findModule } from "@/lib/nav";
 
 export default async function ProductsPage(props: PageProps<"/products">) {
@@ -33,7 +33,9 @@ export default async function ProductsPage(props: PageProps<"/products">) {
   }
 
   const products = sales.covered === "none" ? [] : await salesByProduct(user.businessId, current, 1000);
-  const totalValue = products.reduce((sum, product) => sum + product.netOfDiscounts, 0);
+  // The whole, worked out in the database: with more than a thousand products the list above is cut off and its sum would be short.
+  const whole = sales.covered === "none" ? { netOfDiscounts: 0, units: 0 } : await productTotals(user.businessId, current);
+  const listedValue = products.reduce((sum, product) => sum + product.netOfDiscounts, 0);
 
   return (
     <>
@@ -49,7 +51,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
                 <h2 id="value-title" className="mb-3 text-sm font-semibold">
                   Top products by value
                 </h2>
-                <BarList label="Net-of-discount value by product" bars={products.slice(0, 8).map((product) => ({ label: product.title ?? product.key, value: product.netOfDiscounts, detail: product.sku ?? "no SKU" }))} format={formatInr} />
+                <BarList label="Net-of-discount value by product" bars={products.slice(0, 8).map((product) => ({ label: product.title ?? product.key, value: product.netOfDiscounts, detail: product.sku ?? "no SKU" }))} format={formatInr} total={whole.netOfDiscounts} />
               </section>
               <section aria-labelledby="units-title" className="rounded-lg border border-line bg-surface p-4">
                 <h2 id="units-title" className="mb-3 text-sm font-semibold">
@@ -59,6 +61,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
                   label="Units by product"
                   bars={[...products].sort((a, b) => b.units - a.units).slice(0, 8).map((product) => ({ label: product.title ?? product.key, value: product.units, detail: product.sku ?? "no SKU" }))}
                   format={formatInteger}
+                  total={whole.units}
                 />
               </section>
             </div>
@@ -79,7 +82,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
                     <td className="px-3 py-2 text-right tabular-nums">{formatInteger(products.reduce((sum, product) => sum + product.units, 0))}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatInr(products.reduce((sum, product) => sum + product.gross, 0))}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{formatInr(products.reduce((sum, product) => sum + product.discounts, 0))}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatInr(totalValue)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatInr(listedValue)}</td>
                   </tr>
                 }
                 columns={[

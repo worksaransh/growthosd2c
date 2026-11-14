@@ -8,7 +8,7 @@ import { createTenant, importFile, rollback, type Tenant } from "@/tests/db/harn
 import { aov, cancellationRate, codShare, repeatRate, upt } from "./formulas";
 import { periodCoverage } from "./kpis";
 import { windowOf } from "./period";
-import { customerSummary, orderCoverage, orderList, ordersByStatus, salesByDay, salesByPayment, salesByProduct, salesByState, salesSummary } from "./sales";
+import { customerSummary, orderCoverage, orderList, ordersByStatus, salesByDay, salesByPayment, productTotals, salesByProduct, salesByState, salesSummary } from "./sales";
 
 const TZ = "Asia/Kolkata";
 const { orders } = generateOrders();
@@ -89,6 +89,15 @@ describe("sales metrics, against the database", () => {
       });
       const gross = netOrders.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.unitPrice * l.quantity, 0), 0);
       expect(products.reduce((n, p) => n + p.gross, 0)).toBeCloseTo(gross, 1);
+    });
+
+    it("works out what ALL the products add up to, so a top-N list can show real shares", async () => {
+      const everything = await salesByProduct(tenant.businessId, w, 100000);
+      const totals = await productTotals(tenant.businessId, w);
+      expect(totals.units).toBe(everything.reduce((n, p) => n + p.units, 0));
+      expect(totals.netOfDiscounts).toBeCloseTo(everything.reduce((n, p) => n + p.netOfDiscounts, 0), 1);
+      const top3 = (await salesByProduct(tenant.businessId, w, 3)).reduce((n, p) => n + p.netOfDiscounts, 0);
+      if (everything.length > 3) expect(top3).toBeLessThan(totals.netOfDiscounts); // the top three are not the whole
     });
 
     it("counts the right buyers, new and returning", async () => {

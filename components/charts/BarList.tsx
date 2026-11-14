@@ -1,3 +1,5 @@
+import { maxOf, shareOf } from "./extent";
+
 export type Bar = { label: string; value: number; detail?: string };
 
 /**
@@ -10,6 +12,7 @@ export function BarList({
   format,
   showShare = true,
   max: fixedMax,
+  total: whole,
 }: {
   label: string;
   bars: Bar[];
@@ -18,15 +21,20 @@ export function BarList({
   showShare?: boolean;
   /** What a full bar stands for (1 for a rate); by default the biggest row. */
   max?: number;
+  /**
+   * What the shares are shares of. A list that shows only the top few (top 8 states, top 8 products) must pass the real total of ALL of them here:
+   * without it the shown rows are taken as the whole and add up to 100%, which they don't.
+   */
+  total?: number;
 }) {
-  const total = bars.reduce((sum, bar) => sum + Math.max(0, bar.value), 0);
-  const max = fixedMax ?? Math.max(...bars.map((bar) => bar.value), 0);
+  const max = fixedMax ?? maxOf(bars.map((bar) => bar.value), 0);
+  const values = bars.map((bar) => bar.value);
   if (bars.length === 0) return <p className="text-sm text-muted">Nothing in this period.</p>;
 
   return (
     <ul aria-label={label} className="flex flex-col gap-2.5">
       {bars.map((bar) => {
-        const share = total > 0 ? bar.value / total : 0;
+        const share = shareOf(bar.value, values, whole);
         return (
           <li key={bar.label} className="text-sm">
             <div className="flex items-baseline justify-between gap-3">

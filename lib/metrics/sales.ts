@@ -178,6 +178,15 @@ export async function salesByProduct(businessId: string, w: Window, limit = 20):
   }));
 }
 
+/** What ALL the products add up to in the period (orders that stood), so a "top 8" list can show each row's share of the real total, not of the eight. */
+export async function productTotals(businessId: string, w: Window): Promise<{ netOfDiscounts: number; units: number }> {
+  const [row] = await db.$queryRaw<{ gross: number | null; discounts: number | null; units: number | null }[]>(Prisma.sql`
+    WITH ${ORDERS(businessId, w)}
+    SELECT SUM(oi.unit_price * oi.quantity)::float8 AS gross, SUM(oi.discount_amount)::float8 AS discounts, SUM(oi.quantity)::float8 AS units
+    FROM order_items oi JOIN o ON o.id = oi.order_id WHERE o.cancelled_at IS NULL`);
+  return { netOfDiscounts: money(f(row?.gross) - f(row?.discounts)), units: f(row?.units) };
+}
+
 export type CustomerSummary = {
   customers: number;
   newCustomers: number;

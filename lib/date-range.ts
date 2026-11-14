@@ -227,9 +227,32 @@ function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+/**
+ * The longest custom range, or comparison range, a screen, export or report will work on: five years. Every tile, chart and download reads every
+ * order, parcel and payment in the range, so an unbounded range (the date box takes any year from 0100 to 9999) lets one URL make the database
+ * scan years of rows and the browser draw millions of points. Nothing the business asks of this app needs more.
+ */
+export const MAX_RANGE_DAYS = 1830;
+
 function parseCustomRange(from: string | undefined, to: string | undefined): DateRange | null {
   if (!from || !to || !isIsoDate(from) || !isIsoDate(to) || from > to) return null;
+  if (rangeLength({ from, to }) > MAX_RANGE_DAYS) return null;
   return { from, to };
+}
+
+/**
+ * What is wrong with the date filters in these URL params, in words, or null when they are fine. `parseFilters` falls back to the default
+ * for a range it can't use; this says why, so a screen can tell the person and a download can refuse instead of quietly giving another period.
+ */
+export function filtersProblem(params: SearchParams): string | null {
+  const check = (label: string, kind: string | undefined, from: string | undefined, to: string | undefined): string | null => {
+    if (kind !== "custom") return null;
+    if (!from || !to || !isIsoDate(from) || !isIsoDate(to)) return `The ${label} dates aren't valid dates.`;
+    if (from > to) return `The ${label} starts after it ends.`;
+    if (rangeLength({ from, to }) > MAX_RANGE_DAYS) return `The ${label} is longer than five years (${MAX_RANGE_DAYS.toLocaleString("en-IN")} days), which is the most that can be worked out at once. Pick a shorter one.`;
+    return null;
+  };
+  return check("date range", first(params.range), first(params.from), first(params.to)) ?? check("comparison range", first(params.compare), first(params.cfrom), first(params.cto));
 }
 
 /** Parses URL search params into filters. Anything missing or invalid falls back to defaults. */

@@ -12,8 +12,11 @@ import {
   RANGE_PRESETS,
   filtersToSearchParams,
   formatRange,
+  filtersProblem,
   isIsoDate,
+  MAX_RANGE_DAYS,
   parseFilters,
+  rangeLength,
   resolveCompare,
   resolveFilters,
   resolveRange,
@@ -39,7 +42,8 @@ function CheckSlot({ selected }: { selected: boolean }) {
 function CustomRangeForm({ initial, onApply }: { initial: DateRange; onApply: (range: DateRange) => void }) {
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
-  const valid = isIsoDate(from) && isIsoDate(to) && from <= to;
+  const valid = isIsoDate(from) && isIsoDate(to) && from <= to && rangeLength({ from, to }) <= MAX_RANGE_DAYS;
+  const tooLong = isIsoDate(from) && isIsoDate(to) && from <= to && rangeLength({ from, to }) > MAX_RANGE_DAYS;
   const input = "h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm";
 
   return (
@@ -48,6 +52,11 @@ function CustomRangeForm({ initial, onApply }: { initial: DateRange; onApply: (r
         <input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={input} />
         <input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={input} />
       </div>
+      {tooLong && (
+        <p role="alert" className="text-xs text-ink">
+          That is longer than five years. Pick a shorter range.
+        </p>
+      )}
       <button
         type="button"
         disabled={!valid}
@@ -175,6 +184,7 @@ export function FilterBar({ timezone, fyStartMonth }: Scope) {
   if (hidesFilters(findModule(pathname))) return null;
 
   const filters = parseFilters(Object.fromEntries(searchParams.entries()));
+  const problem = filtersProblem(Object.fromEntries(searchParams.entries()));
   const scope: Scope = { timezone, fyStartMonth };
 
   function apply(next: Filters) {
@@ -217,6 +227,11 @@ export function FilterBar({ timezone, fyStartMonth }: Scope) {
       >
         {(close) => <ComparePanel filters={filters} scope={scope} onChange={apply} close={close} />}
       </Popover>
+      {problem && (
+        <p role="alert" className="basis-full text-xs text-ink">
+          {problem} The default range is shown instead.
+        </p>
+      )}
     </div>
   );
 }

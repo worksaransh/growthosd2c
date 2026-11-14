@@ -4,6 +4,7 @@ import {
   addDays,
   addMonths,
   comparedWith,
+  filtersProblem,
   filtersToSearchParams,
   formatRange,
   parseFilters,
@@ -214,5 +215,35 @@ describe("comparedWith", () => {
   });
   it("gives the dates when the comparison was picked by hand", () => {
     expect(comparedWith("custom", sep)).toBe("1–30 Sep 2026");
+  });
+});
+
+describe("the longest range that is accepted", () => {
+  const days = (from: string, to: string) => ({ range: "custom", from, to });
+
+  it("accepts a range of up to 1,830 days and falls back to the default for a longer one", () => {
+    const ok = parseFilters(days("2021-11-14", "2026-11-12")); // 1,825 days
+    expect(ok.range).toEqual({ preset: "custom", range: { from: "2021-11-14", to: "2026-11-12" } });
+    const edge = parseFilters(days("2021-11-14", "2026-11-17")); // exactly 1,830 days
+    expect(edge.range.preset).toBe("custom");
+    expect(parseFilters(days("2021-11-14", "2026-11-18")).range).toEqual(DEFAULT_FILTERS.range); // 1,831
+    expect(parseFilters(days("0100-01-01", "9999-12-31")).range).toEqual(DEFAULT_FILTERS.range);
+  });
+
+  it("holds for the comparison range too", () => {
+    const filters = parseFilters({ compare: "custom", cfrom: "2000-01-01", cto: "2026-01-01" });
+    expect(filters.compare).toEqual(DEFAULT_FILTERS.compare);
+    expect(parseFilters({ compare: "custom", cfrom: "2026-01-01", cto: "2026-03-01" }).compare.preset).toBe("custom");
+  });
+
+  it("says why a range can't be used, so a screen can tell the person and a download can refuse", () => {
+    expect(filtersProblem(days("2026-01-01", "2026-03-01"))).toBeNull();
+    expect(filtersProblem({})).toBeNull();
+    expect(filtersProblem({ range: "last_7_days" })).toBeNull();
+    expect(filtersProblem(days("2000-01-01", "2026-01-01"))).toMatch(/date range is longer than five years/);
+    expect(filtersProblem(days("2026-03-01", "2026-01-01"))).toMatch(/starts after it ends/);
+    expect(filtersProblem(days("nope", "2026-01-01"))).toMatch(/aren't valid dates/);
+    expect(filtersProblem({ compare: "custom", cfrom: "1990-01-01", cto: "2026-01-01" })).toMatch(/comparison range is longer than five years/);
+    expect(filtersProblem({ range: "custom", from: "2026-03-01", to: "2026-01-01", compare: "custom", cfrom: "1990-01-01", cto: "2026-01-01" })).toMatch(/date range starts after it ends/);
   });
 });
