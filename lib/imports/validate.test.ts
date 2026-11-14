@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAMPAIGN_DEF, ORDERS_DEF } from "@/tests/fixtures/definitions";
+import type { ImportDefinition } from "./types";
 import { ValidationRun, compileValidator, duplicateKey, looksLikeSummaryRow, IssueTally } from "./validate";
 
 const HEADERS = ["Name", "Created at", "Lineitem quantity", "Lineitem price", "Lineitem sku", "Paid"];
@@ -222,5 +223,43 @@ describe("ValidationRun", () => {
     expect(validation.process(3, ["2026-09-02", "Summer", "-5"])?.status).toBe("valid"); // negative spend is only a warning
     expect(validation.counts.warning).toBe(1);
     expect(validation.dateRange()).toEqual({ from: "2026-09-01", to: "2026-09-02" });
+  });
+});
+
+describe("ValidationRun: the same item on two lines of one order", () => {
+  // Shopify's export repeats the order name on every line and has no row key: two lines can be identical in every cell.
+  const LINES_DEF: ImportDefinition = { ...ORDERS_DEF, rowKey: undefined, groupKey: ["order_id"], repeatsAreLines: true };
+  const run = (def: ImportDefinition, rows: string[][]) => {
+    const validation = new ValidationRun({ ...ctx, def });
+    const verdicts = rows.map((cells, i) => validation.process(i + 2, cells));
+    return { validation, statuses: verdicts.map((v) => v?.status) };
+  };
+  const line = (order: string, sku: string) => [order, "2026-09-01 14:23:45 +0530", "1", "829", sku, "true"];
+
+  it("keeps both lines when the same item is on two lines of one order", () => {
+    const { validation, statuses } = run(LINES_DEF, [line("#1", "JOT"), line("#1", "JOT"), line("#2", "PEN")]);
+    expect(statuses).toEqual(["valid", "valid", "valid"]);
+    expect(validation.counts.duplicate).toBe(0);
+  });
+
+  it("keeps three identical lines as three", () => {
+    expect(run(LINES_DEF, [line("#1", "JOT"), line("#1", "JOT"), line("#1", "JOT")]).statuses).toEqual(["valid", "valid", "valid"]);
+  });
+
+  it("still calls an order block that comes back later in the file a duplicate, line for line", () => {
+    const { validation, statuses } = run(LINES_DEF, [line("#1", "JOT"), line("#1", "JOT"), line("#2", "PEN"), line("#1", "JOT"), line("#1", "JOT"), line("#2", "PEN")]);
+    expect(statuses).toEqual(["valid", "valid", "valid", "duplicate", "duplicate", "duplicate"]);
+    expect(validation.counts.duplicate).toBe(3);
+  });
+
+  it("keeps an extra repeated line that the earlier block didn't have", () => {
+    expect(run(LINES_DEF, [line("#1", "JOT"), line("#2", "PEN"), line("#1", "JOT"), line("#1", "JOT")]).statuses).toEqual(["valid", "valid", "duplicate", "valid"]);
+  });
+
+  it("leaves every other definition as it was: identical rows are duplicates", () => {
+    const plain = { ...LINES_DEF, repeatsAreLines: undefined };
+    const { validation, statuses } = run(plain, [line("#1", "JOT"), line("#1", "JOT")]);
+    expect(statuses).toEqual(["valid", "duplicate"]);
+    expect(validation.counts.duplicate).toBe(1);
   });
 });

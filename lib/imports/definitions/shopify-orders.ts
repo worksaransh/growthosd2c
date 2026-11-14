@@ -497,6 +497,8 @@ export const SHOPIFY_ORDERS: ImportDefinition = {
   fields: ORDER_FIELDS,
   dateField: "created_at",
   groupKey: ["order_name"],
+  // The same item can be on two lines of one order (a gift set bought twice, a personalization charge per item): both are real lines.
+  repeatsAreLines: true,
   normalize: loadOrders,
   rollback: rollbackOrders,
 };

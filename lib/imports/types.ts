@@ -128,6 +128,11 @@ export type ImportDefinition = {
   /** Rows sharing these values are normalized together (e.g. an order's line items). */
   groupKey?: string[];
   /**
+   * With `groupKey`: two identical rows inside one group's block are two separate lines (an order that has the same item on two lines), not a
+   * duplicate. The same block coming back later in the file is still a duplicate. Without it, identical rows are always duplicates.
+   */
+  repeatsAreLines?: boolean;
+  /**
    * Checks a record once its fields have been read, for rules that span fields (a row covering a whole date range
    * instead of one day, an amount in another currency). Whatever it returns is reported against the row. It may also
    * fill in a field that can be worked out from the others.

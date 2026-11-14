@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { generateOrders, shopifyCsv, type SampleOrder } from "@/lib/samples/shopify";
 import { istDay } from "@/lib/samples/time";
+import { ordersCsv } from "@/lib/connections/shopify";
 import { runImport } from "@/lib/imports/jobs";
 import { blankOnLaterRows, dropColumn, moveLaterRowsToEnd } from "@/tests/db/csv";
 import { createTenant, importFile, rollback, type PipelineResult, type Tenant } from "@/tests/db/harness";
@@ -271,5 +272,68 @@ describe("rolling imports back in the wrong order", () => {
     } finally {
       await tenant.dispose();
     }
+  });
+});
+
+describe("an order with the same item on two lines", () => {
+  // From a real export: a gift set bought twice sits on two identical lines, each with its own personalization charge. Both lines are real:
+  // the order's own subtotal only adds up with both. They used to be dropped as "duplicate rows", understating revenue and units.
+  const money = (amount: string) => ({ shopMoney: { amount } });
+  const line = (name: string, sku: string | null, price: string) => ({ name, sku, quantity: 1, originalUnitPriceSet: money(price), totalDiscountSet: money("0.00") });
+  const order = (n: number, lines: ReturnType<typeof line>[], subtotal: string, total: string) => ({
+    id: `gid://shopify/Order/${7000 + n}`,
+    name: `#${7000 + n}`,
+    createdAt: "2026-11-02T05:38:10Z",
+    updatedAt: "2026-11-02T06:00:00Z",
+    cancelledAt: null,
+    displayFinancialStatus: "PAID",
+    displayFulfillmentStatus: "UNFULFILLED",
+    currencyCode: "INR",
+    email: `repeat${n}@example.com`,
+    phone: null,
+    sourceName: "web",
+    paymentGatewayNames: ["PayU"],
+    discountCodes: [],
+    subtotalPriceSet: money(subtotal),
+    totalShippingPriceSet: money("99.00"),
+    totalTaxSet: money("0.00"),
+    totalPriceSet: money(total),
+    totalDiscountsSet: money("0.00"),
+    totalRefundedSet: money("0.00"),
+    shippingAddress: { name: "Asha Rao", city: "Pune", province: "Maharashtra", zip: "411001", phone: null },
+    billingAddress: { name: "Asha Rao" },
+    transactions: [],
+    lineItems: { pageInfo: { hasNextPage: false }, nodes: lines },
+  });
+  const repeated = order(1, [line("Personalization Charge", null, "250.00"), line("Jotter Gift Set", "JOT-1", "829.00"), line("Jotter Gift Set", "JOT-1", "829.00")], "1908.00", "2007.00");
+  const single = order(2, [line("Beta Gift Set", "BET-1", "539.00")], "539.00", "638.00");
+  let tenant: Tenant;
+
+  beforeAll(async () => {
+    tenant = await createTenant("shopify-repeated-lines");
+  });
+  afterAll(async () => {
+    await tenant?.dispose();
+  });
+
+  it("loads every line, and the lines add up to the order's own subtotal", async () => {
+    const result = await importFile(tenant, { ...FILE, fileName: "repeated-lines.csv", content: ordersCsv([repeated, single]).csv });
+    expect(result.summary.duplicateRows ?? 0).toBe(0);
+    expect(result.summary.imported).toMatchObject({ created: 2, updated: 0 });
+    const rows = await db.$queryRaw<{ order_number: string; lines: number; units: number; gross: number; subtotal: number }[]>`
+      SELECT o.order_number, COUNT(i.id)::int AS lines, COALESCE(SUM(i.quantity), 0)::int AS units,
+             COALESCE(SUM(i.unit_price * i.quantity), 0)::float8 AS gross, o.subtotal::float8 AS subtotal
+      FROM orders o LEFT JOIN order_items i ON i.order_id = o.id WHERE o.business_id = ${tenant.businessId}
+      GROUP BY o.id ORDER BY o.order_number`;
+    expect(rows).toEqual([
+      { order_number: "#7001", lines: 3, units: 3, gross: 1908, subtotal: 1908 },
+      { order_number: "#7002", lines: 1, units: 1, gross: 539, subtotal: 539 },
+    ]);
+  });
+
+  it("is safe to import again: nothing is added twice", async () => {
+    await importFile(tenant, { ...FILE, fileName: "repeated-lines-again.csv", content: ordersCsv([repeated, single]).csv.replace("Personalization Charge", "Personalisation Charge") });
+    const [row] = await db.$queryRaw<{ items: number }[]>`SELECT COUNT(*)::int AS items FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.business_id = ${tenant.businessId}`;
+    expect(row.items).toBe(4);
   });
 });

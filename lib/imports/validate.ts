@@ -182,6 +182,9 @@ export class ValidationRun {
   readonly counts = { total: 0, valid: 0, invalid: 0, duplicate: 0, summary: 0, warning: 0 };
   private readonly validate: (cells: string[]) => RowOutcome;
   private readonly seen = new Map<string, number>();
+  // The group (an order) whose rows are being read now, and how often each row has appeared in this block of it.
+  private blockGroup: string | null = null;
+  private blockCounts = new Map<string, number>();
   private dateFrom: string | null = null;
   private dateTo: string | null = null;
 
@@ -210,7 +213,7 @@ export class ValidationRun {
     }
     if (issues.length > 0) this.counts.warning += 1;
 
-    const key = duplicateKey(this.ctx.def, record, cells);
+    const key = this.identityOf(record, cells);
     const firstSeen = this.seen.get(key);
     if (firstSeen !== undefined) {
       this.counts.duplicate += 1;
@@ -228,6 +231,25 @@ export class ValidationRun {
 
     this.counts.valid += 1;
     return { rowNumber, status: "valid", reason: null, record };
+  }
+
+  /**
+   * What makes this row "the same row" as an earlier one. Normally its duplicate key. For a definition whose repeated rows are lines (an order with the
+   * same item twice), the key also carries how many identical rows came before it in the same block, so two lines of one order are two rows while
+   * the whole block repeated later in the file is still a duplicate.
+   */
+  private identityOf(record: MappedRecord, cells: string[]): string {
+    const def = this.ctx.def;
+    const base = duplicateKey(def, record, cells);
+    if (!def?.repeatsAreLines || !def.groupKey?.length) return base;
+    const group = def.groupKey.map((key) => valueText(record[key])).join("");
+    if (group !== this.blockGroup) {
+      this.blockGroup = group;
+      this.blockCounts = new Map();
+    }
+    const before = this.blockCounts.get(base) ?? 0;
+    this.blockCounts.set(base, before + 1);
+    return `${base}#${before}`;
   }
 
   dateRange(): { from: string; to: string } | null {
