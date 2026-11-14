@@ -11,6 +11,12 @@ Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS · 
 See the approved plan in this repo's Claude Code session history for the full architecture
 rationale (tech stack table, schema, import pipeline design).
 
+## Where to read more
+
+- [docs/project-summary.md](docs/project-summary.md): the whole project on one page: what is in it, what is built, what is pending and what is missing.
+- [docs/connect-guide.md](docs/connect-guide.md): how to connect every app (Shopify, Meta, Google, Prozo, PayU): files today, API later.
+- [docs/plan-v2.md](docs/plan-v2.md): the plan for brands, the new look and the API connections. [docs/roadmap.md](docs/roadmap.md) has every milestone.
+
 ## Local setup
 
 You need Node 20.9+ and a PostgreSQL install (only its binaries are used — see below).

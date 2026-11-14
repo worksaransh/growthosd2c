@@ -7,7 +7,7 @@ milestone at a time, each as its own clean commit.
 |---|---|---|
 | 1 | Inspect provided files | DONE — directory confirmed empty, nothing to inspect yet |
 | 2 | Requirement discovery (business fundamentals) | DONE — Business + Operations groups answered, see requirements.md |
-| 3 | Data inventory (per uploaded file) | BLOCKED — needs first file uploads |
+| 3 | Data inventory (per uploaded file) | PARTIAL — one real Shopify orders file seen (1,229 orders); Meta, Google, Prozo, PayU and the Shopify products and inventory files are still only checked against documented formats and generated samples |
 | 4 | Missing-data checklist | PARTIAL — generic D2C gaps identified in first response; will be refined against real files |
 | 5 | Metric definitions | DRAFTED — see [metric-definitions.md](./metric-definitions.md), will firm up as sources confirm which inputs actually exist |
 | 6 | Database architecture | APPROVED — see the approved plan; schema itself lands at implementation Milestone 3 below |
@@ -17,10 +17,10 @@ milestone at a time, each as its own clean commit.
 | 10 | Dashboard wireframe | Nav structure approved (see plan); visual wireframe folds into implementation Milestone 4 |
 | 11 | UI system | Tailwind + Tremor chosen; built starting implementation Milestone 4 |
 | 12 | Phase 1 implementation | **IN PROGRESS** — see the 20-milestone breakdown below |
-| 13 | Testing (incl. reconciliation test cases) | NOT STARTED |
-| 14 | Data reconciliation | NOT STARTED |
-| 15 | Performance optimization | NOT STARTED |
-| 16 | Phase 2 API/MCP architecture | NOT STARTED (design-compatible from step 6 onward, built later) |
+| 13 | Testing (incl. reconciliation test cases) | DONE as each milestone was built (about 1,380 tests): see milestone row 20 |
+| 14 | Data reconciliation | DONE as screens (Reconciliation and Data Quality, milestone row 19); still to be run on real files from every source |
+| 15 | Performance optimization | NOT STARTED (figures are worked out live in SQL; pages take one to three seconds; add a daily roll-up only if a screen gets slow) |
+| 16 | Phase 2 API/MCP architecture | PLANNED in [plan-v2.md](./plan-v2.md) (an API sync as an automated import, per brand); not built. How to connect each app today and later: [connect-guide.md](./connect-guide.md) |
 
 ## Phase 1 Implementation Milestones (from the approved plan)
 
