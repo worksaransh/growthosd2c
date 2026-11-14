@@ -64,7 +64,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 | ✔ | A plan for the new look and the API connections ([plan-v2.md](./plan-v2.md)) |
 | ✔ | Connections: the key vault, the Connections screen, the scheduler, and the Shopify and Meta connectors |
 
-**Size:** about 52,000 lines (code, tests and SQL), 43 database tables, 84 test files with about 1,470 tests (860 unit tests and 607 database tests that push generated files through the real import pipeline and compare every figure with a separately worked-out answer). About 33 commits, one per milestone.
+**Size:** about 52,000 lines (code, tests and SQL), 43 database tables, 84 test files with about 1,480 tests (872 unit tests and 607 database tests that push generated files through the real import pipeline and compare every figure with a separately worked-out answer). About 33 commits, one per milestone.
 
 ## What is real and what is not
 

@@ -1,6 +1,7 @@
 // Shopify, read through its Admin GraphQL API with the store's own read-only key. What it says is written as the files Shopify's own exports are
 // (Orders, Products with Cost per item, Inventory), so the importer that already reads those reads this too.
 // The three queries were checked against Shopify's Admin schema for this store.
+import { createHash } from "node:crypto";
 import { exportMoment, numericId, toCsv } from "./csv";
 import { realHttp, requestJson, type Http } from "./http";
 import { ConnectorError, type CollectContext, type Connector, type SyncJob, type VerifyResult } from "./types";
@@ -200,19 +201,76 @@ export function stockCsv(variants: readonly VariantNode[]): { csv: string; rows:
 
 // ── Talking to Shopify ─────────────────────────────────────────────────────────────────────────
 
-const endpointFor = (shop: string, allowLocal: boolean) => `${allowLocal && /^(127\.0\.0\.1|localhost):/.test(shop) ? "http" : "https"}://${shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
+const originOf = (shop: string, allowLocal: boolean) => `${allowLocal && /^(127\.0\.0\.1|localhost):/.test(shop) ? "http" : "https"}://${shop}`;
+const endpointFor = (shop: string, allowLocal: boolean) => `${originOf(shop, allowLocal)}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
+
+// An app made in the Shopify Dev Dashboard has no token to copy: its Client ID and Client secret are exchanged for one that lasts 24 hours (the
+// "client credentials grant"), and the app asks again when it runs out. The token lives in this program's memory only, never in the database.
+const minted = new Map<string, { token: string; expiresAt: number }>();
+const RENEW_BEFORE_MS = 5 * 60_000;
+const mintedKey = (shop: string, keys: Record<string, string>) => `${shop}|${keys.clientId}|${createHash("sha256").update(keys.clientSecret ?? "").digest("hex").slice(0, 16)}`;
+
+/** For tests: forget every token minted so far. */
+export const forgetMintedTokens = () => minted.clear();
+
+async function accessTokenFor(shop: string, keys: Record<string, string>, http: Http, allowLocal: boolean, fresh = false): Promise<string> {
+  if (keys.accessToken) return keys.accessToken;
+  const id = mintedKey(shop, keys);
+  const have = minted.get(id);
+  if (!fresh && have && have.expiresAt - Date.now() > RENEW_BEFORE_MS) return have.token;
+  let body: { access_token?: unknown; expires_in?: unknown };
+  try {
+    body = (await requestJson(
+      `${originOf(shop, allowLocal)}/admin/oauth/access_token`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: new URLSearchParams({ grant_type: "client_credentials", client_id: keys.clientId ?? "", client_secret: keys.clientSecret ?? "" }).toString(),
+      },
+      http,
+      keys,
+      "Shopify",
+    )) as typeof body;
+  } catch (error) {
+    // A refusal here is about the Client ID, the Client secret or the store, not about a token, so it is said that way.
+    if (error instanceof ConnectorError && (error.needsAttention || error.message.startsWith("Shopify said:"))) {
+      if (/shop_not_permitted/.test(error.message)) {
+        throw new ConnectorError("Shopify says this app can't be used for this store (shop_not_permitted): the app and the store must be in the same Shopify organization in the Dev Dashboard. Create or move the app there, or use an access token from an app made in this store's admin.", true);
+      }
+      throw new ConnectorError(`Shopify didn't give a token for this Client ID and Client secret. Check both on the app's Settings page, that the app is installed on ${shop}, and that its version with the read permissions is released.${error.message.startsWith("Shopify said:") ? ` (${error.message.slice(0, 160)})` : ""}`, true);
+    }
+    throw error;
+  }
+  if (typeof body.access_token !== "string" || body.access_token === "") throw new ConnectorError("Shopify didn't send an access token.");
+  const seconds = typeof body.expires_in === "number" && body.expires_in > 0 ? body.expires_in : 3600;
+  minted.set(id, { token: body.access_token, expiresAt: Date.now() + seconds * 1000 });
+  return body.access_token;
+}
 
 type GraphqlBody = { data?: Record<string, unknown>; errors?: { message?: string; extensions?: { code?: string } }[] };
 
 async function graphql<T>(shop: string, keys: Record<string, string>, query: string, variables: Record<string, unknown>, http: Http, allowLocal: boolean): Promise<T> {
+  let token = await accessTokenFor(shop, keys, http, allowLocal);
+  let renewed = false;
   for (let attempt = 0; ; attempt += 1) {
-    const body = (await requestJson(
-      endpointFor(shop, allowLocal),
-      { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": keys.accessToken }, body: JSON.stringify({ query, variables }) },
-      http,
-      keys,
-      "Shopify",
-    )) as GraphqlBody;
+    let body: GraphqlBody;
+    try {
+      body = (await requestJson(
+        endpointFor(shop, allowLocal),
+        { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token }, body: JSON.stringify({ query, variables }) },
+        http,
+        { ...keys, accessToken: token },
+        "Shopify",
+      )) as GraphqlBody;
+    } catch (error) {
+      // A minted token can stop working before its 24 hours are up (the secret was changed, the app reinstalled): get a fresh one once.
+      if (!renewed && !keys.accessToken && error instanceof ConnectorError && error.needsAttention && /refused the key/.test(error.message)) {
+        renewed = true;
+        token = await accessTokenFor(shop, keys, http, allowLocal, true);
+        continue;
+      }
+      throw error;
+    }
     if (body.errors?.length) {
       const throttled = body.errors.some((error) => error.extensions?.code === "THROTTLED");
       if (throttled && attempt < 6) {
@@ -256,7 +314,8 @@ export function createShopifyConnector(http: Http = realHttp): Connector {
       try {
         const data = await graphql<{ shop: { name: string; currencyCode: string; ianaTimezone: string }; currentAppInstallation: { accessScopes: { handle: string }[] } }>(shop, keys, PROBE_QUERY, {}, http, allowLocal);
         const scopes = new Set(data.currentAppInstallation.accessScopes.map((scope) => scope.handle));
-        const missing = ["read_orders", "read_products", "read_inventory"].filter((scope) => !scopes.has(scope));
+        // A write permission includes its read permission, and Shopify may list only the write one.
+        const missing = ["read_orders", "read_products", "read_inventory"].filter((scope) => !scopes.has(scope) && !scopes.has(`write_${scope.slice(5)}`));
         if (missing.length > 0) return { ok: false, error: `The key works for ${data.shop.name}, but it can't read everything the app needs. Add these permissions to the app and try again: ${missing.join(", ")}.` };
         const older = scopes.has("read_all_orders") ? " It can read orders of any age." : " It can read the last 60 days of orders (add read_all_orders to reach older ones).";
         return { ok: true, detail: `Connected to ${data.shop.name} (${data.shop.currencyCode}, ${data.shop.ianaTimezone}).${older}` };

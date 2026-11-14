@@ -44,7 +44,10 @@ export async function requestJson(url: string, init: RequestInit, http: Http, ke
       throw new ConnectorError(`${name} sent something that isn't readable (${response.status}).`);
     }
     if (!response.ok) {
-      const message = typeof (body as { error?: { message?: unknown } })?.error?.message === "string" ? (body as { error: { message: string } }).error.message : `error ${response.status}`;
+      const failure = body as { error?: unknown; error_description?: unknown };
+      const nested = typeof failure.error === "object" && failure.error !== null ? (failure.error as { message?: unknown }).message : undefined;
+      // Platforms word an error three ways: { error: { message } }, { error: "code", error_description } and { error: "code" }.
+      const message = [nested, failure.error_description, failure.error].find((part): part is string => typeof part === "string" && part !== "") ?? `error ${response.status}`;
       throw new ConnectorError(`${name} said: ${scrub(message, keys)}`);
     }
     return body;

@@ -149,7 +149,7 @@ describe("connections, against the database", () => {
 
     it("refuses a wrong address, a missing key and a bad schedule before asking the platform", async () => {
       await expect(saveConnection(ownerA, { source: "shopify", account: "example.com", keys: { accessToken: TOKEN } }, serviceDeps)).rejects.toThrow(/own address/);
-      await expect(saveConnection(ownerA, { source: "shopify", account: SHOP, keys: {} }, serviceDeps)).rejects.toThrow(/access token/i);
+      await expect(saveConnection(ownerA, { source: "shopify", account: SHOP, keys: {} }, serviceDeps)).rejects.toThrow(/Client ID/);
       await expect(saveConnection(ownerA, { source: "shopify", account: SHOP, keys: { accessToken: TOKEN }, intervalMinutes: 7 }, serviceDeps)).rejects.toThrow(/how often/i);
       await expect(saveConnection(ownerA, { source: "tiktok", account: SHOP, keys: { accessToken: TOKEN } }, serviceDeps)).rejects.toBeInstanceOf(AccessError);
       expect(shopify.seen).toHaveLength(0);

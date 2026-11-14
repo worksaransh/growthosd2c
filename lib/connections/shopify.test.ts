@@ -1,7 +1,7 @@
 import { parse } from "csv-parse/sync";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeHttp, type Call, type Reply } from "./fake-http";
-import { ORDER_HEADERS, SHOPIFY_API_VERSION, costsCsv, createShopifyConnector, ordersCsv, stockCsv } from "./shopify";
+import { ORDER_HEADERS, SHOPIFY_API_VERSION, costsCsv, createShopifyConnector, forgetMintedTokens, ordersCsv, stockCsv } from "./shopify";
 import { ConnectorError, type CollectContext } from "./types";
 
 type Order = Parameters<typeof ordersCsv>[0][number];
@@ -246,5 +246,106 @@ describe("the Shopify connector", () => {
     const { http, calls } = fakeHttp(() => ({ body: { data: { orders: page([]) } } }));
     await createShopifyConnector(http).collect(context({ account: "127.0.0.1:4010", allowLocal: true, cursor: { inventory: NOW.toISOString(), products: NOW.toISOString() } }));
     expect(calls[0].url).toBe(`http://127.0.0.1:4010/admin/api/${SHOPIFY_API_VERSION}/graphql.json`);
+  });
+});
+
+// ── An app made in the Dev Dashboard: a Client ID and a Client secret instead of a token ──────────
+
+describe("the Shopify connector with a Client ID and Client secret", () => {
+  const CREDS = { clientId: "client-id-abc", clientSecret: "shpss_0123456789abcdef" };
+  const MINTED = "shpat_minted0123456789";
+  const TOKEN_URL = `https://${SHOP}/admin/oauth/access_token`;
+  const probe = { data: { shop: { name: "Crayola India", currencyCode: "INR", ianaTimezone: "Asia/Kolkata" }, currentAppInstallation: { accessScopes: ["read_orders", "read_products", "read_inventory"].map((handle) => ({ handle })) } } };
+  beforeEach(() => forgetMintedTokens());
+
+  it("swaps the pair for a token, sends that token to Shopify, and asks only once for many requests", async () => {
+    const { http, calls } = fakeHttp((call) => {
+      if (call.url === TOKEN_URL) return { body: { access_token: MINTED, scope: "read_orders", expires_in: 86399 } };
+      const query = queryOf(call);
+      if (query.includes("SyncOrders")) return { body: { data: { orders: page([]) } } };
+      return { body: { data: { productVariants: page([variant()]) } } };
+    });
+    await createShopifyConnector(http).collect(context({ keys: CREDS }));
+
+    const tokenCalls = calls.filter((call) => call.url === TOKEN_URL);
+    expect(tokenCalls).toHaveLength(1);
+    expect(tokenCalls[0].method).toBe("POST");
+    expect(tokenCalls[0].headers["content-type"]).toBe("application/x-www-form-urlencoded");
+    expect(tokenCalls[0].body).toEqual({ grant_type: "client_credentials", client_id: CREDS.clientId, client_secret: CREDS.clientSecret });
+    const graphqlCalls = calls.filter((call) => call.url !== TOKEN_URL);
+    expect(graphqlCalls.length).toBeGreaterThanOrEqual(2);
+    for (const call of graphqlCalls) expect(call.headers["x-shopify-access-token"]).toBe(MINTED);
+  });
+
+  it("checks the pair like a token", async () => {
+    const { http } = fakeHttp((call) => (call.url === TOKEN_URL ? { body: { access_token: MINTED, expires_in: 86399 } } : { body: probe }));
+    expect(await createShopifyConnector(http).verify(CREDS, SHOP, { allowLocal: false })).toMatchObject({ ok: true });
+  });
+
+  it("accepts a write permission as the read permission it includes", async () => {
+    const writes = { data: { ...probe.data, currentAppInstallation: { accessScopes: ["write_orders", "write_products", "write_inventory"].map((handle) => ({ handle })) } } };
+    const { http } = fakeHttp((call) => (call.url === TOKEN_URL ? { body: { access_token: MINTED, expires_in: 86399 } } : { body: writes }));
+    expect(await createShopifyConnector(http).verify(CREDS, SHOP, { allowLocal: false })).toMatchObject({ ok: true });
+  });
+
+  it("asks for a new token when the old one is about to run out, not before", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-14T10:00:00Z") });
+    try {
+      const { http, calls } = fakeHttp((call) => (call.url === TOKEN_URL ? { body: { access_token: MINTED, expires_in: 86399 } } : { body: probe }));
+      const connector = createShopifyConnector(http);
+      await connector.verify(CREDS, SHOP, { allowLocal: false });
+      vi.setSystemTime(new Date("2026-11-15T09:00:00Z")); // 23 hours later: still good
+      await connector.verify(CREDS, SHOP, { allowLocal: false });
+      expect(calls.filter((call) => call.url === TOKEN_URL)).toHaveLength(1);
+      vi.setSystemTime(new Date("2026-11-15T09:56:00Z")); // under five minutes left
+      await connector.verify(CREDS, SHOP, { allowLocal: false });
+      expect(calls.filter((call) => call.url === TOKEN_URL)).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gets a fresh token once when Shopify refuses the one it has", async () => {
+    let issued = 0;
+    const { http, calls } = fakeHttp((call) => {
+      if (call.url === TOKEN_URL) return { body: { access_token: issued++ === 0 ? "shpat_old000000000000" : MINTED, expires_in: 86399 } };
+      return call.headers["x-shopify-access-token"] === MINTED ? { body: probe } : { status: 401 };
+    });
+    expect(await createShopifyConnector(http).verify(CREDS, SHOP, { allowLocal: false })).toMatchObject({ ok: true });
+    expect(calls.filter((call) => call.url === TOKEN_URL)).toHaveLength(2);
+  });
+
+  it("explains a pair Shopify doesn't accept, without repeating either half", async () => {
+    for (const reply of [{ status: 400, body: { error: "invalid_client", error_description: `Invalid client ${CREDS.clientSecret}` } }, { status: 401 }, { status: 403 }]) {
+      forgetMintedTokens();
+      const { http } = fakeHttp(() => reply);
+      const result = await createShopifyConnector(http).verify(CREDS, SHOP, { allowLocal: false });
+      expect(result).toMatchObject({ ok: false });
+      const error = (result as { error: string }).error;
+      expect(error).toMatch(/didn't give a token for this Client ID and Client secret/);
+      expect(error).not.toContain(CREDS.clientSecret);
+    }
+  });
+
+  it("says when the app and the store are in different organizations", async () => {
+    const { http } = fakeHttp(() => ({ status: 400, body: { error: "shop_not_permitted", error_description: "Oauth error shop_not_permitted: Client credentials cannot be performed on this shop." } }));
+    const error = (await createShopifyConnector(http).collect(context({ keys: CREDS })).catch((caught) => caught)) as ConnectorError;
+    expect(error).toBeInstanceOf(ConnectorError);
+    expect(error.needsAttention).toBe(true);
+    expect(error.message).toMatch(/same Shopify organization/);
+  });
+
+  it("doesn't call a busy Shopify a wrong key", async () => {
+    const { http } = fakeHttp(() => ({ status: 503 }));
+    const error = (await createShopifyConnector(http).collect(context({ keys: CREDS })).catch((caught) => caught)) as ConnectorError;
+    expect(error.needsAttention).toBe(false);
+    expect(error.message).toMatch(/busy or having trouble/);
+  });
+
+  it("keeps the secret and the minted token out of anything Shopify says back", async () => {
+    const { http } = fakeHttp((call) => (call.url === TOKEN_URL ? { body: { access_token: MINTED, expires_in: 86399 } } : { status: 400, body: { error: `bad ${MINTED} and ${CREDS.clientSecret}` } }));
+    const error = (await createShopifyConnector(http).collect(context({ keys: CREDS })).catch((caught) => caught)) as ConnectorError;
+    expect(error.message).not.toContain(MINTED);
+    expect(error.message).not.toContain(CREDS.clientSecret);
   });
 });

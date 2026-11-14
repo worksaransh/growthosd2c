@@ -15,9 +15,8 @@ export function openKeys(sealed: string): Record<string, string> {
 
 /** "…a1b2": enough to tell two saved keys apart, far too little to use. Short keys show nothing. */
 export function hintOf(source: ConnectionSource, keys: Record<string, string>): string | null {
-  const main = SPECS[source].keys.find((field) => field.secret);
-  const value = main ? keys[main.key] : undefined;
-  return value && value.length >= 12 ? `…${value.slice(-4)}` : null;
+  const value = SPECS[source].keys.filter((field) => field.secret).map((field) => keys[field.key]).find((text) => text && text.length >= 12);
+  return value ? `…${value.slice(-4)}` : null;
 }
 
 /** Takes every saved key out of a message (an error from a platform can repeat what was sent), so none reaches a log or a screen. */

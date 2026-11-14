@@ -22,6 +22,7 @@ describe("the key vault", () => {
   it("shows only the last four characters of a long key, and nothing of a short one", () => {
     expect(hintOf("shopify", { accessToken: "shpat_0123456789abcdef" })).toBe("…cdef");
     expect(hintOf("shopify", { accessToken: "short" })).toBeNull();
+    expect(hintOf("shopify", { clientId: "client-id-abc", clientSecret: "shpss_0123456789wxyz" })).toBe("…wxyz");
     expect(hintOf("google_ads", { developerToken: "abcdefghijklmnop", clientSecret: "zzzzzzzzzzzzzzzz" })).toBe("…mnop");
   });
 

@@ -195,6 +195,7 @@ saved there but those platforms are still imported as files. The steps for every
 - **A sync is an automated import.** The platform's answer is written as the file its own export would be and goes through the same
   upload, check, confirm and load as a file a person uploads (`lib/connections/runner.ts`), so raw rows are kept, a record is never
   counted twice, coverage labels work, and **Data → Import History → Roll back** undoes a read exactly. Its file name starts "API sync".
+- **Shopify** is connected with a Dev Dashboard app's Client ID and Client secret (exchanged for a 24-hour token held in memory only and renewed by itself), or with an older `shpat_` token.
 - **Keys** are checked with the platform before they are kept, sealed with AES-256-GCM (a key of its own derived from `AUTH_SECRET`,
   `lib/connections/vault.ts`) and never sent to a browser: the screen gets the last four characters and nothing else. A message from a
   platform that repeats a key is scrubbed before it is stored or shown. Changing `AUTH_SECRET` makes saved keys unreadable: replace them.

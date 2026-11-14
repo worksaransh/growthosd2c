@@ -65,6 +65,13 @@ describe("requestJson", () => {
     expect(error.needsAttention).toBe(false);
   });
 
+  it("reads an error that is a code with a description, or only a code", async () => {
+    const withText = fakeHttp(() => ({ status: 400, body: { error: "invalid_client", error_description: "The client is wrong" } }));
+    await expect(ask(withText.http)).rejects.toThrow("Shopify said: The client is wrong");
+    const codeOnly = fakeHttp(() => ({ status: 400, body: { error: "invalid_request" } }));
+    await expect(ask(codeOnly.http)).rejects.toThrow("Shopify said: invalid_request");
+  });
+
   it("refuses an answer that isn't JSON", async () => {
     const { http } = fakeHttp(() => ({ raw: "<html>oops</html>" }));
     await expect(ask(http)).rejects.toThrow(/isn't readable/);

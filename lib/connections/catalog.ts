@@ -13,6 +13,8 @@ export type KeyField = {
   secret: boolean;
   placeholder?: string;
   optional?: boolean;
+  /** Said under the box, for a field that needs more than its label. */
+  help?: string;
 };
 
 export type SourceSpec = {
@@ -30,6 +32,8 @@ export type SourceSpec = {
   reads: string[];
   /** Said on the card when something needs saying. */
   caution?: string;
+  /** A rule across several boxes (this one or that pair), said in words; null when the keys are fine. */
+  checkKeys?: (keys: Record<string, string>) => string | null;
 };
 
 export const SPECS: Record<ConnectionSource, SourceSpec> = {
@@ -38,15 +42,31 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     label: "Shopify",
     accountLabel: "Shop address",
     accountPlaceholder: "your-store.myshopify.com",
-    keys: [{ key: "accessToken", label: "Admin API access token", secret: true, placeholder: "shpat_…" }],
+    keys: [
+      { key: "clientId", label: "Client ID", secret: false, optional: true, help: "From the app's Settings page in the Shopify Dev Dashboard." },
+      { key: "clientSecret", label: "Client secret", secret: true, optional: true, help: "On the same page. The app swaps the two for a token that lasts 24 hours and renews it by itself." },
+      { key: "accessToken", label: "Admin API access token", secret: true, optional: true, placeholder: "shpat_…", help: "Only if you already have one that starts with shpat_ (an older app). Leave empty when you use the Client ID and Client secret." },
+    ],
     steps: [
-      "In this brand's Shopify admin, create an app for your own store (Settings → Apps and sales channels → Develop apps, or the Dev Dashboard if Shopify sends you there).",
-      "Give it read-only access: read_orders, read_products, read_inventory, read_locations (and read_all_orders to reach orders older than 60 days, if Shopify offers it).",
-      "Install the app on the store and copy its Admin API access token (it starts with shpat_ and is shown once).",
-      "Shop address is the store's own .myshopify.com address (not the website's domain).",
+      "Open the Shopify Dev Dashboard (dev.shopify.com/dashboard) and open your app (or create one for this store).",
+      "On the app's version, choose read-only access scopes: read_orders, read_products, read_inventory, read_locations (and read_all_orders to reach orders older than 60 days, if Shopify offers it), then release the version.",
+      "Install the app on this brand's store (the app's Home page → Install app).",
+      "Open the app's Settings page and copy the Client ID and the Client secret.",
+      "Enter them here with the Shop address, the store's own .myshopify.com address (not the website's domain). This works when the app and the store are in the same Shopify organization.",
     ],
     syncs: true,
     reads: ["Orders (new and changed ones)", "Product costs (Cost per item)", "Stock by location"],
+    checkKeys: (keys) => {
+      const { clientId, clientSecret, accessToken } = keys;
+      if (accessToken) {
+        if (accessToken.startsWith("shpss_")) return "That starts with shpss_, so it is the app's Client secret, not an access token. Put it in the Client secret box, together with the Client ID.";
+        if (clientId || clientSecret) return "Use either the Client ID with the Client secret, or an access token, not both.";
+        return null;
+      }
+      if (!clientId || !clientSecret) return "Enter the Client ID and the Client secret from your app's Settings page in the Shopify Dev Dashboard.";
+      if (clientSecret.startsWith("shpat_")) return "That starts with shpat_, so it is an access token. Put it in the Admin API access token box and leave the Client ID and Client secret empty.";
+      return null;
+    },
   },
   meta_ads: {
     source: "meta_ads",
@@ -163,5 +183,7 @@ export function cleanKeys(source: ConnectionSource, input: Record<string, unknow
     if (raw.length > 4096) return { ok: false, error: `The ${field.label.toLowerCase()} is too long.` };
     value[field.key] = raw;
   }
+  const problem = SPECS[source].checkKeys?.(value);
+  if (problem) return { ok: false, error: problem };
   return { ok: true, value };
 }

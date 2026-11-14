@@ -358,7 +358,6 @@ function KeyForm({ spec, account, onDone, onCancel }: { spec: SourceSpec; accoun
       {spec.keys.map((field) => (
         <label key={field.key} className="flex flex-col gap-1.5 text-sm font-medium">
           {field.label}
-          {field.optional && <span className="text-xs font-normal text-ink-2">Optional</span>}
           <input
             type={field.secret ? "password" : "text"}
             required={!field.optional}
@@ -370,6 +369,7 @@ function KeyForm({ spec, account, onDone, onCancel }: { spec: SourceSpec; accoun
             spellCheck={false}
             data-lpignore="true"
           />
+          {(field.help || field.optional) && <span className="text-xs font-normal text-ink-2">{field.help ?? "Optional"}</span>}
         </label>
       ))}
 

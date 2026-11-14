@@ -71,6 +71,20 @@ describe("cleanKeys", () => {
     expect(cleanKeys("shopify", { accessToken: 42 }).ok).toBe(false);
   });
 
+  it("takes a Shopify Client ID with its Client secret, or a token, and says what is wrong otherwise", () => {
+    expect(cleanKeys("shopify", { clientId: " abc ", clientSecret: "shpss_0123456789abcdef" })).toEqual({ ok: true, value: { clientId: "abc", clientSecret: "shpss_0123456789abcdef" } });
+    expect(cleanKeys("shopify", { clientId: "", clientSecret: "", accessToken: "shpat_0123456789abcdef" })).toEqual({ ok: true, value: { accessToken: "shpat_0123456789abcdef" } });
+    for (const keys of [{}, { clientId: "abc" }, { clientSecret: "shpss_0123456789abcdef" }]) {
+      expect(cleanKeys("shopify", keys), JSON.stringify(Object.keys(keys))).toMatchObject({ ok: false, error: expect.stringMatching(/Client ID and the Client secret/) });
+    }
+  });
+
+  it("catches a Shopify value in the wrong box", () => {
+    expect(cleanKeys("shopify", { accessToken: "shpss_0123456789abcdef" })).toMatchObject({ ok: false, error: expect.stringMatching(/Client secret, not an access token/) });
+    expect(cleanKeys("shopify", { clientId: "abc", clientSecret: "shpat_0123456789abcdef" })).toMatchObject({ ok: false, error: expect.stringMatching(/is an access token/) });
+    expect(cleanKeys("shopify", { clientId: "abc", clientSecret: "x", accessToken: "shpat_0123456789abcdef" })).toMatchObject({ ok: false, error: expect.stringMatching(/not both/) });
+  });
+
   it("lets optional fields stay empty and drops fields it doesn't know", () => {
     const keys = cleanKeys("google_ads", { developerToken: "a", clientId: "b", clientSecret: "c", refreshToken: "d", loginCustomerId: "", extra: "ignored" });
     expect(keys).toEqual({ ok: true, value: { developerToken: "a", clientId: "b", clientSecret: "c", refreshToken: "d" } });

@@ -110,12 +110,15 @@ Steps marked *(confirm)* come from public pages and must be checked against the 
 
 ### 1. Shopify (one app per store)
 
-1. In the store's admin, create an app for your own store. Shopify now steers single-store apps to its **Dev Dashboard** *(confirm how the token is issued)*.
-2. Give it **read-only** access to: orders, products, inventory, customers, locations. Orders older than 60 days need the extra *read all orders* access.
-3. Copy the token it gives you. Keep it private.
-4. In the app: **Settings → Connections → Shopify → Add key**. **Shop address** is the store's own `.myshopify.com` address, not the website's domain (for Luxor's Crayola store that is `crayolaindia.myshopify.com`). Paste the Admin API access token (it starts with `shpat_`, and Shopify shows it once).
-5. The permissions the key needs: `read_orders`, `read_products`, `read_inventory` (the app checks them and names any that are missing). `read_locations` is also worth adding. Without `read_all_orders` Shopify only gives orders from the last 60 days, and the screen says so when you save.
-6. Live updates (webhooks) need the app reachable from the internet, so they wait for hosting. Until then it polls on the schedule you choose.
+An app made in Shopify's **Dev Dashboard** (where Shopify now sends new apps) has a **Client ID** and a **Client secret** and shows no token to copy. That is what the app asks for. It swaps the pair for an access token that lasts 24 hours, keeps the token in memory only (never in the database) and asks for a new one by itself.
+
+1. Open the **Dev Dashboard** (dev.shopify.com/dashboard), then **Apps**, and open your app (or create one for this store).
+2. On the app's **Versions** page choose read-only access scopes: `read_orders`, `read_products`, `read_inventory`, `read_locations` (and `read_all_orders` if Shopify offers it: without it Shopify gives only the last 60 days of orders). **Release** the version.
+3. Install the app on the store (the app's Home page, **Install app**). A scope added later needs a new version released and approved on the store.
+4. Open the app's **Settings** page and copy the **Client ID** and the **Client secret**. Treat the secret like a password.
+5. In the app: **Settings → Connections → Shopify → Add key**. **Shop address** is the store's own `.myshopify.com` address, not the website's domain (for Luxor's Crayola store: `crayolaindia.myshopify.com`). Fill in **Client ID** and **Client secret**, leave **Admin API access token** empty, then **Check and save**.
+6. If you see "shop_not_permitted", the app and the store are not in the same Shopify organization (Shopify only allows this kind of key inside one organization): create the app in the organization that owns the store. If you already have an older custom app's token (it starts with `shpat_`), you can use the **Admin API access token** box instead, with the Client ID and secret empty.
+7. The permissions are checked when you save, and any that are missing are named. Live updates (webhooks) need the app reachable from the internet, so they wait for hosting; until then it reads on the schedule you choose.
 
 ### 2. Meta Ads (one token for your ad accounts)
 
