@@ -1,5 +1,6 @@
 import { BarList } from "@/components/charts/BarList";
 import { LineChart } from "@/components/charts/LineChart";
+import { coveredCompare, coveredPoints } from "@/components/charts/points";
 import { DataTable } from "@/components/ui/DataTable";
 import { Notice } from "@/components/ui/Notice";
 import { AccessDenied } from "@/features/access/AccessDenied";
@@ -37,8 +38,8 @@ export default async function ShippingPage(props: PageProps<"/operations/shippin
               shipmentsBy(user.businessId, current, "state", 12),
             ])
           : [[], [], [], [], []];
-        const points = daily.map((day) => ({ x: day.day, y: day.shipments }));
-        const compare = previousDaily.slice(0, points.length).map((day, index) => ({ x: points[index].x, y: day.shipments }));
+        const points = coveredPoints(daily, data.coverage, (day) => day.shipments);
+        const compare = coveredCompare(previousDaily, points, data.coverage, (day) => day.shipments);
 
         return (
           <>

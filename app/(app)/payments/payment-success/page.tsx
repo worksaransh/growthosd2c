@@ -1,5 +1,6 @@
 import { BarList } from "@/components/charts/BarList";
 import { LineChart } from "@/components/charts/LineChart";
+import { isCoveredDay } from "@/components/charts/points";
 import { DataTable } from "@/components/ui/DataTable";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
@@ -36,10 +37,11 @@ export default async function PaymentSuccessPage(props: PageProps<"/payments/pay
               failureReasons(user.businessId, current),
             ])
           : [[], [], [], [], []];
-        // Days on which no attempt was settled one way or the other have no rate, and are left out of the line rather than drawn as zero.
-        const rate = (day: (typeof daily)[number]) => paymentSuccessRate(day.success, day.failed, day.cancelled);
-        const points = daily.flatMap((day) => (rate(day) === null ? [] : [{ x: day.day, y: rate(day)! }]));
-        const compare = previousDaily.flatMap((day) => (rate(day) === null ? [] : [{ x: day.day, y: rate(day)! }])).slice(0, points.length);
+        // A day on which no attempt was settled one way or the other has no rate, and so has no data: a gap in the line, never a zero. The same goes for
+        // a day no imported file covers.
+        const rate = (day: (typeof daily)[number]) => (isCoveredDay(day.day, data.coverage) ? paymentSuccessRate(day.success, day.failed, day.cancelled) : null);
+        const points = daily.map((day) => ({ x: day.day, y: rate(day) }));
+        const compare = previousDaily.slice(0, points.length).map((day, index) => ({ x: points[index].x, y: rate(day) }));
 
         return (
           <>

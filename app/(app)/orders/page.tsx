@@ -1,5 +1,6 @@
 import { BarList } from "@/components/charts/BarList";
 import { LineChart } from "@/components/charts/LineChart";
+import { coveredCompare, coveredPoints } from "@/components/charts/points";
 import { DataTable } from "@/components/ui/DataTable";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
@@ -48,8 +49,8 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
     orderList(user.businessId, current, { limit: RECENT, personal }),
   ]);
 
-  const points = daily.map((day) => ({ x: day.day, y: day.orders }));
-  const compare = previousDaily.slice(0, points.length).map((day, index) => ({ x: points[index].x, y: day.orders }));
+  const points = coveredPoints(daily, sales.coverage, (day) => day.orders);
+  const compare = coveredCompare(previousDaily, points, sales.coverage, (day) => day.orders);
   const { tiles, covered } = sales;
 
   return (

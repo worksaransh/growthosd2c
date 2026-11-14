@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LineChart } from "@/components/charts/LineChart";
+import { coveredCompare, coveredPoints } from "@/components/charts/points";
 import { DataTable } from "@/components/ui/DataTable";
 import { Notice } from "@/components/ui/Notice";
 import { AccessDenied } from "@/features/access/AccessDenied";
@@ -43,8 +44,8 @@ export default async function ChannelPerformancePage(props: PageProps<"/marketin
 
   const hasSpend = data.adsCovered !== "none";
   const [daily, previousDaily] = hasSpend ? await Promise.all([adsByDay(user.businessId, scope.range), adsByDay(user.businessId, scope.compare)]) : [[], []];
-  const points = daily.map((day) => ({ x: day.day, y: day.spend }));
-  const compare = previousDaily.slice(0, points.length).map((day, index) => ({ x: points[index].x, y: day.spend }));
+  const points = coveredPoints(daily, data.adCoverage, (day) => day.spend);
+  const compare = coveredCompare(previousDaily, points, data.adCoverage, (day) => day.spend);
   const total = data.ads.current;
   const carried = new URLSearchParams(query);
 

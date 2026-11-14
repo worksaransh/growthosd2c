@@ -1,5 +1,6 @@
 import { BarList } from "@/components/charts/BarList";
 import { LineChart } from "@/components/charts/LineChart";
+import { coveredCompare, coveredPoints } from "@/components/charts/points";
 import { ScopeSummary } from "@/components/shell/ScopeSummary";
 import { DataStatusBadge } from "@/components/ui/DataStatusBadge";
 import { DataTable } from "@/components/ui/DataTable";
@@ -77,8 +78,8 @@ export default async function RevenuePage(props: PageProps<"/revenue">) {
     { key: "net", label: "Net revenue", sign: "=", value: c.netRevenue, status: status ?? "calculated", note: "Gross − discounts − cancellations − refunds" },
   ] as const;
 
-  const points = daily.map((day) => ({ x: day.day, y: day.netRevenue }));
-  const compare = previousDaily.slice(0, points.length).map((day, index) => ({ x: points[index].x, y: day.netRevenue }));
+  const points = coveredPoints(daily, sales.coverage, (day) => day.netRevenue);
+  const compare = coveredCompare(previousDaily, points, sales.coverage, (day) => day.netRevenue);
 
   return (
     <>

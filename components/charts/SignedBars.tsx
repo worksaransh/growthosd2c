@@ -1,7 +1,8 @@
 import { formatDay } from "@/features/imports/format";
 import { maxOf, minOf } from "./extent";
 
-export type SignedPoint = { x: string; y: number };
+/** `y` is null for a day no imported file covers: no data, which is not the same as a zero day, and has no bar. */
+export type SignedPoint = { x: string; y: number | null };
 
 type Props = {
   /** What the chart shows, for screen readers and as the chart's title. */
@@ -26,30 +27,42 @@ function niceBound(max: number): number {
 /**
  * One bar per day, rising above the zero line for a gain and hanging below it for a loss, drawn as plain SVG so it renders on the
  * server. Unlike a line chart it keeps a negative day below zero rather than flattening it. Each bar carries its own <title>
- * (a tooltip on hover, read out by screen readers); every day's figures are in the screen's export.
+ * (a tooltip on hover, read out by screen readers); every day's figures are in the screen's export. A day with no data has no bar and
+ * is shaded, so it can't be read as a day that broke even.
  */
 export function SignedBars({ label, points, format, height = 220 }: Props) {
   if (points.length === 0) return null;
+  const values = points.flatMap((p) => (p.y === null ? [] : [p.y]));
+  if (values.length === 0) return <p className="text-sm text-muted">No data for these days: no imported file covers them.</p>;
   const innerW = WIDTH - PAD.left - PAD.right;
   const innerH = height - PAD.top - PAD.bottom;
-  const top = niceBound(maxOf(points.map((p) => p.y), 0));
-  const bottom = Math.min(...points.map((p) => p.y), 0) < 0 ? niceBound(-Math.min(...points.map((p) => p.y))) : 0;
+  const top = niceBound(maxOf(values, 0));
+  const lowest = minOf(values, 0);
+  const bottom = lowest < 0 ? niceBound(-lowest) : 0;
   const span = top + bottom;
   const y = (value: number) => PAD.top + ((top - value) / span) * innerH;
   const slot = innerW / points.length;
   const barWidth = Math.max(Math.min(slot * 0.72, 18), 1);
   const ticks = [...new Set([-bottom, bottom > 0 ? -bottom / 2 : null, 0, top / 2, top].filter((tick): tick is number => tick !== null))];
   const labelAt = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((v, i, all) => all.indexOf(v) === i);
-  const total = points.reduce((sum, p) => sum + p.y, 0);
+  const total = values.reduce((sum, v) => sum + v, 0);
+  const missing = points.length - values.length;
 
   return (
     <figure className="w-full">
       <svg
         viewBox={`0 0 ${WIDTH} ${height}`}
         role="img"
-        aria-label={`${label}: ${points.length} days, ${format(total)} in all, from ${format(minOf(points.map((p) => p.y), 0))} to ${format(maxOf(points.map((p) => p.y), 0))} a day`}
+        aria-label={`${label}: ${points.length} days${missing > 0 ? `, ${values.length} with data` : ""}, ${format(total)} in all, from ${format(lowest)} to ${format(maxOf(values, 0))} a day`}
         className="h-auto w-full"
       >
+        {points.map((point, index) =>
+          point.y === null ? (
+            <rect key={`gap-${point.x}`} x={PAD.left + slot * index} y={PAD.top} width={slot} height={innerH} fill="var(--line)" opacity={0.45}>
+              <title>{`${formatDay(point.x)}: no data (no imported file covers this day)`}</title>
+            </rect>
+          ) : null,
+        )}
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? "var(--line-strong)" : "var(--line)"} strokeWidth={1} />
@@ -64,6 +77,7 @@ export function SignedBars({ label, points, format, height = 220 }: Props) {
           </text>
         ))}
         {points.map((point, index) => {
+          if (point.y === null) return null;
           const x = PAD.left + slot * index + (slot - barWidth) / 2;
           const upper = Math.min(y(point.y), y(0));
           const height2 = Math.max(Math.abs(y(point.y) - y(0)), point.y === 0 ? 0 : 1);
@@ -74,7 +88,7 @@ export function SignedBars({ label, points, format, height = 220 }: Props) {
           );
         })}
       </svg>
-      <figcaption className="mt-1 flex items-center gap-4 text-xs text-muted">
+      <figcaption className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-sm bg-accent" />
           Gain
@@ -83,6 +97,12 @@ export function SignedBars({ label, points, format, height = 220 }: Props) {
           <span aria-hidden className="size-2.5 rounded-sm bg-critical" />
           Loss
         </span>
+        {missing > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-sm bg-line" />
+            No data on these days: nothing imported covers them, or there was nothing to measure (not zero)
+          </span>
+        )}
       </figcaption>
     </figure>
   );

@@ -1,4 +1,6 @@
 import { SignedBars } from "@/components/charts/SignedBars";
+import { coveredPoints } from "@/components/charts/points";
+import { intersectCoverage } from "@/lib/metrics/coverage";
 import { DataTable } from "@/components/ui/DataTable";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
@@ -37,7 +39,10 @@ export default async function ContributionMarginPage(props: PageProps<"/profitab
           ? await Promise.all([profitByDay(user.businessId, current, scope.range, timeZone), adsByDay(user.businessId, scope.range), profitByPayment(user.businessId, current, timeZone)])
           : [[], [], []];
         const spend = new Map(ads.map((day) => [day.day, day.spend]));
-        const points = days.map((day) => ({ x: day.day, y: contributionBeforeMarketingOf(day) - (spend.get(day.day) ?? 0) }));
+        // A day counts only when orders AND ad spend were imported for it (a day with orders and no ad figures would show contribution before marketing as
+        // if marketing cost nothing). With no ad figures at all the chart is the contribution before marketing, and the notices above say so.
+        const coverage = data.adCoverage ? intersectCoverage([data.orderCoverage, data.adCoverage]) : data.orderCoverage;
+        const points = coveredPoints(days, coverage, (day) => contributionBeforeMarketingOf(day) - (spend.get(day.day) ?? 0));
         const tiles = data.tiles;
 
         return (
