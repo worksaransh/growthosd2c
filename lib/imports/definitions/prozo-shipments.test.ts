@@ -78,6 +78,31 @@ describe("what a courier's status text means", () => {
     expect(classifyShipmentStatus(label, none)).toEqual({ status, known: true });
   });
 
+  // The statuses of the real Parker shipments file (underscores, as Prozo writes them). Two of them, FAILED_DELIVERY and OUT_FOR_DELIVERY, used to be
+  // stored as delivered (79 parcels that hadn't been delivered), and RTO_INTRANSIT as in transit when the file gave no return date.
+  it.each([
+    ["DELIVERED", "delivered"],
+    ["INTRANSIT", "in_transit"],
+    ["RTO_DELIVERED", "rto"],
+    ["RTO_INTRANSIT", "rto"],
+    ["RTO_REQUESTED", "rto"],
+    ["RTO", "rto"],
+    ["FAILED_DELIVERY", "ndr"],
+    ["OUT_FOR_DELIVERY", "in_transit"],
+    ["CANCELLED_ORDER", "cancelled"],
+    ["PICKED_UP", "shipped"],
+    ["PICKUP_PENDING", "shipped"],
+    ["LOST", "lost"],
+  ])("reads Prozo's own %s as %s, with no dates to help", (label, status) => {
+    expect(classifyShipmentStatus(label, none)).toEqual({ status, known: true });
+  });
+
+  it("reads the same words written with spaces the same way", () => {
+    expect(classifyShipmentStatus("Failed Delivery", none).status).toBe("ndr");
+    expect(classifyShipmentStatus("Delivery Failed", none).status).toBe("ndr");
+    expect(classifyShipmentStatus("Out For Delivery", none).status).toBe("in_transit");
+  });
+
   it("falls back to what the dates say for a status it doesn't recognise, and says it didn't recognise it", () => {
     expect(classifyShipmentStatus("Status 47", none)).toEqual({ status: "in_transit", known: false });
     expect(classifyShipmentStatus("Status 47", { ...none, delivered: true })).toEqual({ status: "delivered", known: false });

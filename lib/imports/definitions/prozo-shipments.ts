@@ -62,7 +62,7 @@ const STATUS_RULES: [RegExp, ShipmentStatus][] = [
   [/\brto\b|\brts\b|return(ed)? to (origin|seller|shipper|warehouse|sender|merchant)|return to origin/, "rto"],
   [/cancel/, "cancelled"],
   [/\blost\b|damag|destroy|misplac|stolen|missing|shortage/, "lost"],
-  [/undeliver|not delivered|non[- ]?delivery|delivery (attempt|failed|exception|unsuccessful)|attempt(ed)?\b|\bndr\b|refus|not available|unavailable|address (issue|incorrect|not found|incomplete)|consignee/, "ndr"],
+  [/undeliver|not delivered|non[- ]?delivery|delivery (attempt|failed|exception|unsuccessful)|(failed|unsuccessful) (delivery|attempt)|attempt(ed)?\b|\bndr\b|refus|not available|unavailable|address (issue|incorrect|not found|incomplete)|consignee/, "ndr"],
   [/(pickup|pick up|manifest\w*|shipment|order)\s*(pending|scheduled|created|booked|generated)|not (yet )?(picked|shipped|dispatched)|ready to ship|awaiting pickup|awaiting/, "shipped"],
   [/out for delivery|\bofd\b|in[- ]?transit|reached|arrived|\bhub\b|dispatch|forwarded|vehicle|on the way|shipped/, "in_transit"],
   [/deliver/, "delivered"],
@@ -77,7 +77,10 @@ export type StatusHints = { delivered: boolean; rto: boolean; rtoDelivered: bool
  * a courier that wrote the date knew; it does not override a cancellation or a loss.
  */
 export function classifyShipmentStatus(raw: string | null, hints: StatusHints): { status: ShipmentStatus; known: boolean } {
-  const label = raw?.trim().toLowerCase() ?? "";
+  // Prozo writes its statuses with underscores ("FAILED_DELIVERY", "OUT_FOR_DELIVERY", "RTO_INTRANSIT"). To a pattern an underscore is part of a word, so
+  // \brto\b never matched "rto_intransit" and "out for delivery" never matched "out_for_delivery", and both fell through to the plain "deliver" rule: a
+  // parcel out for delivery, or one whose delivery failed, was stored as delivered. Underscores are read as the spaces they stand for.
+  const label = (raw?.trim().toLowerCase() ?? "").replace(/_+/g, " ");
   let matched: ShipmentStatus | null = null;
   for (const [pattern, status] of STATUS_RULES) {
     if (pattern.test(label)) {
