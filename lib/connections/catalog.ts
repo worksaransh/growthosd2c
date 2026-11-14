@@ -50,7 +50,7 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     steps: [
       "Open the Shopify Dev Dashboard (dev.shopify.com/dashboard) and open your app (or create one for this store).",
       "On the app's version, choose read-only access scopes: read_orders, read_products, read_inventory, read_locations (and read_all_orders to reach orders older than 60 days, if Shopify offers it), then release the version.",
-      "Install the app on this brand's store (the app's Home page → Install app).",
+      "Install the app on this brand's store: open the app, then choose Install app at the top of the Installs card (or the ⋯ menu on its row in the Apps list), pick the store and approve.",
       "Open the app's Settings page and copy the Client ID and the Client secret.",
       "Enter them here with the Shop address, the store's own .myshopify.com address (not the website's domain). This works when the app and the store are in the same Shopify organization.",
     ],

@@ -114,7 +114,7 @@ An app made in Shopify's **Dev Dashboard** (where Shopify now sends new apps) ha
 
 1. Open the **Dev Dashboard** (dev.shopify.com/dashboard), then **Apps**, and open your app (or create one for this store).
 2. On the app's **Versions** page choose read-only access scopes: `read_orders`, `read_products`, `read_inventory`, `read_locations` (and `read_all_orders` if Shopify offers it: without it Shopify gives only the last 60 days of orders). **Release** the version.
-3. Install the app on the store (the app's Home page, **Install app**). A scope added later needs a new version released and approved on the store.
+3. Install the app on the store: open the app, choose **Install app** at the top of the **Installs** card (or the ⋯ menu on its row in the Apps list), pick the store and approve. The app must have a released version first. A scope added later needs a new version released and approved on the store.
 4. Open the app's **Settings** page and copy the **Client ID** and the **Client secret**. Treat the secret like a password.
 5. In the app: **Settings → Connections → Shopify → Add key**. **Shop address** is the store's own `.myshopify.com` address, not the website's domain (for Luxor's Crayola store: `crayolaindia.myshopify.com`). Fill in **Client ID** and **Client secret**, leave **Admin API access token** empty, then **Check and save**.
 6. If you see "shop_not_permitted", the app and the store are not in the same Shopify organization (Shopify only allows this kind of key inside one organization): create the app in the organization that owns the store. If you already have an older custom app's token (it starts with `shpat_`), you can use the **Admin API access token** box instead, with the Client ID and secret empty.
