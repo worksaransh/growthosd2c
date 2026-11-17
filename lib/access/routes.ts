@@ -24,6 +24,7 @@ const ACCESS_RULES: readonly { prefix: string; access: Access }[] = [
   { prefix: "/settings", access: "admin.users" },
 ];
 
+export const ALL_BRANDS = "/all-brands";
 const FALLBACK: Access = "admin.users";
 
 function ruleFor(path: string) {
@@ -32,12 +33,13 @@ function ruleFor(path: string) {
 
 /** Whether a rule was written for this path (as opposed to falling back to admin-only). */
 export function hasExplicitRule(path: string): boolean {
-  return path === "/" || ruleFor(path) !== undefined;
+  return path === "/" || path === ALL_BRANDS || ruleFor(path) !== undefined;
 }
 
 /** What opens this path. The Overview (`/`) is open to everyone signed in, so it has no requirement. */
 export function accessFor(path: string): Access | undefined {
-  if (path === "/") return undefined;
+  // The All brands screen is open to everyone signed in; it shows each brand only as far as the person's role in THAT brand allows.
+  if (path === "/" || path === ALL_BRANDS) return undefined;
   return ruleFor(path)?.access ?? FALLBACK;
 }
 

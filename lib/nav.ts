@@ -1,6 +1,7 @@
 // Single source of truth for navigation and for each screen's data prerequisites. The sidebar,
 // route lookup, and every module's empty state ("needs X, will show Y") read from here.
 import {
+  Layers,
   Bell,
   Boxes,
   CreditCard,
@@ -67,6 +68,13 @@ export const NAV: NavItem[] = [
     title: "Overview",
     icon: LayoutDashboard,
     description: "Business performance at a glance.",
+  },
+  {
+    path: "/all-brands",
+    title: "All brands",
+    icon: Layers,
+    description: "Every brand you can open, side by side: revenue, orders, ad spend and how current its data is.",
+    unlocks: ["Revenue, orders and ad spend for each brand and in total", "Which brand's data is behind", "Only what your role allows in each brand"],
   },
   {
     path: "/revenue",

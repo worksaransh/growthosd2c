@@ -22,10 +22,10 @@ describe("screen access rules", () => {
     }
   });
 
-  it("leaves the Overview open to everyone and nothing else", () => {
+  it("leaves the Overview and All brands open to everyone, and nothing else", () => {
     expect(accessFor("/")).toBeUndefined();
     const open = allModules().filter((screen) => accessFor(screen.path) === undefined);
-    expect(open.map((screen) => screen.path)).toEqual(["/"]);
+    expect(open.map((screen) => screen.path)).toEqual(["/", "/all-brands"]);
   });
 
   it("matches a screen's sub-paths but not look-alikes", () => {
@@ -52,7 +52,7 @@ describe("the navigation each role sees", () => {
   });
 
   it("shows someone with no roles only the Overview", () => {
-    expect(pathsFor([])).toEqual(["/"]);
+    expect(pathsFor([])).toEqual(["/", "/all-brands"]);
   });
 
   it("shows Marketing its own screens and not margins, payments or settings", () => {

@@ -2,6 +2,10 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-17 (late night): All brands
+
+- **All brands** (top of the sidebar, open to everyone signed in): every brand you can open, side by side for the chosen dates: net revenue and its change, orders, average order, ad spend, MER and how current each brand's data is, with a total. Each brand is read with your role **in that brand**, so a brand where your role has no revenue access shows no figures and is left out of the total (a database test puts a ₹9,999 order in such a brand and checks it never shows). A brand whose imported orders don't cover the dates is marked partial.
+
 ## 2026-11-17 (night): Data health on the Overview
 
 - **Overview:** a Data health panel above the tiles: for the brand open, the last day each source covers (Shopify orders, Meta, Google, Prozo, PayU), how many days old that is, and a state: Fresh (up to 2 days), Getting old (up to 7), Old, or No data (never "fresh by default"), plus the count of open alerts. A role sees only the sources behind screens it can open. On your real data it shows, for example, Parker's orders as Old (last day 6 Nov) and Crayola's as Fresh.
