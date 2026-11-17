@@ -24,7 +24,7 @@ export function Notice({ tone = "info", title, children, live }: NoticeProps) {
   return (
     <div
       role={tone === "error" ? "alert" : live ? "status" : undefined}
-      className={`flex gap-3 rounded-lg border border-l-[3px] border-line ${edgeClass} bg-surface p-3.5 text-sm`}
+      className={`flex gap-3 rounded-xl border border-l-[3px] border-line ${edgeClass} bg-surface p-3.5 text-sm`}
     >
       <Icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${iconClass}`} />
       <div className="min-w-0 flex-1">

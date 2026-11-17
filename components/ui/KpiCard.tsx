@@ -30,7 +30,7 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
   const delta = value !== null && previous != null ? computeDelta(unit, value, previous, polarity) : null;
   const DeltaIcon = delta ? DIRECTION_ICON[delta.direction] : null;
 
-  const className = `flex min-h-36 flex-col gap-1 rounded-lg border border-line bg-surface p-4 ${href ? "transition-colors hover:bg-wash" : ""}`;
+  const className = `flex min-h-36 flex-col gap-1 rounded-lg border border-line bg-surface p-5 ${href ? "transition-colors hover:border-line-strong hover:shadow-md" : ""}`;
 
   const content = (
     <>
@@ -42,7 +42,7 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
           <span className="sr-only">No data available</span>
         </p>
       ) : (
-        <p className="text-[1.75rem] font-semibold leading-9 tracking-tight">{formatKpiValue(unit, value)}</p>
+        <p className="text-[2rem] font-semibold leading-10 tracking-tight">{formatKpiValue(unit, value)}</p>
       )}
 
       <div className="mt-auto flex flex-col items-start gap-1.5 pt-2">

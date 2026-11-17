@@ -11,9 +11,9 @@ import { BrandSwitcher } from "@/features/brands/BrandSwitcher";
 import type { BrandRef } from "@/lib/access/brand";
 
 // Rows are 44px tall on a phone (the drawer), where a thumb is the pointer, and compact on a desktop.
-const ROW = "flex w-full items-center gap-2.5 rounded-md px-2.5 py-3 text-sm transition-colors lg:py-1.5";
+const ROW = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-3 text-sm transition-colors lg:py-1.5";
 const ROW_IDLE = "text-ink-2 hover:bg-wash hover:text-ink";
-const ROW_ACTIVE = "bg-wash font-medium text-ink";
+const ROW_ACTIVE = "bg-wash font-semibold text-accent";
 
 type LinkFor = (path: string) => string;
 type Counts = Readonly<Record<string, number>>;
@@ -31,7 +31,7 @@ function SoonPill() {
 /** How many things on a screen need attention, shown beside its name. */
 function CountPill({ count }: { count: number }) {
   return (
-    <span className="ml-auto shrink-0 rounded-full bg-ink px-1.5 py-px text-[10px] font-semibold leading-4 text-page">
+    <span className="ml-auto shrink-0 rounded-full bg-accent px-1.5 py-px text-[10px] font-semibold leading-4 text-on-accent">
       <span aria-hidden>{count > 99 ? "99+" : count}</span>
       <span className="sr-only">, {count} need attention</span>
     </span>

@@ -5,37 +5,40 @@
    always ship with an icon and a label. */
 :root {
   color-scheme: light;
-  --page: #f9f9f7;
-  --surface: #fcfcfb;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  /* Darker than the chart-axis grey in the reference palette: this is used for 12px helper text,
-     which needs 4.5:1 (this is 5.3:1 on the surface; #898781 is only 3.5:1). */
-  --muted: #6b6a65;
-  --line: #e1e0d9;
-  --line-strong: #c3c2b7;
-  --wash: rgba(11, 11, 11, 0.05);
-  --accent: #2a78d6;
+  --page: #f4f5fa;
+  --surface: #ffffff;
+  --ink: #14151f;
+  --ink-2: #4a4c5e;
+  /* 5.2:1 on the surface: used for 12px helper text, which needs 4.5:1. */
+  --muted: #666880;
+  --line: #e6e7ef;
+  --line-strong: #cfd1de;
+  --wash: rgba(67, 56, 202, 0.06);
+  --accent: #4338ca;
+  --on-accent: #ffffff;
   --good: #0ca30c;
   --good-ink: #006300;
   --warning: #fab219;
   --serious: #ec835a;
   --critical: #d03b3b;
+  --card-shadow: 0 1px 2px rgba(20, 21, 31, 0.04), 0 4px 14px rgba(20, 21, 31, 0.04);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --page: #0d0d0d;
-    --surface: #1a1a19;
-    --ink: #ffffff;
-    --ink-2: #c3c2b7;
-    --muted: #898781;
-    --line: #2c2c2a;
-    --line-strong: #383835;
-    --wash: rgba(255, 255, 255, 0.07);
-    --accent: #3987e5;
+    --page: #0e0f16;
+    --surface: #181925;
+    --ink: #f5f5fa;
+    --ink-2: #c4c6d6;
+    --muted: #9395aa;
+    --line: #2a2c3c;
+    --line-strong: #3a3d52;
+    --wash: rgba(139, 147, 255, 0.1);
+    --accent: #8b93ff;
+    --on-accent: #0e0f16;
     --good-ink: #0ca30c;
+    --card-shadow: none;
   }
 }
 
@@ -49,6 +52,9 @@
   --color-line-strong: var(--line-strong);
   --color-wash: var(--wash);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
   --color-good: var(--good);
   --color-good-ink: var(--good-ink);
   --color-warning: var(--warning);
@@ -71,4 +77,25 @@
   textarea {
     font-size: 16px;
   }
+}
+
+/* One look for the whole app. Primary controls (the ink-filled ones) take the accent colour; cards are white, rounded and softly lifted off the tinted page. */
+.bg-ink.text-page {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+[class~="bg-surface"][class~="rounded-lg"][class~="border"] {
+  box-shadow: var(--card-shadow);
+}
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
 }

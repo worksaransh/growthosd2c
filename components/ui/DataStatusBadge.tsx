@@ -17,7 +17,7 @@ export function DataStatusBadge({ status }: { status: DataStatus }) {
   return (
     <span
       title={DATA_STATUS_HELP[status]}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-ink-2"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-wash px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-ink-2"
     >
       <Icon size={12} aria-hidden className={className} />
       {DATA_STATUS_LABEL[status]}

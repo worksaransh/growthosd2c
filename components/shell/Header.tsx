@@ -21,7 +21,7 @@ type HeaderProps = {
 
 export function Header({ brand, timezone, fyStartMonth, email, roles, permissions, twoStepEnabled, counts, signOutAction }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-2.5 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-surface/85 px-4 backdrop-blur py-2.5 sm:px-6 lg:px-8">
       <MobileNav brand={brand} permissions={permissions} counts={counts} />
       {/* On a phone the sidebar is hidden, so the brand stays visible (and switchable) here. */}
       <div className="lg:hidden">
