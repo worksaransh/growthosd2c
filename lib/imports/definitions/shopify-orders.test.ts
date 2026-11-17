@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { inferColumns } from "../infer";
 import { suggestMapping } from "../mapping";
 import type { MappedRecord, NormalizeRow } from "../types";
-import { SHOPIFY_ORDERS, buildOrderDrafts, classifyPayment, cleanText, customerKeyOf, usableEmail, usablePhone } from "./shopify-orders";
+import { SHOPIFY_ORDERS, buildOrderDrafts, classifyPayment, cleanText, customerKeyOf, paymentFromCheckout, usableEmail, usablePhone } from "./shopify-orders";
 
 // The header row of Shopify's "Export orders" CSV.
 const SHOPIFY_HEADERS = [
@@ -254,5 +254,33 @@ describe("who is a customer: emails and phone numbers that can identify one pers
     expect(customerKeyOf("", "9999999999")).toBeNull();
     expect(customerKeyOf("none", "12345")).toBeNull();
     expect(customerKeyOf(null, "9.81235E+09")).toBeNull();
+  });
+});
+
+describe("how an order was paid when Shopify's payment method is empty (GoKwik cash on delivery)", () => {
+  it("reads the checkout's own note first, then a COD tag, and says it came through GoKwik", () => {
+    expect(paymentFromCheckout("COD, GoKwik, ORDER_CONFIRMED", "gokwik_cid: abc\nPayment_Method: Cash on Delivery\nPayment_Sub_Method: COD")).toBe("Gokwik Cash on Delivery");
+    expect(paymentFromCheckout("COD, GoKwik", null)).toBe("Gokwik Cash on Delivery");
+    expect(paymentFromCheckout("cod", "")).toBe("Cash on Delivery");
+    expect(paymentFromCheckout("GoKwik", "Payment_Method: UPI")).toBe("Gokwik UPI");
+  });
+
+  it("guesses nothing when the order says nothing", () => {
+    expect(paymentFromCheckout(null, null)).toBeNull();
+    expect(paymentFromCheckout("GoKwik, VIP", "utm_source: google")).toBeNull();
+    expect(paymentFromCheckout("Decode, Recode", null)).toBeNull(); // "cod" inside another word is not the COD tag
+  });
+
+  it("classifies the result as cash on delivery or prepaid", () => {
+    expect(classifyPayment(paymentFromCheckout("COD, GoKwik", null))).toBe("cod");
+    expect(classifyPayment(paymentFromCheckout("GoKwik", "Payment_Method: UPI"))).toBe("prepaid");
+  });
+
+  it("is used only when Shopify's own payment method is empty", () => {
+    const base = { order_name: "#1", created_at: NOW, total: 100, subtotal: 100, item_quantity: 1, item_price: 100, item_name: "Pen", tags: "COD, GoKwik", note_attributes: "Payment_Method: Cash on Delivery" };
+    const blank = buildOrderDrafts([{ rowNumber: 2, record: rec({ ...base }) }], "Asia/Kolkata").drafts[0];
+    expect([blank.paymentMethod, blank.paymentType]).toEqual(["Gokwik Cash on Delivery", "cod"]);
+    const stated = buildOrderDrafts([{ rowNumber: 2, record: rec({ ...base, payment_method: "Gokwik UPI" }) }], "Asia/Kolkata").drafts[0];
+    expect([stated.paymentMethod, stated.paymentType]).toEqual(["Gokwik UPI", "prepaid"]);
   });
 });

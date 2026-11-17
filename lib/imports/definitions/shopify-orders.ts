@@ -26,6 +26,8 @@ export const ORDER_FIELDS: FieldDef[] = [
   { key: "payment_ref", label: "Payment reference", type: "string", aliases: ["payment reference", "payment id", "payment references", "payment gateway reference"] },
   { key: "refunded_amount", label: "Refunded amount", type: "currency", aliases: ["refunded amount", "total refunded", "refund amount"] },
   { key: "cancelled_at", label: "Cancelled at", type: "datetime", aliases: ["cancelled at", "canceled at", "cancel date"] },
+  { key: "tags", label: "Order tags", type: "string", aliases: ["tags", "order tags"] },
+  { key: "note_attributes", label: "Note attributes", type: "string", aliases: ["note attributes", "additional details", "cart attributes"] },
   { key: "source", label: "Sales channel", type: "string", aliases: ["source", "sales channel", "channel"] },
   { key: "shipping_city", label: "Shipping city", type: "string", aliases: ["shipping city", "city"] },
   { key: "shipping_state", label: "Shipping state", type: "string", aliases: ["shipping province name", "shipping province", "shipping state", "state"] },
@@ -46,6 +48,21 @@ export function classifyPayment(method: string | null): PaymentType {
   const text = method?.trim().toLowerCase() ?? "";
   if (text === "") return "unknown";
   return /\bcod\b|cash on delivery|pay on delivery|cash\b/.test(text) ? "cod" : "prepaid";
+}
+
+/**
+ * How an order was paid, when Shopify's own "Payment Method" column is empty. A checkout app such as GoKwik places cash-on-delivery orders with no payment
+ * gateway at all (there is no payment yet), and says what happened in the order's note attributes ("Payment_Method: Cash on Delivery") and tags ("COD",
+ * "GoKwik"). Half of this business's orders are like that; read as "payment not known" they made the COD share and every COD figure wrong.
+ * The note attribute is used first (it is the checkout's own statement), then a COD tag. Nothing is guessed when neither is there.
+ */
+export function paymentFromCheckout(tags: string | null, noteAttributes: string | null): string | null {
+  const stated = /(?:^|[\n\r,;])\s*Payment[_ ]Method\s*[:=]\s*([^\n\r,;]+)/i.exec(noteAttributes ?? "")?.[1]?.trim();
+  const tagList = (tags ?? "").split(",").map((tag) => tag.trim().toLowerCase());
+  const viaGokwik = tagList.includes("gokwik") || /gokwik/i.test(noteAttributes ?? "");
+  const method = stated && stated !== "" ? stated : tagList.includes("cod") ? "Cash on Delivery" : null;
+  if (!method) return null;
+  return viaGokwik && !/gokwik/i.test(method) ? `Gokwik ${method}` : method;
 }
 
 /** Shopify prefixes values that look like numbers (zip codes, phone numbers) with an apostrophe so Excel keeps them as text. */
@@ -257,7 +274,8 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
     const shippingTotal = pickMoney("shipping") ?? 0;
     const email = pickText("email");
     const phone = pickText("phone");
-    const paymentMethod = pickText("payment_method");
+    // Shopify's own payment method when it has one; otherwise what the checkout app wrote on the order (GoKwik's cash-on-delivery orders have no gateway).
+    const paymentMethod = pickText("payment_method") ?? paymentFromCheckout(pickText("tags"), pick((record) => text(record, "note_attributes")));
     const cancelled = pick((record) => moment(record, "cancelled_at"));
 
     drafts.push({

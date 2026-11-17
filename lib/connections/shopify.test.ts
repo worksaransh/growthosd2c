@@ -349,3 +349,23 @@ describe("the Shopify connector with a Client ID and Client secret", () => {
     expect(error.message).not.toContain(CREDS.clientSecret);
   });
 });
+
+describe("ordersCsv: what a checkout app wrote on the order", () => {
+  it("passes on the tags and how it was paid, and none of the buyer's device details", () => {
+    const { csv } = ordersCsv([
+      order({
+        paymentGatewayNames: [],
+        tags: ["COD", "GoKwik", "ORDER_CONFIRMED"],
+        customAttributes: [{ key: "customer_ip", value: "203.0.113.9" }, { key: "user_agent", value: "Mozilla" }, { key: "Payment_Method", value: "Cash on Delivery" }, { key: "Payment_Sub_Method", value: "COD" }, { key: "cart_token", value: "tok" }],
+      }),
+    ]);
+    const [first, second] = read(csv);
+    expect(first.Tags).toBe("COD, GoKwik, ORDER_CONFIRMED");
+    expect(first["Note Attributes"]).toBe("Payment_Method: Cash on Delivery\nPayment_Sub_Method: COD");
+    expect(first["Payment Method"]).toBe("");
+    expect(second.Tags).toBe("");
+    expect(csv).not.toContain("203.0.113.9");
+    expect(csv).not.toContain("Mozilla");
+    expect(csv).not.toContain("tok");
+  });
+});

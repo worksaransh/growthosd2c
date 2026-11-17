@@ -15,7 +15,8 @@ const ORDERS_QUERY = `query SyncOrders($query: String!, $after: String) {
       id name createdAt updatedAt cancelledAt
       displayFinancialStatus displayFulfillmentStatus
       currencyCode email phone sourceName
-      paymentGatewayNames discountCodes
+      paymentGatewayNames discountCodes tags
+      customAttributes { key value }
       subtotalPriceSet { shopMoney { amount } }
       totalShippingPriceSet { shopMoney { amount } }
       totalTaxSet { shopMoney { amount } }
@@ -77,6 +78,8 @@ type OrderNode = {
   sourceName: string | null;
   paymentGatewayNames: string[];
   discountCodes: string[];
+  tags?: string[];
+  customAttributes?: { key: string; value: string | null }[];
   subtotalPriceSet: Money;
   totalShippingPriceSet: Money;
   totalTaxSet: Money;
@@ -107,8 +110,17 @@ const fulfillment = (status: string | null): string => {
 export const ORDER_HEADERS = [
   "Name", "Id", "Email", "Created at", "Financial Status", "Fulfillment Status", "Currency", "Subtotal", "Shipping", "Taxes", "Total", "Discount Code",
   "Discount Amount", "Payment Method", "Payment Reference", "Refunded Amount", "Cancelled at", "Source", "Shipping Name", "Shipping City",
-  "Shipping Province Name", "Shipping Zip", "Phone", "Lineitem quantity", "Lineitem name", "Lineitem price", "Lineitem sku", "Lineitem discount",
+  "Shipping Province Name", "Shipping Zip", "Phone", "Lineitem quantity", "Lineitem name", "Lineitem price", "Lineitem sku", "Lineitem discount", "Tags", "Note Attributes",
 ] as const;
+
+// Only what says how the order was paid is passed on, in the export's own "key: value" lines. The other attributes a checkout writes (the buyer's IP address,
+// browser, cart token) are personal or useless here and are never copied into the app.
+const KEPT_ATTRIBUTES = /^payment[_ ](sub[_ ])?method$/i;
+const noteAttributes = (list: OrderNode["customAttributes"]): string =>
+  (list ?? [])
+    .filter((entry) => KEPT_ATTRIBUTES.test(entry.key) && entry.value)
+    .map((entry) => `${entry.key}: ${entry.value}`)
+    .join("\n");
 
 /** Orders as Shopify's "Export orders" CSV has them: one row per line item, the order's own columns on its first row only. */
 export function ordersCsv(orders: readonly OrderNode[]): { csv: string; rows: number } {
@@ -148,6 +160,8 @@ export function ordersCsv(orders: readonly OrderNode[]): { csv: string; rows: nu
         item ? amount(item.originalUnitPriceSet) : "",
         item?.sku ?? "",
         item ? amount(item.totalDiscountSet) : "",
+        first ? (order.tags ?? []).join(", ") : "",
+        first ? noteAttributes(order.customAttributes) : "",
       ]);
     });
   }
