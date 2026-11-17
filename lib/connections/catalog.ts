@@ -1,7 +1,7 @@
 // What each platform needs to be connected, in words a person can follow, and what the app does with it. Pure and browser-safe: the Connections
 // screen is drawn from it and the server checks every value again.
 
-export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo"] as const;
+export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo", "gokwik"] as const;
 export type ConnectionSource = (typeof CONNECTION_SOURCES)[number];
 
 export const isConnectionSource = (value: unknown): value is ConnectionSource => typeof value === "string" && (CONNECTION_SOURCES as readonly string[]).includes(value);
@@ -135,11 +135,29 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     reads: ["Shipments and their status", "Stock"],
     caution: "Saved keys are kept safely but Prozo isn't read automatically yet (we need their documentation first). Until then, import its reports as files.",
   },
+  gokwik: {
+    source: "gokwik",
+    label: "GoKwik",
+    accountLabel: "Merchant ID",
+    accountPlaceholder: "as GoKwik gave it",
+    keys: [
+      { key: "appId", label: "App ID", secret: false },
+      { key: "appSecret", label: "App secret", secret: true },
+    ],
+    steps: [
+      "Ask your GoKwik account manager for API access for this brand's checkout: the merchant ID, the app ID and secret, the API documentation, and whether orders, settlements, COD confirmations, RTO risk and abandoned checkouts can be read.",
+      "Parker and Crayola each need their own connection if GoKwik has given them separate merchant accounts.",
+      "Enter the merchant ID, app ID and app secret they send. The names of the boxes may change once we have their documentation.",
+    ],
+    syncs: false,
+    reads: ["Checkout orders and payment method", "Settlements", "COD confirmation and RTO risk", "Abandoned checkouts"],
+    caution: "Saved keys are kept safely but GoKwik isn't read automatically yet: we need their API documentation first. Until then, GoKwik cash-on-delivery orders are already recognised from the Shopify order tags.",
+  },
 };
 
 /** How often a connection may be read, in minutes. Shopify and Meta both allow far more; an hour is plenty for a dashboard. */
 export const INTERVAL_CHOICES = [15, 30, 60, 180, 360, 720, 1440] as const;
-export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60 };
+export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60, gokwik: 60 };
 
 export const intervalLabel = (minutes: number): string =>
   minutes < 60 ? `every ${minutes} minutes` : minutes === 60 ? "every hour" : minutes < 1440 ? `every ${minutes / 60} hours` : "once a day";

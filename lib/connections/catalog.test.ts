@@ -94,3 +94,12 @@ describe("cleanKeys", () => {
     expect(cleanKeys("shopify", { accessToken: "x".repeat(5000) }).ok).toBe(false);
   });
 });
+
+describe("GoKwik", () => {
+  it("can be connected for a brand, with its keys saved but not read yet", () => {
+    expect(SPECS.gokwik.syncs).toBe(false);
+    expect(cleanAccount("gokwik", "merchant_123").ok).toBe(true);
+    expect(cleanKeys("gokwik", { appId: "abc" }).ok).toBe(false);
+    expect(cleanKeys("gokwik", { appId: "abc", appSecret: "xyz" }).ok).toBe(true);
+  });
+});

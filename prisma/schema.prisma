@@ -225,7 +225,7 @@ model DataSource {
 model Connection {
   id              String    @id @default(cuid())
   businessId      String    @map("business_id")
-  // shopify | meta_ads | google_ads | payu | prozo
+  // shopify | meta_ads | google_ads | payu | prozo | gokwik
   source          String
   // What the key belongs to: a shop address, an ad account number.
   accountRef      String    @map("account_ref")
