@@ -2,6 +2,11 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-17 (later): customers come back? The cohort table
+
+- **Customers screen:** a cohort table by month of first order: the share of each cohort that ordered again in each following month, what each customer has paid so far (cumulative, after refunds, GST and shipping included: sales, not profit), and the second-order rate within 60 and 90 days. A month that is not over, and a 60 or 90 day window some customers have not had in full, show a dash, never a zero. The first month of the imported history is starred (it includes people who bought before). Looks at all imported orders, not the chosen dates.
+- Checked against real rows in the database tests (time zone edge, cancelled first order, refunds, buyers with no identity) and on the real brands: for example Parker's September cohort of 364 customers has 1.4% ordering again in October.
+
 ## 2026-11-17: monthly bills and the Monthly P&L (from the Parker and Crayola workbooks)
 
 **Added**

@@ -2,6 +2,7 @@ import { BarList } from "@/components/charts/BarList";
 import { DataTable } from "@/components/ui/DataTable";
 import { Notice } from "@/components/ui/Notice";
 import { AccessDenied } from "@/features/access/AccessDenied";
+import { CohortTable } from "@/features/customers/CohortTable";
 import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
 import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
@@ -10,10 +11,11 @@ import { ModuleEmptyState } from "@/features/modules/ModuleEmptyState";
 import { importableSources } from "@/lib/access/permissions";
 import { getCoverage } from "@/lib/coverage";
 import { dashboardContext } from "@/lib/dashboard/context";
-import { comparedWith } from "@/lib/date-range";
+import { comparedWith, todayInTimezone } from "@/lib/date-range";
 import { formatInr, formatInteger } from "@/lib/format";
 import { SALES_DEFINITIONS } from "@/lib/metrics/definitions";
 import { ratio, repeatRate } from "@/lib/metrics/formulas";
+import { cohortTable } from "@/lib/metrics/cohorts";
 import { comparable, periodCoverage, type KpiItem } from "@/lib/metrics/kpis";
 import { customerList, customerSummary, orderCoverage, salesSummary } from "@/lib/metrics/sales";
 import { findModule } from "@/lib/nav";
@@ -39,12 +41,13 @@ export default async function CustomersPage(props: PageProps<"/customers">) {
 
   const covered = periodCoverage(scope.range, coverage);
   const previousCovered = periodCoverage(scope.compare, coverage);
-  const [now, before, sales, salesBefore, top] = await Promise.all([
+  const [now, before, sales, salesBefore, top, cohorts] = await Promise.all([
     customerSummary(user.businessId, current),
     customerSummary(user.businessId, previous),
     salesSummary(user.businessId, current),
     salesSummary(user.businessId, previous),
     customerList(user.businessId, current, TOP),
+    cohortTable(user.businessId, timeZone, todayInTimezone(timeZone)),
   ]);
 
   // "New" is judged against the order history that was imported, so it can't be trusted for a period that starts where the history does.
@@ -135,6 +138,15 @@ export default async function CustomersPage(props: PageProps<"/customers">) {
               />
             </section>
           </>
+        )}
+
+        {cohorts.rows.length > 0 && (
+          <section aria-labelledby="cohort-title" className="flex flex-col gap-3">
+            <h2 id="cohort-title" className="text-xs font-medium uppercase tracking-wide text-muted">
+              Do customers come back? By month of first order
+            </h2>
+            <CohortTable rows={cohorts.rows} anonymousOrders={cohorts.anonymousOrders} firstCohort={coverage.from.slice(0, 7)} />
+          </section>
         )}
 
         <details className="rounded-lg border border-line bg-surface px-4 py-3 text-sm">

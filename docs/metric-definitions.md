@@ -342,6 +342,10 @@ the summary for ten periods (including the days a cost changes), by day, by paym
 exports (workbooks recomputed from their formulas) against it; and checks what happens with no shipments report, no payments report, no costs and
 only a store-wide product cost. A browser run compared every tile, statement line, table and download with the same figures.
 
+## Customer cohorts (exact rules)
+
+`lib/metrics/cohorts.ts`. A customer is in the cohort of the month (business time zone) of their first order that was not cancelled; buyers with no email or phone are not customers and are counted apart. Cell (cohort, k) = customers who ordered in the k-th month after the first, divided by the cohort size; month 0 is always 100%. Paid per customer = the sum of (order total − refunded amount) over the cohort's orders up to month k, divided by the cohort size (GST and shipping included: sales, not profit). The second-order rate counts customers whose second order was within 60 (or 90) days of the first, shown only when the cohort's last day plus 60 (or 90) days has passed. Months that are not over are dashes.
+
 ## Monthly P&L (exact rules)
 
 The Monthly P&L (Profitability, Monthly P&L) is the layout the business keeps its own workbook in. The arithmetic is `lib/metrics/monthly-pnl.ts`, the bills are `lib/costs/monthly.ts` and the lines are `lib/costs/monthly-lines.ts`.
