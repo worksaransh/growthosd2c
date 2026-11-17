@@ -4,15 +4,22 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PageActions } from "@/features/dashboard/PageActions";
 import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
+import { DataHealth, type HealthSource } from "@/features/overview/DataHealth";
 import { SetupChecklist } from "@/features/overview/SetupChecklist";
-import { can } from "@/lib/access/current-user";
+import { can, permissionSet } from "@/lib/access/current-user";
 import { canOpen } from "@/lib/access/routes";
+import { openAlertCount } from "@/lib/alerts/service";
+import { freshness } from "@/lib/dashboard/freshness";
+import { adCoverage } from "@/lib/metrics/marketing";
+import { shipmentCoverage } from "@/lib/metrics/operations";
+import { paymentCoverage } from "@/lib/metrics/payments";
+import { orderCoverage } from "@/lib/metrics/sales";
 import { getCoverage } from "@/lib/coverage";
 import { dashboardContext } from "@/lib/dashboard/context";
 import { loadBlended, type BlendedData } from "@/lib/dashboard/marketing-data";
 import { loadShipments, type ShipmentData } from "@/lib/dashboard/operations-data";
 import { loadSales, type SalesData } from "@/lib/dashboard/sales-data";
-import { COMPARE_LABELS, comparedWith } from "@/lib/date-range";
+import { COMPARE_LABELS, comparedWith, todayInTimezone } from "@/lib/date-range";
 import { hrefWithFilters } from "@/lib/filter-links";
 import { OVERVIEW_KPI_GROUPS, type KpiDef } from "@/lib/kpis";
 import { checkRequirements, type Coverage } from "@/lib/requirements";
@@ -50,6 +57,24 @@ export default async function OverviewPage(props: PageProps<"/">) {
   const operations: ShipmentData | null = showsOperations && coverage.prozo ? await loadShipments(ctx) : null;
   const carried = filtersToSearchParams(filters);
 
+  // How current each source is, for the roles that can open the screen behind it.
+  const today = todayInTimezone(ctx.timeZone);
+  const [orderDays, metaDays, googleDays, shipmentDays, paymentDays, openAlerts] = await Promise.all([
+    orderCoverage(user.businessId, ctx.timeZone),
+    adCoverage(user.businessId, ["meta"]),
+    adCoverage(user.businessId, ["google"]),
+    shipmentCoverage(user.businessId, ctx.timeZone),
+    paymentCoverage(user.businessId, ctx.timeZone),
+    openAlertCount(user.businessId, permissionSet(user)),
+  ]);
+  const health: HealthSource[] = [
+    { label: "Shopify orders", href: "/orders", freshness: freshness(orderDays?.to ?? null, today) },
+    { label: "Meta ads", href: "/marketing/meta-ads", freshness: freshness(metaDays?.to ?? null, today) },
+    { label: "Google ads", href: "/marketing/google-ads", freshness: freshness(googleDays?.to ?? null, today) },
+    { label: "Prozo shipments", href: "/operations/shipping", freshness: freshness(shipmentDays?.to ?? null, today) },
+    { label: "PayU payments", href: "/payments/transactions", freshness: freshness(paymentDays?.to ?? null, today) },
+  ].filter((source) => canOpen(granted, source.href));
+
   return (
     <>
       <PageHeader
@@ -57,6 +82,8 @@ export default async function OverviewPage(props: PageProps<"/">) {
         actions={<PageActions granted={granted} importSources={["shopify", "meta_ads", "google_ads", "prozo", "payu"]} exportIds={[]} query={query} />}
       />
       <ScopeSummary range={scope.range} compare={scope.compare} compareLabel={COMPARE_LABELS[filters.compare.preset]} />
+
+      {health.length > 0 && <DataHealth sources={health} openAlerts={openAlerts} brandName={business.name} />}
 
       {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}
       {can(user, "admin.users") && <SetupChecklist coverage={coverage} business={business} />}

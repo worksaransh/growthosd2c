@@ -2,6 +2,11 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-17 (night): Data health on the Overview
+
+- **Overview:** a Data health panel above the tiles: for the brand open, the last day each source covers (Shopify orders, Meta, Google, Prozo, PayU), how many days old that is, and a state: Fresh (up to 2 days), Getting old (up to 7), Old, or No data (never "fresh by default"), plus the count of open alerts. A role sees only the sources behind screens it can open. On your real data it shows, for example, Parker's orders as Old (last day 6 Nov) and Crayola's as Fresh.
+- Not yet: choosing which tiles you see (Customize), and the search box and brand-freshness pill in the header.
+
 ## 2026-11-17 (evening): plan against actual
 
 - **Profitability, Monthly plan:** the volume plan from your workbook: planned orders, average order value (ex-GST) and, optionally, marketing as a share of revenue, for each month. Needs the Costs and expenses permission; every change is in the activity log. New table `monthly_plans` (migration `20261117150000_monthly_plans`; undo: stop using the screen, dropping the table loses only the typed plan).
