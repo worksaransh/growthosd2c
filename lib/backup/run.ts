@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import pg from "pg";
+import { uploadRoot } from "@/lib/imports/storage";
 import { backupDue, backupName, compareCounts, parseBackupName, policyFromEnv, selectToKeep, type BackupPolicy, type TableCounts } from "./policy";
 
 export type BackupRecord = {
@@ -38,19 +39,20 @@ export type BackupOptions = {
   log?: (message: string) => void;
 };
 
-export const defaultBackupDir = (): string => path.join(path.resolve(process.env.UPLOAD_DIR ?? path.join(process.cwd(), "uploads")), "backups", "auto");
+// Runtime folders, not part of the build: the comments keep the bundler from trying to trace them (the production build fails on the Postgres folder, which it may not read).
+export const defaultBackupDir = (): string => path.join(/*turbopackIgnore: true*/ uploadRoot(), "backups", "auto");
 
 export function postgresBin(env: NodeJS.ProcessEnv = process.env): string {
   if (env.PG_BIN) return env.PG_BIN;
   for (const version of [18, 17, 16, 15]) {
-    const dir = `C:\\Program Files\\PostgreSQL\\${version}\\bin`;
-    if (existsSync(dir)) return dir;
+    const dir = ["C:", "Program Files", "PostgreSQL", String(version), "bin"].join("\\");
+    if (existsSync(/*turbopackIgnore: true*/ dir)) return dir;
   }
   return "";
 }
 const tool = (name: string) => {
   const bin = postgresBin();
-  return bin ? path.join(bin, process.platform === "win32" ? `${name}.exe` : name) : name;
+  return bin ? path.join(/*turbopackIgnore: true*/ bin, process.platform === "win32" ? `${name}.exe` : name) : name;
 };
 
 type Connection = { host: string; port: string; user: string; password: string; database: string };
