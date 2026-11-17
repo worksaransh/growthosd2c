@@ -2,6 +2,11 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-17 (evening): plan against actual
+
+- **Profitability, Monthly plan:** the volume plan from your workbook: planned orders, average order value (ex-GST) and, optionally, marketing as a share of revenue, for each month. Needs the Costs and expenses permission; every change is in the activity log. New table `monthly_plans` (migration `20261117150000_monthly_plans`; undo: stop using the screen, dropping the table loses only the typed plan).
+- **Monthly P&L, Plan against actual:** appears once any month has a plan. Orders (plan against orders not cancelled), gross order value (orders × average order value against gross product sales ex-GST) and marketing share of revenue (only for months whose marketing costs are known), each with the difference (actual minus plan) and its percent. A plan is labelled Plan and never mixed into an actual.
+
 ## 2026-11-17 (later): customers come back? The cohort table
 
 - **Customers screen:** a cohort table by month of first order: the share of each cohort that ordered again in each following month, what each customer has paid so far (cumulative, after refunds, GST and shipping included: sales, not profit), and the second-order rate within 60 and 90 days. A month that is not over, and a 60 or 90 day window some customers have not had in full, show a dash, never a zero. The first month of the imported history is starred (it includes people who bought before). Looks at all imported orders, not the chosen dates.

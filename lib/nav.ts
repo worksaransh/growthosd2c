@@ -212,6 +212,14 @@ export const NAV: NavItem[] = [
         unlocks: ["Revenue ex-GST, logistics, gateway, marketing and fixed costs per month", "Every line as a share of revenue", "Net result before and after product cost"],
       },
       {
+        path: "/profitability/monthly-plan",
+        title: "Monthly plan",
+        description: "Your plan for each month (orders, average order value, marketing share), set beside the real figures on the Monthly P&L.",
+        tool: true,
+        noFilters: true,
+        unlocks: ["Plan against actual on the Monthly P&L", "The gap in orders, gross order value and marketing share", "A plan is always labelled Plan, never an actual"],
+      },
+      {
         path: "/profitability/monthly-costs",
         title: "Monthly costs",
         description: "Type in a month's real bills (Prozo, GoKwik, ad platforms, retainers), ex-GST, with the share of an invoice that belongs to this brand.",

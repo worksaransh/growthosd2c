@@ -362,6 +362,8 @@ The Monthly P&L (Profitability, Monthly P&L) is the layout the business keeps it
 | Net profit | Net result − product cost. Missing until the month's product cost is entered | |
 | % of revenue | Each line's Total ÷ the Total revenue | |
 
+**Plan against actual.** The plan (Monthly plan screen) is planned orders, planned average order value ex-GST and optionally planned marketing as a percent of revenue, per month. Orders: plan against orders not cancelled. Gross order value: orders × average order value against gross product sales ex-GST (engraving apart). Marketing: planned percent against marketing cost ÷ total revenue, only where the month's marketing cost has a figure. Difference = actual − plan; percent = difference ÷ plan. A month with no plan is not compared.
+
 A shared invoice is stored as the whole invoice and the percent that belongs to this brand; the line's amount is the total times the percent, rounded to the paisa.
 
 ## Reconciliation and data quality (exact rules)

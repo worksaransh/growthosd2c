@@ -9,6 +9,7 @@ import { buildExport } from "@/lib/export/datasets";
 import { buildExportContext } from "@/lib/export/context";
 import { documentToXlsx } from "@/lib/export/xlsx";
 import { monthlyCostsFor, saveMonthlyCosts, type MonthlyActor } from "./monthly";
+import { plansFor, saveMonthlyPlans } from "./monthly-plan";
 
 const actorOf = (tenant: Tenant, permissions: MonthlyActor["permissions"] = ["manage.costs"]): MonthlyActor => ({ id: tenant.userId, businessId: tenant.businessId, permissions });
 
@@ -78,5 +79,28 @@ describe("monthly bills", () => {
     expect(row("COD handling charge")).toBeUndefined();
     expect(row("Total: Payment gateway (GoKwik)")?.m2026_09).toBe(1465.03);
     expect(Buffer.byteLength(Buffer.from(await documentToXlsx(document)))).toBeGreaterThan(1000);
+  });
+
+  it("keeps a monthly plan apart from the bills: saves it, clears a month, refuses without the permission, and logs it", async () => {
+    await expect(saveMonthlyPlans(actorOf(tenant, ["view.profitability"]), [{ month: "2026-09", orders: "100", aov: "1000" }])).rejects.toBeInstanceOf(AccessError);
+    const first = await saveMonthlyPlans(actorOf(tenant), [
+      { month: "2026-09", orders: "3,602", aov: "1050", marketingPercent: "40" },
+      { month: "2026-10", orders: "2807", aov: "1100" },
+      { month: "2026-11", orders: "", aov: "" },
+    ]);
+    expect(first).toEqual({ saved: 2, removed: 0 });
+    const plans = await plansFor(tenant.businessId, ["2026-09-01", "2026-10-01", "2026-11-01"]);
+    expect(plans.get("2026-09-01")).toEqual({ orders: 3602, aov: 1050, marketingPercent: 40 });
+    expect(plans.get("2026-10-01")).toEqual({ orders: 2807, aov: 1100, marketingPercent: null });
+    expect(plans.has("2026-11-01")).toBe(false);
+    expect((await plansFor(other.businessId, ["2026-09-01"])).size).toBe(0);
+
+    const second = await saveMonthlyPlans(actorOf(tenant), [{ month: "2026-10", orders: "", aov: "" }]);
+    expect(second.removed).toBe(1);
+    expect((await plansFor(tenant.businessId, ["2026-10-01"])).size).toBe(0);
+    const log = await db.auditLog.findFirst({ where: { businessId: tenant.businessId, action: "plan.monthly_set" }, orderBy: { createdAt: "desc" } });
+    expect(describeAudit({ action: log!.action, before: log!.beforeJson as never, after: log!.afterJson as never })).toBe("Changed the plan for 1 month");
+    // The plan never touches the bills.
+    expect((await monthlyCostsFor(tenant.businessId, ["2026-09-01"])).get("2026-09-01")?.has("orders")).toBeFalsy();
   });
 });

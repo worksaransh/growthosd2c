@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { MonthlyPnlTable, monthTitle } from "@/features/monthly/MonthlyPnlTable";
+import { PlanTable } from "@/features/monthly/PlanTable";
 import { can } from "@/lib/access/current-user";
 import { dashboardContext } from "@/lib/dashboard/context";
 import { monthlyPnl } from "@/lib/dashboard/monthly-pnl";
@@ -35,9 +36,12 @@ export default async function MonthlyPnlPage(props: PageProps<"/profitability/mo
       <DashboardHeader ctx={ctx} path={PATH} importSources={["shopify"]} exportIds={["monthly-pnl", "pnl"]} hasData />
       <div className="flex flex-col gap-5">
         {can(user, "manage.costs") && (
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Link href="/profitability/monthly-costs" className="inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent hover:opacity-90">
               Enter a month&apos;s bills
+            </Link>
+            <Link href="/profitability/monthly-plan" className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 text-sm font-medium hover:bg-wash">
+              Set the monthly plan
             </Link>
           </div>
         )}
@@ -51,6 +55,7 @@ export default async function MonthlyPnlPage(props: PageProps<"/profitability/mo
           </Notice>
         ) : null}
         <MonthlyPnlTable months={data.months} rows={data.rows} />
+        {data.plan.length > 0 && <PlanTable months={data.months} lines={data.plan} />}
         <p className="text-xs text-ink-2">
           Revenue is ex-GST: Shopify&apos;s amounts include GST, and it is taken out at 18%, so those lines are Calculated. A cost with no bill is shown as a dash, never zero; a total adds only what is
           entered and says how many of its lines that is. † is spend the ad platform reported, used because no bill is entered for the month. * means a whole section of costs is still missing, so

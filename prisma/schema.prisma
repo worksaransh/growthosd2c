@@ -54,6 +54,7 @@ model Business {
   connections       Connection[]
   metricChecks      MetricCheck[]
   monthlyCosts      MonthlyCost[]
+  monthlyPlans      MonthlyPlan[]
 
   @@map("businesses")
 }
@@ -95,6 +96,7 @@ model User {
   connections   Connection[]
   metricChecks  MetricCheck[]
   monthlyCosts  MonthlyCost[]
+  monthlyPlans  MonthlyPlan[]
 
   @@index([businessId])
   @@map("users")
@@ -1150,4 +1152,27 @@ model MonthlyCost {
 
   @@unique([businessId, month, lineKey])
   @@map("monthly_costs")
+}
+
+/// What the business planned for a month (its volume plan): orders, average order value and, optionally, marketing as a share of revenue. A plan is never
+/// an actual: the Monthly P&L shows it beside the real figures, labelled Plan.
+model MonthlyPlan {
+  id               String   @id @default(cuid())
+  businessId       String   @map("business_id")
+  /// The first day of the month.
+  month            DateTime @db.Date
+  orders           Int
+  /// Planned gross order value per order, ex-GST, as the workbook's Volume Plan has it.
+  aov              Decimal  @db.Decimal(14, 2)
+  /// Planned marketing spend as a percent of total revenue (40 means 40%).
+  marketingPercent Decimal? @map("marketing_percent") @db.Decimal(6, 2)
+  createdById      String   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@unique([businessId, month])
+  @@map("monthly_plans")
 }
