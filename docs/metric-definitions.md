@@ -349,7 +349,7 @@ The Monthly P&L (Profitability, Monthly P&L) is the layout the business keeps it
 | Line | Rule | Status |
 |---|---|---|
 | Orders | Orders in the month that were not cancelled | Counted |
-| Gross product sales, discounts, cancellations, refunds, delivery fee | Shopify's amounts (which include GST) divided by 1.18 | Calculated (assumes 18% GST included in prices) |
+| Gross product sales, engraving and personalization, discounts, cancellations, refunds, delivery fee | Shopify's amounts (which include GST) divided by 1.18. Order lines named "Personalization…" or "Engraving…" are taken out of goods sold and shown as their own line | Calculated (assumes 18% GST included in prices) |
 | Total revenue (ex-GST) | Gross − discounts − cancelled − refunds + delivery fee | Calculated |
 | Memo: GST | The same amounts incl. GST less ex-GST | Calculated |
 | Each cost line | The bill typed in for the month, ex-GST. No bill: a dash, never zero. Meta and Google: the platform's spend for the month when no bill is entered | Actual (bill) or † platform |

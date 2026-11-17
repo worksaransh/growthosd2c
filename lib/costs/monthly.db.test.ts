@@ -5,6 +5,9 @@ import { AccessError } from "@/lib/access/errors";
 import { describeAudit } from "@/lib/access/audit-text";
 import { db } from "@/lib/db";
 import { createTenant, type Tenant } from "@/tests/db/harness";
+import { buildExport } from "@/lib/export/datasets";
+import { buildExportContext } from "@/lib/export/context";
+import { documentToXlsx } from "@/lib/export/xlsx";
 import { monthlyCostsFor, saveMonthlyCosts, type MonthlyActor } from "./monthly";
 
 const actorOf = (tenant: Tenant, permissions: MonthlyActor["permissions"] = ["manage.costs"]): MonthlyActor => ({ id: tenant.userId, businessId: tenant.businessId, permissions });
@@ -61,5 +64,19 @@ describe("monthly bills", () => {
     await expect(saveMonthlyCosts(actorOf(tenant), { month: "2026-10", entries: [{ lineKey: "inward", amount: "5" }, { lineKey: "nope", amount: "1" }] })).rejects.toBeInstanceOf(AccessError);
     await expect(saveMonthlyCosts(actorOf(tenant), { month: "2026-10", entries: [{ lineKey: "inward", amount: "5" }, { lineKey: "inward", amount: "6" }] })).rejects.toBeInstanceOf(AccessError);
     expect((await monthlyCostsFor(tenant.businessId, ["2026-10-01"])).size).toBe(0);
+  });
+
+  it("downloads as the workbook's layout: a column per month, the bills as Actual figures, missing lines left empty", async () => {
+    await saveMonthlyCosts(actorOf(tenant), { month: "2026-09", entries: [{ lineKey: "forward_freight", amount: "39011" }, { lineKey: "gokwik_cod", amount: "1465.03" }] });
+    const range = { from: "2026-09-01", to: "2026-09-30" };
+    const context = await buildExportContext({ businessId: tenant.businessId, email: "t@example.com", permissions: ["view.profitability"] }, { name: "TEST monthly-a", timezone: "Asia/Kolkata" }, range);
+    const document = await buildExport("monthly-pnl", context);
+    expect(document.sheets[0].columns.map((column) => column.label)).toEqual(["Line item (₹/month)", "Sep-26", "Total", "% of revenue"]);
+    const row = (label: string) => document.sheets[0].rows.find((entry) => entry.line === label);
+    expect(row("Forward freight")?.m2026_09).toBe(39011);
+    expect(row("Forward freight")?.total).toBe(39011);
+    expect(row("COD handling charge")).toBeUndefined();
+    expect(row("Total: Payment gateway (GoKwik)")?.m2026_09).toBe(1465.03);
+    expect(Buffer.byteLength(Buffer.from(await documentToXlsx(document)))).toBeGreaterThan(1000);
   });
 });

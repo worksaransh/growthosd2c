@@ -93,6 +93,20 @@ function summarize(row: SummaryRow): SalesSummary {
   };
 }
 
+/**
+ * What customers paid for personalization or engraving in the period, at the price paid (GST included), from the lines of every order placed (cancelled
+ * ones too, since the cancellation line takes them off again). Shopify sells it as a product line ("Personalization Charge"); read as a product it would
+ * be counted as goods sold, and the P&L shows it as its own revenue line instead.
+ */
+export async function personalizationRevenue(businessId: string, w: Window): Promise<number> {
+  const [row] = await db.$queryRaw<{ amount: number | null }[]>(Prisma.sql`
+    WITH ${ORDERS(businessId, w)}
+    SELECT COALESCE(SUM(oi.unit_price * oi.quantity), 0)::float8 AS amount
+    FROM order_items oi JOIN o ON o.id = oi.order_id
+    WHERE oi.title ~* '^(personali[sz]ation|engraving)'`);
+  return money(f(row?.amount));
+}
+
 export async function salesSummary(businessId: string, w: Window): Promise<SalesSummary> {
   const [row] = await db.$queryRaw<SummaryRow[]>(Prisma.sql`WITH ${ORDERS(businessId, w)} SELECT ${SUMMARY} FROM o`);
   return summarize(row);

@@ -3,7 +3,7 @@ import { monthlyCostsFor } from "@/lib/costs/monthly";
 import { adsByChannel } from "@/lib/metrics/marketing";
 import { buildMonthlyPnl, monthsOfRange, type MonthInput, type PnlRow } from "@/lib/metrics/monthly-pnl";
 import { windowOf } from "@/lib/metrics/period";
-import { salesSummary } from "@/lib/metrics/sales";
+import { personalizationRevenue, salesSummary } from "@/lib/metrics/sales";
 import { periodCoverage } from "@/lib/metrics/kpis";
 import type { OrderCoverage } from "@/lib/metrics/sales";
 
@@ -21,12 +21,13 @@ export async function monthlyPnl(businessId: string, timeZone: string, range: Da
     months.map(async (month) => {
       const whole: DateRange = { from: `${month}-01`, to: endOfMonth(`${month}-01`) };
       const covered = periodCoverage(whole, orders);
-      const [sales, ads] = await Promise.all([covered === "none" ? Promise.resolve(null) : salesSummary(businessId, windowOf(whole, timeZone)), adsByChannel(businessId, whole)]);
+      const window = windowOf(whole, timeZone);
+      const [sales, personalization, ads] = await Promise.all([covered === "none" ? Promise.resolve(null) : salesSummary(businessId, window), covered === "none" ? Promise.resolve(0) : personalizationRevenue(businessId, window), adsByChannel(businessId, whole)]);
       const stored = bills.get(`${month}-01`);
       return {
         month,
         sales: sales
-          ? { netOrders: sales.netOrders, gross: sales.gross, discounts: sales.discounts, cancellations: sales.cancellations, refunds: sales.refunds, shipping: sales.shipping }
+          ? { netOrders: sales.netOrders, gross: sales.gross, personalization, discounts: sales.discounts, cancellations: sales.cancellations, refunds: sales.refunds, shipping: sales.shipping }
           : null,
         adSpend: { meta: ads.meta.spend > 0 ? ads.meta.spend : null, google: ads.google.spend > 0 ? ads.google.spend : null },
         bills: new Map([...(stored?.entries() ?? [])].map(([key, entry]) => [key, entry.amount])),

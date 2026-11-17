@@ -106,6 +106,7 @@ export const PART_SOURCES: Partial<Record<ExportId, readonly CoverageKind[]>> = 
   "contribution-daily": ["orders", "shipments", "ads"],
   "product-profitability": ["orders", "shipments"],
   pnl: ["orders", "shipments", "ads"],
+  "monthly-pnl": ["orders"],
   reconciliation: ["orders", "shipments", "payments"],
   "stock-levels": ["stock"],
   // Sales are measured over the latest 30 days the orders cover, whatever dates the report was asked for, so they are described by the days

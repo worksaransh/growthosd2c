@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cleanEntry, cleanMonth } from "@/lib/costs/monthly";
 import { buildMonthlyPnl, monthsOfRange, type MonthInput } from "./monthly-pnl";
 
-const sales = { netOrders: 378, gross: 326_405, discounts: 6_964, cancellations: 0, refunds: 8_617, shipping: 28_677 };
+const sales = { netOrders: 378, gross: 326_405, personalization: 0, discounts: 6_964, cancellations: 0, refunds: 8_617, shipping: 28_677 };
 const september = (bills: [string, number][], spend: { meta: number | null; google: number | null } = { meta: null, google: null }): MonthInput => ({
   month: "2026-09",
   sales,
@@ -17,6 +17,14 @@ describe("monthly P&L", () => {
     expect(row(rows, "gross")?.months[0]).toEqual({ value: 276_614.41, basis: "calculated" });
     expect(row(rows, "revenue")?.months[0].value).toBe(287_712.72);
     expect(row(rows, "orders")?.months[0]).toEqual({ value: 378, basis: "shopify" });
+  });
+
+  it("shows engraving as its own revenue line, out of goods sold, without changing the total", () => {
+    const withEngraving: MonthInput = { ...september([]), sales: { ...sales, personalization: 9_500 } };
+    const rows = buildMonthlyPnl([withEngraving], { gstRate: 0.18 });
+    expect(row(rows, "engraving")?.months[0]).toEqual({ value: 8_050.85, basis: "calculated" });
+    expect(row(rows, "gross")?.months[0].value).toBe(268_563.56);
+    expect(row(rows, "revenue")?.months[0].value).toBe(287_712.72);
   });
 
   it("shows a cost line nobody entered as missing, not zero, and leaves an all-empty line out", () => {

@@ -9,7 +9,11 @@ What changed, newest first, in plain words. Each entry is one commit (the short 
 - **Profitability, Monthly P&L:** one column per month, a Total and each line as a share of revenue. Revenue ex-GST is worked out from Shopify at 18% GST (marked Calculated). Costs are the bills (marked Actual); Meta and Google spend come from the platform data when no bill is entered (marked †). Net result before product cost always; net profit only when the month's product cost is entered; a month with a whole section of costs missing says partial (*).
 - New table `monthly_costs` (migration `20261117100000_monthly_costs`). Undo: stop using the screen; dropping the table loses only what was typed in.
 
-**Not yet:** plan against actual (monthly orders, AOV and target), an Excel download in the workbook's layout, engraving as revenue, GoKwik fees by payment method.
+**Added later the same day**
+- The Monthly P&L downloads as Excel or CSV in the workbook's layout (Export menu, "Monthly P&L (workbook layout)"): one column per month, Total, % of revenue, a notes sheet saying what is calculated and what is missing.
+- Engraving and personalization is its own revenue line, taken out of goods sold (Shopify sells it as the product line "Personalization Charge"). Checked on the real Parker orders: September has 38 such lines worth ₹9,500 incl. GST, which is exactly the workbook's ₹8,050.85 ex-GST.
+
+**Not yet:** plan against actual (monthly orders, AOV and target), GoKwik fees by payment method.
 
 ## 2026-11-14 (night): Prozo, backups, and the step-by-step guide
 

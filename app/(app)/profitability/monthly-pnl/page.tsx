@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { MonthlyPnlTable, monthTitle } from "@/features/monthly/MonthlyPnlTable";
 import { can } from "@/lib/access/current-user";
@@ -31,18 +32,15 @@ export default async function MonthlyPnlPage(props: PageProps<"/profitability/mo
 
   return (
     <>
-      <PageHeader
-        title="Monthly P&L"
-        description={findModule(PATH)?.description}
-        actions={
-          can(user, "manage.costs") ? (
+      <DashboardHeader ctx={ctx} path={PATH} importSources={["shopify"]} exportIds={["monthly-pnl", "pnl"]} hasData />
+      <div className="flex flex-col gap-5">
+        {can(user, "manage.costs") && (
+          <div>
             <Link href="/profitability/monthly-costs" className="inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-on-accent hover:opacity-90">
               Enter a month&apos;s bills
             </Link>
-          ) : undefined
-        }
-      />
-      <div className="flex flex-col gap-5">
+          </div>
+        )}
         {data.billedMonths.length === 0 ? (
           <Notice tone="warning" title="No bills entered yet">
             Revenue below is from Shopify. Every cost line is missing until the month&apos;s bills (Prozo, GoKwik, ad platforms) are typed in, so there is no profit figure to show.

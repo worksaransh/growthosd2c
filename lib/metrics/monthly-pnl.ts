@@ -31,6 +31,8 @@ export type MonthSales = {
   netOrders: number;
   /** Items at the price paid, before discounts (GST included). */
   gross: number;
+  /** Of the gross, the personalization or engraving lines (GST included): shown as their own revenue line, not as goods sold. */
+  personalization: number;
   discounts: number;
   cancellations: number;
   refunds: number;
@@ -74,12 +76,13 @@ export function buildMonthlyPnl(months: readonly MonthInput[], options: { gstRat
 
   // ── Revenue ────────────────────────────────────────────────────────────────
   const orders = months.map((m) => cell(m.sales ? m.sales.netOrders : null, "shopify"));
-  const gross = months.map((m) => cell(m.sales ? exGst(m.sales.gross) : null, "calculated"));
+  const gross = months.map((m) => cell(m.sales ? exGst(m.sales.gross - m.sales.personalization) : null, "calculated"));
+  const engraving = months.map((m) => cell(m.sales && m.sales.personalization > 0 ? exGst(m.sales.personalization) : null, "calculated"));
   const discounts = months.map((m) => cell(m.sales ? -exGst(m.sales.discounts) : null, "calculated"));
   const cancels = months.map((m) => cell(m.sales ? -exGst(m.sales.cancellations) : null, "calculated"));
   const refunds = months.map((m) => cell(m.sales ? -exGst(m.sales.refunds) : null, "calculated"));
   const delivery = months.map((m) => cell(m.sales ? exGst(m.sales.shipping) : null, "calculated"));
-  const revenue = months.map((_, i) => sumCells([gross[i], discounts[i], cancels[i], refunds[i], delivery[i]]));
+  const revenue = months.map((_, i) => sumCells([gross[i], engraving[i], discounts[i], cancels[i], refunds[i], delivery[i]]));
   const revenueTotal = totalOf(revenue).value;
   const gstMemo = months.map((m, i) => (m.sales ? cell(m.sales.gross - m.sales.discounts - m.sales.cancellations - m.sales.refunds + m.sales.shipping - (revenue[i].value ?? 0), "calculated") : MISSING));
 
@@ -87,6 +90,7 @@ export function buildMonthlyPnl(months: readonly MonthInput[], options: { gstRat
   rows[rows.length - 1].total = MISSING;
   push({ key: "orders", label: "Orders (not cancelled)", kind: "line", months: orders }, null);
   push({ key: "gross", label: "Gross product sales (ex-GST)", kind: "line", months: gross }, revenueTotal);
+  push({ key: "engraving", label: "Add: engraving and personalization charge (ex-GST)", kind: "line", months: engraving }, revenueTotal);
   push({ key: "discounts", label: "Less: discounts", kind: "line", months: discounts }, revenueTotal);
   push({ key: "cancellations", label: "Less: cancelled orders", kind: "line", months: cancels }, revenueTotal);
   push({ key: "refunds", label: "Less: customer refunds", kind: "line", months: refunds }, revenueTotal);
@@ -124,7 +128,7 @@ export function buildMonthlyPnl(months: readonly MonthInput[], options: { gstRat
     const totals = months.map((_, i) => sumCells(lineCells.map((cells) => cells[i])));
     sectionTotals.set(section, totals);
     const have = lineCells.filter((cells) => cells.some((entry) => entry.value !== null)).length;
-    push({ key: `${section}_total`, label: `Total ${SECTION_TITLE[section].split(":")[0].toLowerCase()}`, kind: "total", months: totals, covers: { have, of: lines.length } }, revenueTotal);
+    push({ key: `${section}_total`, label: `Total: ${SECTION_TITLE[section]}`, kind: "total", months: totals, covers: { have, of: lines.length } }, revenueTotal);
   }
 
   // ── Net result ─────────────────────────────────────────────────────────────

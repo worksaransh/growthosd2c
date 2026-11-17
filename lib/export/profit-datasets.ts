@@ -4,6 +4,7 @@
 // notes, because a margin that doesn't say what it leaves out is worse than none.
 import { expensesInRange } from "@/lib/costs/expenses";
 import { listExpenses } from "@/lib/costs/queries";
+import { monthlyPnl } from "@/lib/dashboard/monthly-pnl";
 import { MAX_MONTHS, profitByMonth } from "@/lib/dashboard/profit-months";
 import { DATA_STATUS_LABEL } from "@/lib/data-status";
 import { addMonths, startOfMonth } from "@/lib/date-range";
@@ -274,7 +275,48 @@ async function pnl(ctx: ExportContext): Promise<ExportDocument> {
   };
 }
 
-export const PROFIT_BUILDERS: Record<"contribution-daily" | "product-profitability" | "pnl", (ctx: ExportContext) => Promise<ExportDocument>> = {
+// ── Monthly P&L in the workbook's layout ──────────────────────────────────────────────────────
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+async function monthlyPnlExport(ctx: ExportContext): Promise<ExportDocument> {
+  const data = await monthlyPnl(ctx.businessId, ctx.timeZone, ctx.range, ctx.coverage);
+  const keyOf = (month: string) => `m${month.replace("-", "_")}`;
+  const columns: ExportColumn[] = [
+    col("line", "Line item (₹/month)", "text", { width: 56 }),
+    ...data.months.map((month) => col(keyOf(month), `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]}-${month.slice(2, 4)}`, "money")),
+    col("total", "Total", "money"),
+    col("share", "% of revenue", "percent"),
+  ];
+  // Orders are counts, not rupees: they go in the notes so the money columns stay money.
+  const ordersRow = data.rows.find((row) => row.key === "orders");
+  const rows = data.rows
+    .filter((row) => row.key !== "orders")
+    .map((row): Record<string, Cell> => {
+      const out: Record<string, Cell> = { line: row.label, total: row.total.value, share: row.share === null ? null : row.share / 100 };
+      data.months.forEach((month, index) => {
+        out[keyOf(month)] = row.months[index].value;
+      });
+      return out;
+    });
+  const basisOf = (row: (typeof data.rows)[number]) => row.months.map((entry) => entry.basis);
+  const usesPlatform = data.rows.some((row) => basisOf(row).includes("platform"));
+  return {
+    baseName: "monthly-pnl",
+    timeZone: ctx.timeZone,
+    sheets: [{ name: "Monthly P&L", columns, rows }],
+    notes: notes(ctx, "monthly-pnl", [
+      ["Revenue", "Ex-GST: Shopify's amounts include GST and it is taken out at 18%, so revenue lines are calculated."],
+      ["Costs", "The month's bills typed in on Monthly costs, ex-GST. An empty cell means no bill is entered: it is missing, not zero. Section totals add only the lines that have a figure."],
+      ...(usesPlatform ? ([["Ad spend", "Where no Meta or Google bill is entered for a month, the platform's own spend for the month is used."]] as [string, string][]) : []),
+      ["Net result", "Before COGS always; after COGS only for months where product cost is entered. A month with a whole section of costs missing is partial."],
+      ...(ordersRow ? ([["Orders (not cancelled)", data.months.map((month, index) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]}-${month.slice(2, 4)}: ${ordersRow.months[index].value ?? "no data"}`).join(", ")]] as [string, string][]) : []),
+    ]),
+  };
+}
+
+export const PROFIT_BUILDERS: Record<"contribution-daily" | "product-profitability" | "pnl" | "monthly-pnl", (ctx: ExportContext) => Promise<ExportDocument>> = {
+  "monthly-pnl": monthlyPnlExport,
   "contribution-daily": contributionDaily,
   "product-profitability": productProfitability,
   pnl,
