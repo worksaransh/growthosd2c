@@ -75,7 +75,7 @@ describe("what a report holds for a role", () => {
     expect(ids("Owner")).toEqual(REPORTS.map((report) => report.id));
     expect(ids("Analyst")).toEqual(REPORTS.map((report) => report.id));
     expect(ids("Marketing")).toEqual(["daily", "marketing", "products"]);
-    expect(ids("Finance")).toEqual(["daily", "products", "payments", "finance", "trust"]);
+    expect(ids("Finance")).toEqual(["daily", "products", "payments", "finance", "monthly-pnl", "trust"]);
     // No Reports, no reports, however much else the role can see.
     expect(ids("Operations")).toEqual([]);
     expect(ids("Warehouse")).toEqual([]);

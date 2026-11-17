@@ -342,6 +342,10 @@ the summary for ten periods (including the days a cost changes), by day, by paym
 exports (workbooks recomputed from their formulas) against it; and checks what happens with no shipments report, no payments report, no costs and
 only a store-wide product cost. A browser run compared every tile, statement line, table and download with the same figures.
 
+## RTO risk (exact rules)
+
+`lib/metrics/rto-risk.ts`. Parcels with a known outcome only (delivered, or returned to origin). For an order: chance = the share of earlier parcels with the same payment type and pincode that came back, pulled toward the same payment type's rate in the state, then toward the payment type's overall rate, then toward the overall rate; a broader rate counts as 10 parcels of evidence, so a pincode with 2 parcels cannot claim 100%. The score says its level (pincode, state, payment type or overall) and the parcels it rests on. Accuracy is measured by fitting on the older 70% of dated parcels and scoring the newest 30%, then comparing the return rate of the riskiest fifth and the safest fifth with the overall rate; with fewer than 100 dated parcels no accuracy is claimed. The orders listed are cash-on-delivery orders that stood, in the last 14 days the imported orders reach.
+
 ## Customer cohorts (exact rules)
 
 `lib/metrics/cohorts.ts`. A customer is in the cohort of the month (business time zone) of their first order that was not cancelled; buyers with no email or phone are not customers and are counted apart. Cell (cohort, k) = customers who ordered in the k-th month after the first, divided by the cohort size; month 0 is always 100%. Paid per customer = the sum of (order total − refunded amount) over the cohort's orders up to month k, divided by the cohort size (GST and shipping included: sales, not profit). The second-order rate counts customers whose second order was within 60 (or 90) days of the first, shown only when the cohort's last day plus 60 (or 90) days has passed. Months that are not over are dashes.

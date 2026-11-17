@@ -2,6 +2,13 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-17 (the small hours): RTO risk, and a Monthly P&L report
+
+- **Operations, RTO risk:** a chance (in percent) that a recent cash-on-delivery order comes back, learned only from the brand's own delivered and returned parcels (in-transit ones have no outcome and are left out): the share of earlier parcels to the same pincode that came back, pulled toward the state, then the payment type, then the overall rate when a pincode has few parcels. It uses only pincode, state and payment type, and says how many parcels each score rests on.
+- **It is tested on parcels it had not seen.** On the real Parker parcels, a model built from the older 805 parcels scored the newest 345: the riskiest fifth returned 20.3% against 7.2% overall (2.8×), and the safest fifth 1.4%. With fewer than 100 dated parcels the screen claims no accuracy.
+- Not yet: parcels are not tied to orders (see the plan), so a listed order may already have shipped; and GoKwik's own RTO score is not used until its API is connected.
+- **Reports:** a "Monthly P&L workbook" report beside the other ready-made ones (same permission as the P&L).
+
 ## 2026-11-17 (late night): All brands
 
 - **All brands** (top of the sidebar, open to everyone signed in): every brand you can open, side by side for the chosen dates: net revenue and its change, orders, average order, ad spend, MER and how current each brand's data is, with a total. Each brand is read with your role **in that brand**, so a brand where your role has no revenue access shows no figures and is left out of the total (a database test puts a ₹9,999 order in such a brand and checks it never shows). A brand whose imported orders don't cover the dates is marked partial.

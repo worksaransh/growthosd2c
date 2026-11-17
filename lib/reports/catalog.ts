@@ -50,6 +50,12 @@ export const REPORTS = [
     parts: ["pnl", "contribution-daily", "product-profitability"],
   },
   {
+    id: "monthly-pnl",
+    title: "Monthly P&L workbook",
+    description: "Your workbook's layout from real figures: one column per month, revenue ex-GST, the month's bills, net result, and the plan beside it where there is one.",
+    parts: ["monthly-pnl"],
+  },
+  {
     id: "inventory",
     title: "Inventory report",
     description: "What the latest stock count says is in stock, how fast each SKU sells, and when each runs out (an estimate).",

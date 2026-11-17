@@ -268,6 +268,14 @@ export const NAV: NavItem[] = [
         ],
       },
       {
+        path: "/operations/rto-risk",
+        title: "RTO risk",
+        description: "Which recent cash-on-delivery orders are most likely to come back, scored from your own parcels and tested on parcels the score had not seen.",
+        requires: ["prozo"],
+        alsoNeeds: ["Shopify orders for the list of orders to score"],
+        unlocks: ["A chance of returning for each recent COD order", "How well the score separated returns on your own parcels", "Which orders to confirm before they ship"],
+      },
+      {
         path: "/operations/ndr",
         title: "NDR",
         description: "Failed delivery attempts and how they resolve.",
