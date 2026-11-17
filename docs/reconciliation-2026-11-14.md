@@ -59,6 +59,22 @@ The two share no Shopify order id, so they are not the same store. The connector
 
 **Blocked: Shopify's official report for the Parker store.** The connector available in this session reads only the Crayola store; switching it would revoke that authorization and needs a new sign-in by the store's owner, so it was not touched. To check the Parker orders against Shopify's own figures, either (1) in the Parker store's Shopify admin open Analytics, Reports, Sales over time for 13 Jun to 5 Nov 2026 and enter the totals on Data, Source check (switch to the Parker brand first), or (2) connect the Parker store's own app key under Settings, Connections for that brand. Until then the Parker orders are labelled by what they are: read from a report you exported (Actual), compared with that file and found to agree except the three lines above, and **not** compared with Shopify's report (so not Verified).
 
+## B2. Luxor parker: the 1,320 Prozo parcels against their own file
+
+**Method.** The stored parcels (read-only, counts only) compared with what the importer was given: the file's own status words, dates and columns, and the mapping that was used. Then the corrected rules were run over the same stored rows to see what would change (nothing was written).
+
+**Three defects, all fixed in the code (commits `4b89db5` and `469d00c`); the stored parcels are corrected by rolling that import back and importing the file again ([your-steps.md](./your-steps.md), part 4).**
+
+| What was wrong | Effect on the real data | After the fix |
+|---|---|---|
+| Prozo writes statuses with underscores (`FAILED_DELIVERY`, `OUT_FOR_DELIVERY`, `RTO_INTRANSIT`). The status rules didn't see them as words, so 40 failed deliveries and 39 parcels still out for delivery were stored as **delivered**, and 3 returning parcels as in transit | delivered 1,013 (should be 934), delivery rate 88.1 % (87.0 %), RTO rate 11.9 % (13.0 %); 40 failed deliveries were missing from NDR | delivered 934, RTO 140, NDR 40, in transit 196 |
+| "Total Attempts" (every attempt, including the one that delivered) was read as **failed** attempts | the NDR screen counted **1,156 of 1,320 parcels (87.6 %)** as failed deliveries | a parcel delivered first time has 0 failed attempts; a delivered parcel has one fewer failure than attempts |
+| "Pickup State / City / Pincode" (the warehouse) were read as where parcels were going | all 1,320 parcels said Haryana, one city, one pincode, so any by-state view was meaningless | pickup columns are never used as the delivery location; delivery location is simply not in this file |
+
+**The NDR report** (`NDR_Initiated_2026-11-12.xlsx`, 32 rows, all "INITIATED") was imported on 13 Nov but only stored, because no importer existed. All 32 AWBs are in the shipments table. It now has an importer: it adds the courier's NDR reason (only 13 of the 32 rows have one) and makes sure a failed-attempt count is at least 1; it never creates a parcel, never changes a status or a location, and can be undone exactly.
+
+**Also found, not a defect but a limit:** this Prozo MIS file carries no freight, COD-fee or other charges, so the shipping cost of these parcels is "not reported" and the profit screens rely on the Cost Master estimate for it.
+
 ## C. Where the statuses stand today
 
 | Data | Status | Basis |
@@ -67,4 +83,5 @@ The two share no Shopify order id, so they are not the same store. The connector
 | Crayola orders before 17 Sep | Missing | the key can read only 60 days |
 | Parker orders, 13 Jun to 5 Nov | Actual (file ties to the database after the three-line fix is re-imported) | not compared with Shopify's report: blocked |
 | Anything estimated, partial or missing | keeps that label | the app never shows these as Verified |
-| Meta, Google, Prozo, PayU figures | unchanged | no real Meta, Google or PayU file has been imported; Prozo shipments (1,320 rows) and NDR (32 rows) were imported for Parker on 13 Nov and have not been checked against Prozo's own reports |
+| Prozo parcels (Parker) | **Wrong until re-imported** | three defects found and fixed (above); the stored statuses, attempts and location are corrected by re-importing the file; not yet compared with Prozo's own report |
+| Meta, Google, PayU figures | unchanged | no real Meta, Google or PayU file or token has been used |

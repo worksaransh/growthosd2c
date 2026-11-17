@@ -19,7 +19,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 
 ## What is in it (built and working)
 
-**Screens (49 pages)**, grouped as in the sidebar:
+**Screens (50 pages)**, grouped as in the sidebar:
 
 | Group | Screens |
 |---|---|
@@ -33,10 +33,10 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 | Data | Import Center, Import History, Data Quality, Reconciliation, **Source check** |
 | Reports | 8 ready-made Excel workbooks (daily business, marketing, product, shipping and RTO, payments, profit and loss, inventory, data trust) |
 | Alerts | 12 thresholds you set (revenue falling, cancellations, ad spend, MER, CAC, RTO rate, payment success, gateway fees, margin, stock days, how old each file is) |
-| Settings | Access overview, Users, Team setup, Roles, Brands, Business, **Connections**, Integrations, Activity log |
+| Settings | Access overview, Users, Team setup, Roles, Brands, Business, **Connections**, **Backups**, Integrations, Activity log |
 | Account | Change password, Two-step sign-in, Install as an app |
 
-**Importers (12):** Shopify orders, products (costs) and inventory; Meta campaigns, ad sets and ads; Google campaigns; Prozo shipments and stock; PayU transactions, refunds and settlement.
+**Importers (13):** Shopify orders, products (costs) and inventory; Meta campaigns, ad sets and ads; Google campaigns; Prozo shipments, **NDR report** and stock; PayU transactions, refunds and settlement.
 
 **On every data screen:** KPI tiles with the change against the previous period and a label for how far to trust each figure; charts and tables; an **Import** and an **Export** button (CSV, and Excel with live formulas); a note when the period is only partly covered.
 
@@ -45,6 +45,8 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 **Brands:** one sign-in opens several brands, each with its own data, team, roles, imports and alerts, with a switcher and Settings → Brands.
 
 **Connections:** per brand, a key for each platform (checked with the platform first, sealed in the database, never shown again, one per brand). Shopify (orders, product costs, stock) and Meta Ads (campaigns by day) are read automatically as often as you choose, with **Read now**, a plain **Needs a look** when a key stops working, and a longer wait between tries after failures. The background importer does the reading while the app runs.
+
+**Backups:** a verified copy of the database every 24 hours while the app runs (each is restored into a scratch database and compared table by table), kept 7 days, 4 weeks and 6 months, with `npm run backup`, `backup:list`, `backup:restore` and a screen for Owners. Steps: [backup-restore.md](./backup-restore.md).
 
 **Run anytime:** desktop and Start-menu shortcuts (start and stop), a launcher that starts the database, copies your data before any update, applies it, builds and starts the app; the app is installable (Chrome or Edge) and says plainly when it isn't running.
 
@@ -98,7 +100,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 **Features not built**
 - Anything by email or SMS: password-reset emails, alerts sent out of the app, scheduled or emailed reports.
 - Hosting for a team, a domain, HTTPS. Today it works on this computer only.
-- Scheduled backups. A copy of the data is made automatically before every update, and you can copy the database folder yourself, but there is no daily backup.
+- Backups are made every 24 hours while the app runs and each is proved by restoring it (Settings, Backups), but only while the computer is on, and the copies are on the same disk: copy `uploads/backups` somewhere else now and then. They are not encrypted.
 - Several currencies (everything is rupees).
 - Push notifications; the Mac or Linux versions of the shortcuts (the launcher is Windows-first).
 
@@ -118,6 +120,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 | Look in | For |
 |---|---|
 | `README.md` | Setup, running, accounts, brands, the launcher |
+| `docs/your-steps.md` | **Every step that needs you, one click at a time** (Meta token, checks, Parker fixes, backups, PayU, Google Ads, Prozo) |
 | `docs/connect-guide.md` | **How to connect every app** (files for all; a key for Shopify and Meta) |
 | `docs/plan-v2.md` | The plan for brands, the new look and the APIs |
 | `docs/roadmap.md` | Every milestone and its status |

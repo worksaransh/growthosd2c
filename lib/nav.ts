@@ -432,6 +432,13 @@ export const NAV: NavItem[] = [
         noFilters: true,
       },
       {
+        path: "/settings/backups",
+        title: "Backups",
+        description: "Automatic copies of the database, each proven to restore, how many are kept, and a button to make one now. Owners only.",
+        tool: true,
+        noFilters: true,
+      },
+      {
         path: "/settings/connections",
         title: "Connections",
         description: "Add each platform's key once and the app reads it by itself, as often as you choose, with a button to read it right now.",

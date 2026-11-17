@@ -15,6 +15,8 @@ rationale (tech stack table, schema, import pipeline design).
 
 - [docs/project-summary.md](docs/project-summary.md): the whole project on one page: what is in it, what is built, what is pending and what is missing.
 - [docs/connect-guide.md](docs/connect-guide.md): how to connect every app (Shopify, Meta, Google, Prozo, PayU): files for all, a key the app reads by itself for Shopify and Meta.
+- [docs/your-steps.md](docs/your-steps.md): **every step that needs you, one click at a time** (connect Meta, record checks, fix the Parker data, backups, PayU, Google Ads, Prozo).
+- [docs/backup-restore.md](docs/backup-restore.md): how backups work, how to know they work, how to restore.
 - [docs/reconciliation-2026-11-14.md](docs/reconciliation-2026-11-14.md): the real data checked against its source: what matched, the defect found, what could not be checked.
 - [docs/security.md](docs/security.md): sessions, keys and what is not yet protected. [docs/changelog.md](docs/changelog.md): what changed and when.
 - [docs/plan-v2.md](docs/plan-v2.md): the plan for brands, the new look and the API connections. [docs/roadmap.md](docs/roadmap.md) has every milestone.
@@ -158,6 +160,10 @@ written down in [`docs/metric-definitions.md`](docs/metric-definitions.md) and s
   **live formulas**, so editing a cell recalculates. CSV percentages are percentage points, and cells that
   could be read as formulas by a spreadsheet are defused.
 - A division by nothing shows a dash, never 0 or infinity.
+
+## Backups
+
+While the app runs, a backup is made every 24 hours and **proved by restoring it into a scratch database** and comparing every table (`lib/backup/`). Settings, Backups shows the state. In a terminal: `npm run backup` (now), `npm run backup:list`, `npm run backup:restore -- latest --into <new name>` (never over an existing database). Retention and the restore steps are in [docs/backup-restore.md](docs/backup-restore.md). Copy `uploads/backups` off this computer now and then.
 
 ## Tests and checks
 

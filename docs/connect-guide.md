@@ -122,6 +122,8 @@ An app made in Shopify's **Dev Dashboard** (where Shopify now sends new apps) ha
 
 ### 2. Meta Ads (one token for your ad accounts)
 
+*A longer, click-by-click version (with what you should see at each step and what to do if you don't) is in [your-steps.md](./your-steps.md), part 1.*
+
 1. **Meta Business Settings → Users → System users → Add** a system user (for example "Command Center").
 2. **Assign assets**: give it access to each brand's ad account (view/read is enough).
 3. **Generate token** for that system user with the **ads_read** permission.

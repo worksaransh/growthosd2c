@@ -3,6 +3,7 @@
 import "dotenv/config";
 import { refreshAllAlerts } from "@/lib/alerts/evaluate";
 import { db } from "@/lib/db";
+import { backupNow, isBackupDue } from "@/lib/backup/run";
 import { recoverStuckSyncs, syncTick } from "@/lib/connections/runner";
 import { claimNextJob, markFailed, recoverStuckJobs, runImport, runValidation } from "@/lib/imports/jobs";
 
@@ -11,6 +12,9 @@ const POLL_MS = 1500;
 const ALERT_CHECK_MS = 15 * 60 * 1000;
 // Connections (API keys the app reads by itself) are looked at twice a minute; a platform is only read when its own time has come.
 const SYNC_CHECK_MS = 30 * 1000;
+// Whether a backup is due is looked at every 15 minutes (the policy decides: by default one every 24 hours). D2C_BACKUP=off turns it off.
+const BACKUP_CHECK_MS = 15 * 60 * 1000;
+const FIRST_BACKUP_CHECK_MS = 2 * 60 * 1000;
 
 const stamp = () => new Date().toLocaleTimeString("en-GB");
 const log = (message: string) => console.log(`[worker ${stamp()}] ${message}`);
@@ -48,7 +52,27 @@ async function main() {
 
   let lastAlertCheck = 0;
   let lastSyncCheck = 0;
+  let lastBackupCheck = Date.now() - BACKUP_CHECK_MS + FIRST_BACKUP_CHECK_MS;
+  let backingUp = false;
   for (;;) {
+    if (process.env.D2C_BACKUP !== "off" && !backingUp && Date.now() - lastBackupCheck >= BACKUP_CHECK_MS) {
+      lastBackupCheck = Date.now();
+      try {
+        if (isBackupDue()) {
+          backingUp = true;
+          log("backup: starting");
+          // Not awaited: a backup takes a while and the import loop must go on. The result is on the Backups screen.
+          void backupNow({ log: (message) => log(`backup: ${message}`) })
+            .then((result) => log(result.ok ? `backup: done, ${result.record.name}${result.removed.length > 0 ? `, removed ${result.removed.length} old` : ""}` : `backup: FAILED at ${result.step}: ${result.message}`))
+            .catch((error) => log(`backup: FAILED: ${error instanceof Error ? error.message : error}`))
+            .finally(() => {
+              backingUp = false;
+            });
+        }
+      } catch (error) {
+        log(`couldn't check whether a backup is due: ${error instanceof Error ? error.message : error}`);
+      }
+    }
     if (Date.now() - lastSyncCheck >= SYNC_CHECK_MS) {
       lastSyncCheck = Date.now();
       try {

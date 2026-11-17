@@ -202,6 +202,14 @@ same unified model first.
   than 60 days can be read; whether Meta's figures match Ads Manager's own export; Google Ads, PayU and Prozo connections (keys can be saved, reading is
   not built); the "updated" count on a re-read order counts every order sent, whether or not it changed.
 
+- **2026-11-14 (night)** — **Prozo and backups.** Decisions made without asking: a status word is read with underscores as spaces (Prozo's own form); "Total Attempts"
+  means every attempt including the delivering one, so failed = attempts − 1 for a delivered parcel or one out for delivery now, and = attempts for any other parcel (an
+  explicit failed count in a file wins); a column called "Pickup ..." is never the delivery location (a field can rule out headers by word, in saved mappings too); the NDR
+  report only ever updates parcels already loaded and never writes a status or a location. **Backups:** one every 24 hours while the app runs; a backup counts only if its
+  copy restored into a scratch database with every table's row count equal to the live one's (taken in the same snapshot); retention is the newest of each of the last 7 days,
+  4 weeks and 6 months; only files this feature made are ever removed; a restore never writes over an existing database; only an Owner sees the Backups screen. **Open questions
+  for the owner:** whether to re-import the Parker orders and Prozo files now (they change production data); where a weekly off-computer copy of `uploads/backups` goes; the Prozo
+  MIS file has no charges, so shipping cost for these parcels is an estimate.
 - **2026-11-14 (evening)** — **The next-phase brief** (nine phases: reliability, real-data validation, integrations, redesign, all-brands, backups, importers,
   notifications, audit). Started with phases 1 and 2. Decisions made without asking, and why:
   **Statuses.** Two were added to the five that existed: **Verified** (a person compared the figure with the source system's own report for exactly that period

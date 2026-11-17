@@ -223,9 +223,10 @@ describe("the integrations status", () => {
       expect(shopify.last).toMatchObject({ fileName: "SAMPLE-shopify-products.csv", by: expect.stringContaining("@d2c.local") });
       const prozo = status.find((entry) => entry.source.key === "prozo")!;
       expect(prozo.imports).toBe(0);
-      expect(prozo.readable).toEqual(["Shipments", "Stock"]);
+      expect(prozo.readable).toEqual(["Shipments", "NDR", "Stock"]);
       expect(prozo.storedOnly).toEqual(expect.arrayContaining(["Stock movement", "Purchases / inbound", "Warehouses"]));
       expect(prozo.storedOnly).not.toContain("Stock");
+      expect(prozo.storedOnly).not.toContain("NDR"); // the NDR report is read now (it adds the courier's reasons to parcels)
     } finally {
       await tenant.dispose();
     }

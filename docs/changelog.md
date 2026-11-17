@@ -2,6 +2,20 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-14 (night): Prozo, backups, and the step-by-step guide
+
+**Fixed (found by running the real Parker Prozo files through the app's logic; counts only, nothing written)**
+- `4b89db5` Prozo's underscore statuses (`FAILED_DELIVERY`, `OUT_FOR_DELIVERY`, `RTO_INTRANSIT`) were stored as delivered or in transit: 82 of 1,320 parcels were wrong (delivered 1,013 instead of 934; delivery rate 88.1 % instead of 87.0 %).
+- `469d00c` "Total Attempts" was read as failed attempts (the NDR screen counted 87.6 % of parcels as NDR), and "Pickup State / City / Pincode" was read as the delivery location (every parcel said Haryana). A field can now rule out headers by word (`notHeaders`), also in saved mappings.
+
+**Added**
+- `469d00c` An importer for Prozo's **NDR report**: adds the courier's reason to parcels already loaded, never invents a parcel, never wipes a reason, never changes a status or location, undoes exactly.
+- **Backups** (Settings, Backups; `npm run backup`, `backup:list`, `backup:restore`): a verified backup every 24 hours while the app runs. Each copy is restored into a scratch database and compared with the live one table by table before it counts. Retention (7 daily, 4 weekly, 6 monthly), a refusal to write over an existing database, a live swap that keeps the old database and undoes itself if the copy is bad. Guide: [backup-restore.md](./backup-restore.md).
+- [your-steps.md](./your-steps.md): every step that needs you, one click at a time (Meta token, recording the Crayola check, the Parker fixes, the Parker check, older Crayola orders, off-computer backup, PayU, Google Ads, Prozo).
+- The Meta card's "How to get the key" is now the detailed version.
+
+**To apply on your real data (not done: it changes production data):** re-import `orders_export_1.csv` with *Update it* (3 lines); roll back the Prozo shipments import and import the file again; import the NDR report. Steps in [your-steps.md](./your-steps.md), parts 3 and 4.
+
 ## 2026-11-14 (evening): the next-phase brief, phases 1 and 2
 
 **Fixed**
