@@ -342,6 +342,24 @@ the summary for ten periods (including the days a cost changes), by day, by paym
 exports (workbooks recomputed from their formulas) against it; and checks what happens with no shipments report, no payments report, no costs and
 only a store-wide product cost. A browser run compared every tile, statement line, table and download with the same figures.
 
+## Monthly P&L (exact rules)
+
+The Monthly P&L (Profitability, Monthly P&L) is the layout the business keeps its own workbook in. The arithmetic is `lib/metrics/monthly-pnl.ts`, the bills are `lib/costs/monthly.ts` and the lines are `lib/costs/monthly-lines.ts`.
+
+| Line | Rule | Status |
+|---|---|---|
+| Orders | Orders in the month that were not cancelled | Counted |
+| Gross product sales, discounts, cancellations, refunds, delivery fee | Shopify's amounts (which include GST) divided by 1.18 | Calculated (assumes 18% GST included in prices) |
+| Total revenue (ex-GST) | Gross − discounts − cancelled − refunds + delivery fee | Calculated |
+| Memo: GST | The same amounts incl. GST less ex-GST | Calculated |
+| Each cost line | The bill typed in for the month, ex-GST. No bill: a dash, never zero. Meta and Google: the platform's spend for the month when no bill is entered | Actual (bill) or † platform |
+| Section total | Adds only the lines that have a figure, and says how many of its lines that is | |
+| Net result before COGS | Revenue − shipment − fulfilment − gateway − marketing − fixed. Partial (*) while any whole section has no figure | Calculated / Partial |
+| Net profit | Net result − product cost. Missing until the month's product cost is entered | |
+| % of revenue | Each line's Total ÷ the Total revenue | |
+
+A shared invoice is stored as the whole invoice and the percent that belongs to this brand; the line's amount is the total times the percent, rounded to the paisa.
+
 ## Reconciliation and data quality (exact rules)
 
 **Reconciliation** (`lib/metrics/reconciliation.ts`, **Data → Reconciliation**) sets Shopify's orders beside the courier's parcels and the gateway's

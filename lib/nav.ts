@@ -203,6 +203,22 @@ export const NAV: NavItem[] = [
         alsoNeeds: ["Product costs and expenses in Cost Master"],
         unlocks: ["Revenue to contribution to operating profit, month by month", "Data status for every line"],
       },
+      {
+        path: "/profitability/monthly-pnl",
+        title: "Monthly P&L",
+        description: "Your workbook's layout from real figures: revenue ex-GST, costs from the month's bills, net result, one column per month.",
+        requires: ["shopify"],
+        alsoNeeds: ["The month's bills in Monthly costs"],
+        unlocks: ["Revenue ex-GST, logistics, gateway, marketing and fixed costs per month", "Every line as a share of revenue", "Net result before and after product cost"],
+      },
+      {
+        path: "/profitability/monthly-costs",
+        title: "Monthly costs",
+        description: "Type in a month's real bills (Prozo, GoKwik, ad platforms, retainers), ex-GST, with the share of an invoice that belongs to this brand.",
+        tool: true,
+        noFilters: true,
+        unlocks: ["Actual costs for the Monthly P&L", "Shared invoices split between brands", "A line with no bill stays missing, not zero"],
+      },
     ],
   },
   {

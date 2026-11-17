@@ -2,6 +2,15 @@
 
 What changed, newest first, in plain words. Each entry is one commit (the short code is its commit in git). The roadmap ([roadmap.md](./roadmap.md)) says what is done, pending and blocked; this says what happened when.
 
+## 2026-11-17: monthly bills and the Monthly P&L (from the Parker and Crayola workbooks)
+
+**Added**
+- **Profitability, Monthly costs:** a month's real bills typed in from the invoices, ex-GST, in the workbook's own lines (Prozo freight and warehouse invoices, GoKwik, Meta, Google, WhatsApp wallet top-ups, branding ads taken out, retainers, hosting, product cost). One amount per line per month per brand. A line left empty is removed and stays missing, never zero. A shared invoice (Prozo bills Parker and Crayola together) is entered as the whole invoice plus this brand's percent. Needs the Costs and expenses permission; every change is in the activity log.
+- **Profitability, Monthly P&L:** one column per month, a Total and each line as a share of revenue. Revenue ex-GST is worked out from Shopify at 18% GST (marked Calculated). Costs are the bills (marked Actual); Meta and Google spend come from the platform data when no bill is entered (marked †). Net result before product cost always; net profit only when the month's product cost is entered; a month with a whole section of costs missing says partial (*).
+- New table `monthly_costs` (migration `20261117100000_monthly_costs`). Undo: stop using the screen; dropping the table loses only what was typed in.
+
+**Not yet:** plan against actual (monthly orders, AOV and target), an Excel download in the workbook's layout, engraving as revenue, GoKwik fees by payment method.
+
 ## 2026-11-14 (night): Prozo, backups, and the step-by-step guide
 
 **Fixed (found by running the real Parker Prozo files through the app's logic; counts only, nothing written)**

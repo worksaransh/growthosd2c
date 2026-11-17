@@ -133,6 +133,10 @@ export function describeAudit({ action, before, after, entityId }: AuditEntry): 
       const n = count(after, "count");
       return `Changed the product cost of ${n} SKU${n === 1 ? "" : "s"}`;
     }
+    case "cost.monthly_set": {
+      const changes = after && typeof after === "object" && "changes" in after && after.changes && typeof after.changes === "object" ? Object.keys(after.changes).length : 0;
+      return `Changed ${changes} bill line${changes === 1 ? "" : "s"} for ${text(after, "month", "a month")}`;
+    }
     case "cost.removed":
       return `Removed a period of the ${text(before, "subject", "cost")} (${text(before, "amountText", "an amount")} from ${text(before, "from", "a date")})`;
     case "alert_rule.set": {

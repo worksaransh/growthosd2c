@@ -53,6 +53,7 @@ model Business {
   imports           Import[]
   connections       Connection[]
   metricChecks      MetricCheck[]
+  monthlyCosts      MonthlyCost[]
 
   @@map("businesses")
 }
@@ -93,6 +94,7 @@ model User {
   recoveryCodes RecoveryCode[]
   connections   Connection[]
   metricChecks  MetricCheck[]
+  monthlyCosts  MonthlyCost[]
 
   @@index([businessId])
   @@map("users")
@@ -1121,4 +1123,31 @@ model MetricCheck {
 
   @@index([businessId, source, periodFrom, periodTo])
   @@map("metric_checks")
+}
+
+/// What a month's real bills said for one cost line (Prozo's invoices, GoKwik's, the ad platforms'), ex-GST, typed in from the invoice. One amount per line per
+/// month per brand. A line with no row is "missing", never zero. The monthly P&L reads these as Actual.
+model MonthlyCost {
+  id           String   @id @default(cuid())
+  businessId   String   @map("business_id")
+  /// The first day of the month the bill is for.
+  month        DateTime @db.Date
+  /// One of the keys in lib/costs/monthly-lines.ts.
+  lineKey      String   @map("line_key")
+  /// This brand's cost, ex-GST. Negative for a credit or for spend taken out.
+  amount       Decimal  @db.Decimal(14, 2)
+  /// Set when the invoice is shared with another brand: what the whole invoice said, and the percent that belongs here.
+  invoiceTotal Decimal? @map("invoice_total") @db.Decimal(14, 2)
+  sharePercent Decimal? @map("share_percent") @db.Decimal(6, 2)
+  invoiceRef   String?  @map("invoice_ref")
+  note         String?
+  createdById  String   @map("created_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  business  Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@unique([businessId, month, lineKey])
+  @@map("monthly_costs")
 }
