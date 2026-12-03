@@ -1,6 +1,6 @@
 # Google Ads: account setup, step by step
 
-Updated 2026-11-18. Menu names in Google Ads and Google Cloud change now and then. If a name differs a little, look for the closest one. **Never type or paste a developer token, client secret or refresh token into a chat. Only into the app's own screen (Settings, Connections) or Google's own page.**
+Updated 2026-11-18. Menu names in Google Ads and Google Cloud change now and then. If a name differs a little, look for the closest one. **Never type or paste a client secret or refresh token into a chat. Only into the app's own screen (Settings, Connections) or Google's own page.**
 
 There are two ways to bring Google Ads into the app. **Do Way 1 today** (it works now, no waiting). **Start Way 2 today as well**, because Google's approval is slow, and it is what makes the numbers arrive by themselves later.
 
@@ -8,7 +8,7 @@ There are two ways to bring Google Ads into the app. **Do Way 1 today** (it work
 |---|---|---|
 | Works today | Yes | No: the app can't read Google Ads by itself yet. The card keeps your keys safely until it can |
 | Effort each time | About 2 minutes, every few days | One-time setup, then nothing |
-| Waiting for Google | None | Developer token approval, from hours to several days |
+| Waiting for Google | None | Possibly an access approval on your Google Cloud project (Step 1) |
 
 You need, in either case: a Google Ads account for the brand, and a Google login that can open it.
 
@@ -38,18 +38,17 @@ Do this again every few days, or before you look at profit. The Overview's **Dat
 
 ## Way 2. Connect it so it arrives by itself
 
-Four things are needed: a **developer token**, a **Google Cloud project with an OAuth client**, a **refresh token**, and your **customer ID**. Start with step 1, because that is the one that waits for Google.
+Three things are needed: access to the Google Ads API on a **Google Cloud project with an OAuth client**, a **refresh token**, and your **customer ID**. Google no longer uses developer tokens: since September 2026 access is tied to the Cloud project. Start with step 1, because that is the one that may wait for Google.
 
-### Step 1. Get a developer token (start now, it can take days)
+### Step 1. Ask Google for API access on your Cloud project (start now, it may take days)
 
-**Why:** Google only lets approved programs read an account. The token is what says "this program is approved".
+**Why:** Google only lets approved programs read an account. Access now belongs to the Google Cloud project (step 2 creates it), not to a token.
 
-1. You need a Google Ads **manager account** (also called an MCC). If you only have normal accounts, create a manager account at **ads.google.com/home/tools/manager-accounts**, then link your brand's account to it: in the manager account, **Accounts, then Sub-account settings, then Link existing account**, and approve the request from the brand account.
-2. Signed in to the **manager account**, click **Admin** (the gear), then **API Center**.
-3. Fill in the short form (your company's name, website and contact email) and accept the terms. Google shows a **developer token**. Right after sign-up its level is **Test**, which can only read test accounts.
-4. In the same API Center page click **Apply for Basic access** and answer the questions. Say the truth: *it is an internal reporting tool that reads campaign cost and conversion figures for our own brands, read only.* **Basic access** is the level that reads real accounts (up to 15,000 requests a day, far more than needed).
-5. Google may ask you to verify your Google Cloud project's brand (step 2 below) as part of the review. A recent change reportedly shortens the review to hours when the project is brand-verified. Treat that as likely, not certain.
-6. Wait for the email. **What you should see:** API Center shows **Basic access**.
+1. Do step 2 first if you have no Cloud project yet, then come back here.
+2. In **console.cloud.google.com**, with your project selected, open **APIs and services, then Library**, find **Google Ads API** and click **Enable**.
+3. Open the Google Ads API page in the console. If it offers **Apply for access**, apply for **Basic access** and say the truth: *it is an internal reporting tool that reads campaign cost and conversion figures for our own brands, read only.*
+4. Google may ask you to verify your project's brand. Do it if asked.
+5. Wait for the email. Google's rules changed recently, so if a screen differs from this, follow Google's current notice rather than this page.
 
 ### Step 2. Create the Google Cloud project and OAuth client (about 10 minutes)
 
@@ -81,16 +80,16 @@ Four things are needed: a **developer token**, a **Google Cloud project with an 
 ### Step 5. Put it into the app
 
 1. Open **Settings, then Connections** and pick the brand (top left switcher).
-2. On the **Google Ads** card enter: Customer ID, Developer token, OAuth client ID, OAuth client secret, Refresh token, and the Manager account ID if you use one. Save.
+2. On the **Google Ads** card enter: Customer ID, OAuth client ID, OAuth client secret, Refresh token, and the Manager account ID if you use one. Save.
 3. **What you should see today:** "keys saved". The card says Google Ads isn't read automatically yet. That is true: the keys wait safely (sealed, never shown again) until the automatic read is built. Nothing is lost by saving them early.
-4. Tell me when the token is at Basic access, and I will build the automatic read and test it on your real account.
+4. Tell me when Google has approved access, and I will build the automatic read and test it on your real account.
 
 ---
 
 ## Which way should I use?
 
-Use Way 1 every few days from today, so the dashboard is never without Google Ads. Do Way 2's step 1 today, and the rest when you have ten minutes. Once I have built the automatic read, you stop doing Way 1.
+Use Way 1 every few days from today, so the dashboard is never without Google Ads. Start Way 2's step 1 today, and the rest when you have ten minutes. Once I have built the automatic read, you stop doing Way 1.
 
 ## Sources
 
-Google's pages on the developer token ([developers.google.com/google-ads/api/docs/first-call/dev-token](https://developers.google.com/google-ads/api/docs/first-call/dev-token)) and on access levels ([developers.google.com/google-ads/api/docs/access-levels](https://developers.google.com/google-ads/api/docs/access-levels)). The review-time claim comes from a news report, not Google, so it may differ.
+Google's page on the change: [developers.google.com/google-ads/api/docs/api-policy/developer-token](https://developers.google.com/google-ads/api/docs/api-policy/developer-token). Review times are not stated by Google, so they may differ.

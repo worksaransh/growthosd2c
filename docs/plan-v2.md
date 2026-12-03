@@ -12,7 +12,7 @@ Three things were asked for: a **new UI/UX design**, a way to **switch between b
 | **4. Shopify** | Orders, refunds, products and costs, stock: minutes behind the store. | Medium | A Shopify app key for each store |
 | **5. Meta Ads** | Spend and results per campaign per day, refreshed hourly. | Medium | A Meta access token for each ad account |
 | **6. PayU** | Payments, refunds and payouts without exporting a report. | Medium | PayU key and salt |
-| **7. Google Ads** | Spend and conversions per campaign per day. | Medium | A Google Ads developer token (**apply now**, approval takes days) |
+| **7. Google Ads** | Spend and conversions per campaign per day. | Medium | Google Ads API access on a Google Cloud project (**start now**) |
 | **8. Prozo** | Shipments and stock. | Small once we have access | Prozo API access (**ask them now**: their site says keys and docs are given on request) |
 | **9. Always-on hosting** | True real time and a dashboard the whole team can open without your PC. | Decision | Where to host it (see question 2) |
 
@@ -120,7 +120,7 @@ Facts marked *(confirm at build)* come from public pages and must be checked aga
 - Pulls: campaign, ad set and ad level insights per day (spend, impressions, clicks, purchases, purchase value). Large histories use Meta's asynchronous reports. *(confirm limits and token lifetime at build)*
 
 **Google Ads**
-- The slow one: a **developer token** from a manager account (apply now; approval can take days), an OAuth client, a one-time consent, the customer ID. *(confirm the current process at build)*
+- The slow one: Google Ads API access on a Google Cloud project (start now; the old developer-token process was retired), an OAuth client, a one-time consent, the customer ID.
 - Pulls: campaign performance per day through the Google Ads query language. If the token is refused or delayed, the fallback is the file import you have today.
 
 **PayU**
@@ -147,7 +147,7 @@ Least privilege (read-only wherever possible), keys encrypted at rest and never 
 | 5 | **Shopify connector** (polling), checked against your real export | 4, your app key |
 | 6 | **Meta connector** | 4, your token |
 | 7 | **PayU connector** | 4, your key and salt |
-| 8 | **Google Ads connector** | 4, your developer token |
+| 8 | **Google Ads connector** | 4, your Google Cloud project access |
 | 9 | **Prozo connector** | 4, their access |
 | 10 | **Screen-by-screen polish** (Sell, Market, Fulfil, Money, Data) | 2 and 3 |
 | 11 | **Hosting** and Shopify webhooks | your decision |
@@ -159,7 +159,7 @@ Each milestone is committed on its own, with unit tests and database tests, and 
 
 ## 5. What to start on your side now (nothing needs to wait for me)
 
-1. **Google Ads developer token**: apply from your Google Ads manager account (approval is the slowest step).
+1. **Google Ads API access**: request it on your Google Cloud project (approval may be the slowest step).
 2. **Prozo**: ask them for API credentials, documentation and a sandbox, and whether the API returns stock.
 3. **Shopify**: for each store, decide who will create the app (the store owner). I will write click-by-click steps for the exact screens when we reach step 5.
 4. **Meta**: confirm you can create a system user in Business Manager and which ad accounts belong to which brand.

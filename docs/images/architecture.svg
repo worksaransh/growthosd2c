@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-labelledby="t d" font-family="Segoe UI, Arial, sans-serif">
+  <title id="t">How the D2C Growth Command Center fits together</title>
+  <desc id="d">Data sources feed connectors and importers, which write to one PostgreSQL database. SQL metrics read it, and the screens, the Ask assistant and the exports sit on top.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4338ca"/></marker>
+  </defs>
+  <rect width="1000" height="470" rx="14" fill="#f4f5fa"/>
+  <text x="500" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#14151f">How the app fits together</text>
+
+  <text x="110" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="#666880">DATA IN</text>
+  <g font-size="13" fill="#14151f">
+    <rect x="20" y="82" width="180" height="42" rx="8" fill="#fff" stroke="#cfd1de"/><text x="110" y="108" text-anchor="middle">Shopify (API)</text>
+    <rect x="20" y="132" width="180" height="42" rx="8" fill="#fff" stroke="#cfd1de"/><text x="110" y="158" text-anchor="middle">Meta Ads (API)</text>
+    <rect x="20" y="182" width="180" height="42" rx="8" fill="#fff" stroke="#cfd1de"/><text x="110" y="208" text-anchor="middle">Google Analytics 4 (API)</text>
+    <rect x="20" y="232" width="180" height="42" rx="8" fill="#fff" stroke="#cfd1de"/><text x="110" y="258" text-anchor="middle">Microsoft Clarity (API)</text>
+    <rect x="20" y="282" width="180" height="42" rx="8" fill="#fff" stroke="#cfd1de"/><text x="110" y="308" text-anchor="middle">Prozo, Proship (files)</text>
+    <rect x="20" y="332" width="180" height="42" rx="8" fill="#fff" stroke="#cfd1de"/><text x="110" y="358" text-anchor="middle">PayU, Google Ads (files)</text>
+  </g>
+
+  <text x="345" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="#666880">BACKGROUND WORKER</text>
+  <rect x="250" y="82" width="190" height="292" rx="10" fill="#eef0ff" stroke="#4338ca"/>
+  <g font-size="13" fill="#14151f" text-anchor="middle">
+    <text x="345" y="112" font-weight="700">Connectors</text>
+    <text x="345" y="132">read each platform on a schedule</text>
+    <text x="345" y="152">keys sealed (AES-256-GCM)</text>
+    <line x1="270" y1="170" x2="420" y2="170" stroke="#cfd1de"/>
+    <text x="345" y="198" font-weight="700">Import pipeline</text>
+    <text x="345" y="218">raw rows kept, checked,</text>
+    <text x="345" y="238">de-duplicated, loaded</text>
+    <text x="345" y="258">exact undo from the ledger</text>
+    <line x1="270" y1="276" x2="420" y2="276" stroke="#cfd1de"/>
+    <text x="345" y="304" font-weight="700">Linkers</text>
+    <text x="345" y="324">parcel AWB to Shopify order</text>
+    <text x="345" y="344">daily verified backup</text>
+  </g>
+
+  <text x="560" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="#666880">ONE DATABASE</text>
+  <rect x="490" y="82" width="140" height="292" rx="10" fill="#fff" stroke="#14151f"/>
+  <g font-size="13" fill="#14151f" text-anchor="middle">
+    <text x="560" y="112" font-weight="700">PostgreSQL</text>
+    <text x="560" y="140">orders, customers</text>
+    <text x="560" y="160">ad spend, traffic</text>
+    <text x="560" y="180">parcels, payments</text>
+    <text x="560" y="200">stock, costs</text>
+    <text x="560" y="220">order sources</text>
+    <text x="560" y="240">webhook calls</text>
+    <text x="560" y="272" font-weight="700">every row</text>
+    <text x="560" y="292" font-weight="700">belongs to a brand</text>
+  </g>
+
+  <text x="800" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="#666880">WHAT YOU SEE</text>
+  <rect x="680" y="82" width="300" height="130" rx="10" fill="#fff" stroke="#cfd1de"/>
+  <g font-size="13" fill="#14151f">
+    <text x="830" y="108" text-anchor="middle" font-weight="700">Next.js app (55+ screens)</text>
+    <text x="700" y="132">Sales, Marketing, Operations, Profit,</text>
+    <text x="700" y="152">Payments, Inventory, Alerts, Reports</text>
+    <text x="700" y="172">Every figure carries a data-status label</text>
+    <text x="700" y="192">Roles per brand, two-step sign-in</text>
+  </g>
+  <rect x="680" y="226" width="300" height="70" rx="10" fill="#fff" stroke="#cfd1de"/>
+  <g font-size="13" fill="#14151f">
+    <text x="830" y="252" text-anchor="middle" font-weight="700">Ask (Claude API)</text>
+    <text x="700" y="274">read-only lookups, one brand, your role only</text>
+  </g>
+  <rect x="680" y="310" width="300" height="64" rx="10" fill="#fff" stroke="#cfd1de"/>
+  <g font-size="13" fill="#14151f">
+    <text x="830" y="336" text-anchor="middle" font-weight="700">Exports and reports</text>
+    <text x="700" y="358">CSV and Excel that match the screens</text>
+  </g>
+
+  <g stroke="#4338ca" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M200 103H248"/><path d="M200 153H248"/><path d="M200 203H248"/><path d="M200 253H248"/><path d="M200 303H248"/><path d="M200 353H248"/>
+    <path d="M440 228H488"/>
+    <path d="M630 147H678"/><path d="M630 261H678"/><path d="M630 342H678"/>
+  </g>
+
+  <rect x="20" y="398" width="960" height="52" rx="10" fill="#fff" stroke="#cfd1de"/>
+  <text x="500" y="420" text-anchor="middle" font-size="13" fill="#14151f">Runs on one computer today (launcher: npm run app). Nothing is sent to a cloud service except the questions you ask in Ask.</text>
+  <text x="500" y="438" text-anchor="middle" font-size="13" fill="#666880">Platform keys, uploads and backups stay on that computer and are never committed to git.</text>
+</svg>

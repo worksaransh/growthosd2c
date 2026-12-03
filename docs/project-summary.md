@@ -83,7 +83,7 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 ## Pending (agreed, not started)
 
 1. **The new look** (plan-v2, step 2): header with the brand switcher, data-freshness pill and search; one Data health tray instead of stacked banners; regrouped menu; a new Overview; loading and empty states; a better phone layout.
-2. **More API connections**: PayU, Google Ads and Prozo (Shopify and Meta are done). Each needs something from you: PayU key and salt, a Google Ads developer token (slow to approve), Prozo's API access and documentation (ask now). Their keys can already be saved on the Connections screen.
+2. **More API connections**: PayU, Google Ads and Prozo (Shopify and Meta are done). Each needs something from you: PayU key and salt, Google Ads API access on a Google Cloud project (may be slow), Prozo's API access and documentation (ask now). Their keys can already be saved on the Connections screen.
 3. **All brands** roll-up (one screen comparing brands).
 4. **Always-on hosting**, for seconds-level Shopify updates and for a team that can open it without your PC. You chose "this PC for now".
 5. **Start with Windows** (opt-in, not switched on): `npm run app:shortcuts -- -Autostart on`. Until then, after every restart you double-click the shortcut.
@@ -134,6 +134,6 @@ Every source can be a **file you export and import**. **Shopify and Meta Ads can
 
 1. Remove the QA test brand (say the word).
 2. Add the Shopify key and the Meta token on **Settings → Connections** (steps in the connect guide), watch the first read, and compare a few figures with the store and Ads Manager.
-3. Start the requests that take time: Google Ads developer token, Prozo API access.
+3. Start the requests that take time: Google Ads API access, Prozo API access.
 4. Send one real file each from Google, Prozo and PayU so their importers are checked.
 5. The new look, then the PayU, Google Ads and Prozo connections.

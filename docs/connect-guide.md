@@ -132,7 +132,7 @@ An app made in Shopify's **Dev Dashboard** (where Shopify now sends new apps) ha
 
 ### 3. Google Ads (slowest: start now; keys can be saved, reading is not built yet)
 
-1. You need a Google Ads **manager account**. In it, open **Tools → API Center** and **apply for a developer token**. Basic access approval can take days.
+1. Google Ads API access now belongs to a Google Cloud project (developer tokens were retired in September 2026). Follow [google-ads-setup.md](./google-ads-setup.md), Way 2, Step 1.
 2. In Google Cloud Console create an **OAuth client** and grant read access to the Google Ads account once (a consent screen).
 3. Note the **customer ID** of each brand's ads account (and the manager's ID).
 4. The app can keep these keys on the Connections screen now, but it does not read Google Ads yet: keep importing its campaign report as a file until that connection is built.

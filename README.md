@@ -1,17 +1,40 @@
 # D2C Growth Command Center
 
-A unified BI dashboard for Luxor Office — consolidates Shopify, Meta Ads, Google Ads, Prozo
-(fulfillment/shipping), and PayU (payments) data into one place. Phase 1: manual CSV/XLSX
-upload. See [`docs/requirements.md`](docs/requirements.md) for the full brief and
-[`docs/roadmap.md`](docs/roadmap.md) for milestone status.
+A self-hosted business-intelligence app for D2C brands: Shopify, ad platforms, website analytics, shipping and payments in one place, with every figure labelled by how
+trustworthy it is. Built for Indian D2C (rupees, COD and RTO, Prozo, Proship, PayU, GoKwik) and currently run for two brands on one computer.
+
+![How the app fits together](docs/images/architecture.svg)
+
+## What it does
+
+- **Sales, marketing, profit, operations, payments and stock** dashboards, with a Monthly P&L, cohorts, RTO risk, and an **All brands** view. Every figure carries a data-status label.
+- **Reads platforms by itself:** Shopify (orders, product costs, stock, tracking numbers, how each buyer arrived), Meta Ads, Google Analytics 4 and Microsoft Clarity on a schedule. Prozo, Proship, PayU and Google Ads come in as files.
+- **Parcels tied to orders:** a courier parcel is linked to its Shopify order by tracking number (AWB), because Prozo's own order reference is not the Shopify order.
+
+  ![Tying parcels to orders](docs/images/parcel-order-link.svg)
+
+- **Warehouses and couriers compared:** your warehouse and each courier company side by side, with air versus surface read out of Prozo and Proship's service names.
+- **Ask:** type a question about the brand you have open and get an answer from its own figures (Claude API, read-only lookups, only what your role may see).
+- **Search anywhere:** Ctrl K jumps to any screen or sends a question to Ask.
+- **Webhooks:** a protected address Prozo and Proship can call; each call is stored as received so a real payload can be read before anything is built on it.
+- **Safe by design:** roles per brand, two-step sign-in, account lockout, an activity log, platform keys sealed with AES-256-GCM, per-customer export and erasure, and daily backups that are each proven to restore.
+
+## Status, honestly
+
+Built and tested: the dashboards, imports with exact undo, brands and roles, backups, the Shopify and Meta connectors (Meta against a test double only), Google Analytics and Clarity readers
+(tested against test doubles; not yet run on a real property), customer privacy tools, Ask, webhooks, parcel-order linking. **Not built yet:** the tracking pixel, attribution models, billing,
+hosting, and a custom report builder. See [docs/saas-roadmap.md](docs/saas-roadmap.md) for the full plan and [AUDIT.md](AUDIT.md) for the audit behind it.
 
 ## Stack
 
-Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS · Auth.js.
-See the approved plan in this repo's Claude Code session history for the full architecture
-rationale (tech stack table, schema, import pipeline design).
+Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS · Auth.js · Anthropic API (Ask). Screenshots of the screens are not in this repository because the app shows
+real business data; run it locally and use the made-up sample files from the Import screen (see Importing data below) to see them.
 
 ## Where to read more
+
+- [docs/saas-roadmap.md](docs/saas-roadmap.md): the full product plan: every item, what it needs and what done means.
+- [docs/fulfilment-plan.md](docs/fulfilment-plan.md): the Prozo warehouse and Proship plan.
+- [AUDIT.md](AUDIT.md): what is built against the brief, what is partial, what is missing, and the risks.
 
 - [docs/project-summary.md](docs/project-summary.md): the whole project on one page: what is in it, what is built, what is pending and what is missing.
 - [docs/connect-guide.md](docs/connect-guide.md): how to connect every app (Shopify, Meta, Google, Prozo, PayU): files for all, a key the app reads by itself for Shopify and Meta.

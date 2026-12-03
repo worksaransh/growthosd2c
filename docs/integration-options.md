@@ -6,7 +6,7 @@ Written 2026-11-18. The question: can the app be connected to Google Ads and the
 
 An MCP connector lets **Claude** (the assistant in this window) read or change data in another service. It does **not** let your running app do that. The app, and its background worker that syncs every hour, are separate programs with no connection to Claude's connectors. So:
 
-- **What MCP can do:** in a session like this one, I can read Google Ads or Razorpay through a connector, turn the result into a file in the app's own import format, and you import it. That works, and it needs no developer token from you if the connector holds its own login. But it only happens when we are working together, so it is **not automatic**.
+- **What MCP can do:** in a session like this one, I can read Google Ads or Razorpay through a connector, turn the result into a file in the app's own import format, and you import it. That works, and it needs no Google API access from you if the connector holds its own login. But it only happens when we are working together, so it is **not automatic**.
 - **What MCP can't do:** keep the dashboard current while nobody is chatting with me.
 
 For anything that must arrive by itself, the app needs its own credentials for the platform (the cards on Settings, Connections), or a middle tool that holds the connection and hands the app a plain feed.
@@ -23,7 +23,7 @@ I searched the connector directory. "Connector" below means a ready-made MCP con
 
 | Platform | Ready-made connector? | Other route | Verdict |
 |---|---|---|---|
-| **Google Ads** | Yes, several third-party ones: Adspirer (Google Ads and Bing, also Meta and others), Supermetrics (Google Ads, Meta, GA4 and more), Abency, AdWhispr. They are run by other companies, and each needs its own sign-in and usually a paid plan | Google's own API, with a developer token | For me to read it in a session, a connector can work. For automatic daily data, use Google's API ([google-ads-setup.md](./google-ads-setup.md)), or Supermetrics' scheduled export to a Google Sheet or file the app imports |
+| **Google Ads** | Yes, several third-party ones: Adspirer (Google Ads and Bing, also Meta and others), Supermetrics (Google Ads, Meta, GA4 and more), Abency, AdWhispr. They are run by other companies, and each needs its own sign-in and usually a paid plan | Google's own API, with access on a Google Cloud project | For me to read it in a session, a connector can work. For automatic daily data, use Google's API ([google-ads-setup.md](./google-ads-setup.md)), or Supermetrics' scheduled export to a Google Sheet or file the app imports |
 | **Meta Ads** | Yes (Adspirer, Supermetrics, Motion for creative analytics) | The app's own Meta connection, built and waiting for the token | Use the app's own connection |
 | **Shopify** | Yes, connected | The app's own connection, built | Already done, the app reads it by itself |
 | **GoKwik** | None found | GoKwik's own API (documentation from your account manager) | Wait for GoKwik's documentation |
@@ -34,7 +34,7 @@ I searched the connector directory. "Connector" below means a ready-made MCP con
 
 ## The middle-tool option (Supermetrics and similar)
 
-Tools such as Supermetrics connect to Google Ads and Meta themselves, and can send a scheduled export to Google Sheets or a file every day. The app can import such a file in the same way as a downloaded report. This avoids the Google developer token, **but**:
+Tools such as Supermetrics connect to Google Ads and Meta themselves, and can send a scheduled export to Google Sheets or a file every day. The app can import such a file in the same way as a downloaded report. This avoids setting up Google Ads API access, **but**:
 
 - It is a separate paid subscription, which charges per connected source.
 - The columns have to match what the app's importers read (campaign, day, cost, clicks, conversions). That is something to set up once and check.

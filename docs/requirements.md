@@ -171,7 +171,7 @@ same unified model first.
      webhooks (orders, refunds, products, inventory; seconds behind the store); **Meta** Marketing API and **Google Ads** API (insights pulled every hour
      or so; the platforms themselves restate recent days, so "live" ad figures are always provisional); **PayU** settlement and transaction APIs (payouts
      are daily by nature); **Prozo** only if Prozo gives this account API or webhook access (to be confirmed with them). Each needs credentials that only
-     the account owner can create (a Shopify custom app token, a Meta system-user token, a Google Ads developer token and OAuth consent, PayU key and
+     the account owner can create (a Shopify custom app token, a Meta system-user token, Google Ads API access on a Cloud project and OAuth consent, PayU key and
      salt, a Prozo key). They would be typed into Settings → Integrations and stored encrypted, never sent in chat. File import stays as the fallback and
      for history. *(Shopify and Meta were connected on 2026-11-14, below: keys go on Settings → Connections.)*
   2. *"This project have option of multiple brand manage individual."* Half there: every record already belongs to one business (its own `business_id`, or
