@@ -60,6 +60,13 @@ const PROFIT_ORDERS = (businessId: string, w: Window, timeZone: string) => Prism
                 ELSE COALESCE(sh.forward_shipping_cost, 0) + COALESCE(sh.cod_fee, 0) + COALESCE(sh.rto_cost, 0) + COALESCE(sh.other_charges, 0) END
     FROM shipments sh JOIN oc ON oc.shopify_order_id = sh.order_ref
     WHERE sh.business_id = ${businessId} AND sh.order_ref IS NOT NULL
+    UNION ALL
+    SELECT sh.id, oc.id, oc.order_date, sh.status::text,
+           CASE WHEN sh.total_charges IS NOT NULL THEN sh.total_charges
+                WHEN sh.forward_shipping_cost IS NULL AND sh.cod_fee IS NULL AND sh.rto_cost IS NULL AND sh.other_charges IS NULL THEN NULL
+                ELSE COALESCE(sh.forward_shipping_cost, 0) + COALESCE(sh.cod_fee, 0) + COALESCE(sh.rto_cost, 0) + COALESCE(sh.other_charges, 0) END
+    FROM shipments sh JOIN oc ON oc.shopify_order_id = sh.linked_order_id
+    WHERE sh.business_id = ${businessId} AND sh.linked_order_id IS NOT NULL
   ),
   ship AS (
     SELECT DISTINCT ON (shipment_id) order_id, status, cost FROM ship_keys ORDER BY shipment_id, order_date, order_id

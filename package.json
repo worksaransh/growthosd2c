@@ -9,6 +9,7 @@
     "backup": "tsx scripts/backup.ts",
     "backup:list": "tsx scripts/backup.ts list",
     "backup:restore": "tsx scripts/backup.ts restore",
+    "privacy": "tsx --env-file=.env scripts/privacy.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -30,10 +31,12 @@
     "db:set-password": "node --env-file=.env scripts/reset-admin-password.mjs --saved"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bcryptjs": "^3.0.3",
     "csv-parse": "7.0.3",
+    "geist": "^1.9.2",
     "lucide-react": "1.55.0",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",

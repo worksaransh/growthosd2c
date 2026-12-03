@@ -165,7 +165,8 @@ export async function qualityChecks(businessId: string, timeZone: string): Promi
         FROM shipments sh WHERE sh.business_id = ${businessId}
           AND (sh.order_ref IS NULL OR (
             NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND lower(regexp_replace(o.order_number, '^#+', '')) = lower(sh.order_ref))
-            AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND o.shopify_order_id = sh.order_ref)))`),
+            AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND o.shopify_order_id = sh.order_ref)))
+          AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND o.shopify_order_id = sh.linked_order_id)`),
     ]);
     checks.push(
       {

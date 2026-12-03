@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: d2c
-      POSTGRES_PASSWORD: d2c_local_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-d2c_local_dev}
       POSTGRES_DB: d2c_growth
     ports:
       - "5432:5432"

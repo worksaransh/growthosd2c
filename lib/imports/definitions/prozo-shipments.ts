@@ -6,6 +6,7 @@
 // A shipment is kept whether or not its order is in Shopify's export. It is tied to its order by the order reference the
 // file gives, when the figures are worked out, so it does not matter which of the two files came first.
 import { Prisma, type ShipmentStatus } from "@/generated/prisma/client";
+import { linkParcelsToOrders } from "@/lib/orders/link";
 import { instantOf } from "../date-time";
 import { Ledger, chunk, clearEffects, effectsOf, snapshot } from "../ledger";
 import type { FieldDef, ImportDefinition, LoadProblem, MappedRecord, NormalizeContext, NormalizeResult, NormalizeRow, ParsedDate, RowIssue } from "../types";
@@ -364,6 +365,11 @@ export const PROZO_SHIPMENTS: ImportDefinition = {
   // A parcel with several rows (one per item) is loaded together.
   groupKey: ["awb"],
   checkRecord: checkShipment,
-  normalize: loadShipments,
+  // Parcels whose AWB is already on an order complete the link to it.
+  normalize: async (ctx, rows) => {
+    const result = await loadShipments(ctx, rows);
+    await linkParcelsToOrders(ctx.tx, ctx.businessId);
+    return result;
+  },
   rollback: rollbackShipments,
 };

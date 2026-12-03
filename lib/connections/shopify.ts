@@ -1,6 +1,7 @@
 // Shopify, read through its Admin GraphQL API with the store's own read-only key. What it says is written as the files Shopify's own exports are
 // (Orders, Products with Cost per item, Inventory), so the importer that already reads those reads this too.
 // The three queries were checked against Shopify's Admin schema for this store.
+import type { JourneyRow } from "@/lib/attribution/store";
 import { createHash } from "node:crypto";
 import { exportMoment, numericId, toCsv } from "./csv";
 import { realHttp, requestJson, type Http } from "./http";
@@ -26,6 +27,7 @@ const ORDERS_QUERY = `query SyncOrders($query: String!, $after: String) {
       shippingAddress { name city province zip phone }
       billingAddress { name }
       transactions(first: 5) { gateway paymentId }
+      fulfillments(first: 10) { trackingInfo(first: 5) { number } }
       lineItems(first: 100) {
         pageInfo { hasNextPage }
         nodes { name sku quantity originalUnitPriceSet { shopMoney { amount } } totalDiscountSet { shopMoney { amount } } }
@@ -33,6 +35,35 @@ const ORDERS_QUERY = `query SyncOrders($query: String!, $after: String) {
     }
   }
 }`;
+
+// What Shopify recorded about how each order's buyer arrived. Its own query, read apart from the orders: if Shopify ever changes or withholds it, only this
+// report fails and the orders still sync.
+const JOURNEY_QUERY = `query SyncJourneys($query: String!, $after: String) {
+  orders(first: 50, after: $after, query: $query, sortKey: CREATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id
+      customerJourneySummary {
+        ready daysToConversion
+        firstVisit { source sourceType utmParameters { source medium campaign } }
+        lastVisit { source sourceType utmParameters { source medium campaign } }
+      }
+    }
+  }
+}`;
+
+type VisitNode = { source: string | null; sourceType: string | null; utmParameters: { source: string | null; medium: string | null; campaign: string | null } | null } | null;
+type JourneyNode = { id: string; customerJourneySummary: { ready: boolean; daysToConversion: number | null; firstVisit: VisitNode; lastVisit: VisitNode } | null };
+
+const visitOf = (v: VisitNode) => (v ? { source: v.source, sourceType: v.sourceType, utmSource: v.utmParameters?.source ?? null, utmMedium: v.utmParameters?.medium ?? null, campaign: v.utmParameters?.campaign ?? null } : null);
+
+/** Orders that have a journey summary, as rows (an order with none, such as a draft or a point-of-sale sale, is left out rather than stored empty). */
+export function journeyRows(nodes: readonly JourneyNode[]): JourneyRow[] {
+  return nodes.flatMap((n) => {
+    const s = n.customerJourneySummary;
+    return s ? [{ orderId: numericId(n.id), ready: s.ready, daysToConversion: s.daysToConversion, first: visitOf(s.firstVisit), last: visitOf(s.lastVisit) }] : [];
+  });
+}
 
 const COSTS_QUERY = `query SyncCosts($query: String, $after: String) {
   productVariants(first: 100, after: $after, query: $query) {
@@ -89,6 +120,8 @@ type OrderNode = {
   shippingAddress: { name: string | null; city: string | null; province: string | null; zip: string | null; phone: string | null } | null;
   billingAddress: { name: string | null } | null;
   transactions: { gateway: string | null; paymentId: string | null }[];
+  /** Optional so an answer from before this was asked for still reads. */
+  fulfillments?: { trackingInfo: { number: string | null }[] }[];
   lineItems: { pageInfo: { hasNextPage: boolean }; nodes: { name: string; sku: string | null; quantity: number; originalUnitPriceSet: Money; totalDiscountSet: Money }[] };
 };
 
@@ -109,7 +142,7 @@ const fulfillment = (status: string | null): string => {
 
 export const ORDER_HEADERS = [
   "Name", "Id", "Email", "Created at", "Financial Status", "Fulfillment Status", "Currency", "Subtotal", "Shipping", "Taxes", "Total", "Discount Code",
-  "Discount Amount", "Payment Method", "Payment Reference", "Refunded Amount", "Cancelled at", "Source", "Shipping Name", "Shipping City",
+  "Discount Amount", "Payment Method", "Payment Reference", "Tracking Numbers", "Refunded Amount", "Cancelled at", "Source", "Shipping Name", "Shipping City",
   "Shipping Province Name", "Shipping Zip", "Phone", "Lineitem quantity", "Lineitem name", "Lineitem price", "Lineitem sku", "Lineitem discount", "Tags", "Note Attributes",
 ] as const;
 
@@ -121,6 +154,10 @@ const noteAttributes = (list: OrderNode["customAttributes"]): string =>
     .filter((entry) => KEPT_ATTRIBUTES.test(entry.key) && entry.value)
     .map((entry) => `${entry.key}: ${entry.value}`)
     .join("\n");
+
+/** The AWBs of an order's fulfilments, once each, space separated (an AWB has no spaces). */
+const trackingOf = (order: OrderNode): string =>
+  [...new Set((order.fulfillments ?? []).flatMap((f) => f.trackingInfo.map((t) => (t.number ?? "").trim().replace(/\s+/g, ""))).filter((n) => n !== ""))].join(" ");
 
 /** Orders as Shopify's "Export orders" CSV has them: one row per line item, the order's own columns on its first row only. */
 export function ordersCsv(orders: readonly OrderNode[]): { csv: string; rows: number } {
@@ -147,6 +184,7 @@ export function ordersCsv(orders: readonly OrderNode[]): { csv: string; rows: nu
         first ? amount(order.totalDiscountsSet) : "",
         first ? order.paymentGatewayNames.join(", ") : "",
         first ? reference : "",
+        first ? trackingOf(order) : "",
         first ? amount(order.totalRefundedSet) : "",
         first ? exportMoment(order.cancelledAt) : "",
         first ? (order.sourceName ?? "") : "",
@@ -354,6 +392,16 @@ export function createShopifyConnector(http: Http = realHttp): Connector {
       const newest = found.nodes.reduce((latest, order) => (order.updatedAt > latest ? order.updatedAt : latest), cursor.orders ?? "");
       const orders = ordersCsv(found.nodes);
       jobs.push({ report: "orders", source: "shopify", reportType: "orders", label: "orders", csv: orders.csv, rows: found.nodes.length, cursor: found.complete ? newest || now.toISOString() : newest });
+
+      // How each recent order's buyer arrived. Attribution fills in for a few hours after an order, so the last few days are read again every time.
+      try {
+        const sinceJourney = cursor.journeys ? new Date(new Date(cursor.journeys).getTime() - 3 * DAY) : new Date(now.getTime() - 60 * DAY);
+        const read = await pages<JourneyNode>(async (after) => (await run<{ orders: Page<JourneyNode> }>(JOURNEY_QUERY, { query: `created_at:>='${sinceJourney.toISOString()}'`, after })).orders, MAX_ORDER_PAGES);
+        const rows = journeyRows(read.nodes);
+        jobs.push({ report: "journeys", source: "shopify", reportType: "journeys", label: "order sources", csv: "", rows: rows.length, cursor: read.complete ? now.toISOString() : (cursor.journeys ?? now.toISOString()), journeys: rows });
+      } catch (error) {
+        jobs.push({ report: "journeys", source: "shopify", reportType: "journeys", label: "order sources", csv: "", rows: 0, cursor: cursor.journeys ?? "", problem: `Order sources couldn't be read: ${error instanceof Error ? error.message : "Shopify didn't answer."} Orders were still read.` });
+      }
 
       const due = (key: string, every: number) => !cursor[key] || now.getTime() - new Date(cursor[key]).getTime() >= every;
       const costsDue = due("products", COSTS_EVERY_MS);

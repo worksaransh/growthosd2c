@@ -9,6 +9,7 @@ import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
 import { createTeam } from "@/lib/access/team";
+import { clearEvents, createEndpoint, setEndpointActive } from "@/lib/webhooks/service";
 import { updateBusiness } from "@/lib/settings/business";
 import { MAX_TEAM_BATCH, type TeamPerson } from "@/lib/access/team-batch";
 import type { ActionResult, CreatedAccount, TeamResult } from "@/lib/access/types";
@@ -167,4 +168,20 @@ export async function removeConnectionAction(id: unknown): Promise<ActionResult<
     await removeConnection(actor, text(id));
     return null;
   });
+}
+
+// Webhooks: the address a platform calls. The new address comes back once, here, and is never readable again.
+export async function createWebhookEndpointAction(source: unknown): Promise<ActionResult<{ token: string }>> {
+  return run((actor) => createEndpoint(actor, source));
+}
+
+export async function setWebhookActiveAction(source: unknown, active: unknown): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await setEndpointActive(actor, source, active === true);
+    return null;
+  });
+}
+
+export async function clearWebhookEventsAction(): Promise<ActionResult<{ removed: number }>> {
+  return run(async (actor) => ({ removed: await clearEvents(actor) }));
 }

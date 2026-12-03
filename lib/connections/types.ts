@@ -19,11 +19,19 @@ export type SyncJob = {
   /** Which report: "orders", "products", "inventory", "campaigns". */
   report: string;
   /** What to import it as. */
-  source: "shopify" | "meta_ads";
+  source: "shopify" | "meta_ads" | "ga4" | "clarity";
   reportType: string;
   /** For the file's name in Import History. */
   label: string;
   csv: string;
+  /** Each order's first and last visit, kept as rows (see lib/attribution/store.ts). */
+  journeys?: import("@/lib/attribution/store").JourneyRow[];
+  /** This report couldn't be read. The others in the same sync still go through; this one is recorded as failed with this message. */
+  problem?: string;
+  /** Microsoft Clarity's rows, kept as received (see lib/clarity/store.ts). */
+  clarity?: import("./clarity").ClarityRow[];
+  /** For a platform whose answer is kept as rows rather than imported as a file (website traffic). */
+  traffic?: { day: string; channel: string; sessions: string; users: string; engaged: string; purchases: string; revenue: string; currency: string }[];
   /** Data rows in the csv; none means nothing new, and nothing is imported. */
   rows: number;
   /** Where the cursor for this report moves to once this job's import has gone through. */

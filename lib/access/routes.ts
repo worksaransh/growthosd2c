@@ -5,6 +5,7 @@
 import { ANY_IMPORT, hasAccess, type Access, type PermissionKey } from "./permissions";
 
 const ACCESS_RULES: readonly { prefix: string; access: Access }[] = [
+  { prefix: "/ask", access: { anyOf: ["view.revenue", "view.marketing"] } },
   { prefix: "/revenue", access: "view.revenue" },
   { prefix: "/orders", access: "view.orders" },
   { prefix: "/customers", access: "view.customers" },

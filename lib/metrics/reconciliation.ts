@@ -20,6 +20,10 @@ const RECON = (businessId: string, w: Window) => Prisma.sql`
     SELECT sh.id, oc.id, oc.order_date, sh.status::text, sh.cod_amount
     FROM shipments sh JOIN oc ON oc.shopify_order_id = sh.order_ref
     WHERE sh.business_id = ${businessId} AND sh.order_ref IS NOT NULL
+    UNION ALL
+    SELECT sh.id, oc.id, oc.order_date, sh.status::text, sh.cod_amount
+    FROM shipments sh JOIN oc ON oc.shopify_order_id = sh.linked_order_id
+    WHERE sh.business_id = ${businessId} AND sh.linked_order_id IS NOT NULL
   ),
   ship AS (SELECT DISTINCT ON (shipment_id) order_id, status, cod_amount FROM ship_keys ORDER BY shipment_id, order_date, order_id),
   sa AS (
@@ -173,6 +177,7 @@ const PARCEL_ORPHANS = (businessId: string, w: Window) => Prisma.sql`
       AND (sh.order_ref IS NULL OR (
         NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND lower(regexp_replace(o.order_number, '^#+', '')) = lower(sh.order_ref))
         AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND o.shopify_order_id = sh.order_ref)))
+      AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.business_id = sh.business_id AND o.shopify_order_id = sh.linked_order_id)
   )`;
 
 /** Successful payments made in the period that no order (in any period) is the one for. */

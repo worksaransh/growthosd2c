@@ -1,4 +1,6 @@
 import type { ConnectionSource } from "./catalog";
+import { clarityConnector } from "./clarity";
+import { ga4Connector } from "./ga4";
 import { metaConnector } from "./meta";
 import { shopifyConnector } from "./shopify";
 import type { Connector } from "./types";
@@ -7,6 +9,8 @@ import type { Connector } from "./types";
 export const CONNECTORS: Partial<Record<ConnectionSource, Connector>> = {
   shopify: shopifyConnector,
   meta_ads: metaConnector,
+  ga4: ga4Connector,
+  clarity: clarityConnector,
 };
 
 export const SYNCABLE_SOURCES = Object.keys(CONNECTORS) as ConnectionSource[];

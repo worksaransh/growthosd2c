@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { DataTable } from "@/components/ui/DataTable";
+import { KpiCard } from "@/components/ui/KpiCard";
+import { Notice } from "@/components/ui/Notice";
+import { AccessDenied } from "@/features/access/AccessDenied";
+import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
+import { dashboardContext } from "@/lib/dashboard/context";
+import { formatInr, formatPercent } from "@/lib/format";
+import { ratio } from "@/lib/metrics/formulas";
+import { windowOf } from "@/lib/metrics/period";
+import { salesSummary } from "@/lib/metrics/sales";
+import { hasTraffic, trafficByChannel, trafficSummary } from "@/lib/metrics/traffic";
+
+const dash = "—";
+const number = (n: number) => n.toLocaleString("en-IN");
+
+export default async function TrafficPage(props: PageProps<"/marketing/traffic">) {
+  const ctx = await dashboardContext("/marketing/traffic", props.searchParams);
+  if (!ctx) return <AccessDenied />;
+  const { user, scope, timeZone } = ctx;
+  const header = <DashboardHeader ctx={ctx} path="/marketing/traffic" importSources={[]} exportIds={[]} hasData={false} />;
+
+  if (!(await hasTraffic(user.businessId))) {
+    return (
+      <>
+        {header}
+        <Notice tone="info" title="No website traffic yet">
+          Connect Google Analytics in <Link className="underline" href="/settings/connections">Settings, Connections</Link> and the app reads sessions, users and purchases by day and channel by itself.
+        </Notice>
+      </>
+    );
+  }
+
+  const [summary, channels, shopify] = await Promise.all([
+    trafficSummary(user.businessId, scope.range),
+    trafficByChannel(user.businessId, scope.range),
+    salesSummary(user.businessId, windowOf(scope.range, timeZone)),
+  ]);
+  if (!summary) {
+    return (
+      <>
+        {header}
+        <Notice tone="info" title="No traffic in this period">Google Analytics has nothing saved for these dates. Pick a period it has read.</Notice>
+      </>
+    );
+  }
+  const gap = summary.revenue - shopify.netRevenue;
+
+  return (
+    <>
+      {header}
+      <div className="flex flex-col gap-8">
+        <Notice tone="warning" title="These are Google Analytics' own numbers">
+          Google Analytics counts sessions and purchases with its own rules, so its revenue will not match Shopify&apos;s. It is shown next to your orders, never added to them. Users are added up day by day, so one
+          person who visits on several days is counted more than once.
+        </Notice>
+
+        <section aria-label="Traffic totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard label="Sessions" unit="integer" polarity="higher_is_better" status="actual" value={summary.sessions} noComparison />
+          <KpiCard label="Users (summed by day)" unit="integer" polarity="higher_is_better" status="actual" value={summary.users} noComparison />
+          <KpiCard label="Engaged sessions" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions ? summary.engagedSessions / summary.sessions : null} reason="No sessions" noComparison />
+          <KpiCard label="Purchase rate" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions ? summary.purchases / summary.sessions : null} reason="No sessions" noComparison />
+        </section>
+
+        <section aria-labelledby="gap-title">
+          <h2 id="gap-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Google Analytics revenue next to Shopify</h2>
+          <DataTable
+            caption="Revenue Google Analytics reports against Shopify's net revenue"
+            rows={[
+              { key: "ga", label: "Google Analytics purchase revenue", value: summary.revenue },
+              { key: "shopify", label: "Shopify net revenue", value: shopify.netRevenue },
+              { key: "gap", label: "Difference (Google Analytics minus Shopify)", value: gap },
+            ]}
+            rowKey={(r) => r.key}
+            columns={[
+              { key: "label", header: "Source", render: (r) => r.label },
+              { key: "value", header: "Revenue", align: "right", render: (r) => formatInr(r.value) },
+            ]}
+          />
+        </section>
+
+        <section aria-labelledby="channels-title">
+          <h2 id="channels-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By channel</h2>
+          <DataTable
+            caption="Website traffic by channel"
+            rows={channels}
+            rowKey={(r) => r.channel}
+            columns={[
+              { key: "channel", header: "Channel", render: (r) => r.channel },
+              { key: "sessions", header: "Sessions", align: "right", render: (r) => number(r.sessions) },
+              { key: "users", header: "Users", align: "right", hideOnNarrow: true, render: (r) => number(r.users) },
+              { key: "engaged", header: "Engaged", align: "right", hideOnNarrow: true, render: (r) => { const v = ratio(r.engagedSessions, r.sessions); return v === null ? dash : formatPercent(v); } },
+              { key: "purchases", header: "Purchases", align: "right", render: (r) => number(r.purchases) },
+              { key: "revenue", header: "Revenue", align: "right", render: (r) => formatInr(r.revenue) },
+            ]}
+          />
+        </section>
+
+        <p className="text-xs text-muted">{summary.days} {summary.days === 1 ? "day" : "days"} in this period{summary.latestDay ? `; latest day saved: ${summary.latestDay}` : ""}.</p>
+      </div>
+    </>
+  );
+}

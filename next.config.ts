@@ -16,6 +16,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // The "X-Powered-By: Next.js" header tells a visitor what to look up exploits for.
   poweredByHeader: false,
+  // A build starts one worker per CPU core, and each needs memory it has to be able to commit. On a computer with many cores and little free
+  // memory that made `next build` die with "JavaScript heap out of memory" after compiling fine; two workers need far less and cost little time.
+  experimental: { cpus: 2 },
   // In development Next prints every Server Action's arguments to the terminal. Some of ours carry a password or a platform's key
   // (Connections), and a terminal is copied, pasted and screenshotted, so nothing is printed.
   logging: { serverFunctions: false },

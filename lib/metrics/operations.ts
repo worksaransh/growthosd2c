@@ -8,6 +8,7 @@
 // A shipment is tied to its Shopify order by the order reference the courier's report gives; where the report leaves out the
 // payment mode, the state or the order value, the order's own are used. What a column did not report is null (not zero), so
 // costs are summed only over the parcels that came with a charge, and the screens say how many that is.
+import { COMPANY_SQL, MODE_SQL } from "./courier-service";
 import { Prisma } from "@/generated/prisma/client";
 import type { DateRange } from "@/lib/date-range";
 import { db } from "@/lib/db";
@@ -33,7 +34,7 @@ export async function shipmentCoverage(businessId: string, timeZone: string): Pr
 const SHIPMENTS = (businessId: string, w: Window) => Prisma.sql`
   s AS (
     SELECT sh.id, sh.awb, sh.courier, sh.order_ref, sh.status::text AS status, sh.raw_status, sh.shipped_at, sh.delivered_at, sh.rto_at,
-           sh.cod_amount, sh.cod_remitted_at, sh.ndr_attempts, sh.ndr_reason, sh.zone, sh.city,
+           sh.cod_amount, sh.cod_remitted_at, sh.ndr_attempts, sh.ndr_reason, sh.zone, sh.city, sh.warehouse_name,
            COALESCE(sh.payment_type, o.payment_type) AS payment_type,
            COALESCE(sh.state, o.shipping_state) AS state,
            COALESCE(sh.order_value, o.total) AS order_value,
@@ -44,8 +45,8 @@ const SHIPMENTS = (businessId: string, w: Window) => Prisma.sql`
     FROM shipments sh
     LEFT JOIN LATERAL (
       SELECT o2.id, o2.payment_type, o2.shipping_state, o2.total FROM orders o2
-      WHERE o2.business_id = sh.business_id AND sh.order_ref IS NOT NULL
-        AND (lower(regexp_replace(o2.order_number, '^#+', '')) = lower(sh.order_ref) OR o2.shopify_order_id = sh.order_ref)
+      WHERE o2.business_id = sh.business_id AND (sh.order_ref IS NOT NULL OR sh.linked_order_id IS NOT NULL)
+        AND (lower(regexp_replace(o2.order_number, '^#+', '')) = lower(sh.order_ref) OR o2.shopify_order_id = sh.order_ref OR o2.shopify_order_id = sh.linked_order_id)
       LIMIT 1
     ) o ON true
     WHERE sh.business_id = ${businessId} AND sh.shipped_at >= ${w.start} AND sh.shipped_at < ${w.end}
@@ -164,7 +165,7 @@ export async function shipmentsByDay(businessId: string, w: Window, range: DateR
   return eachDay(range).map((day) => ({ day, shipments: byDay.get(day)?.shipments ?? 0, delivered: byDay.get(day)?.delivered ?? 0, rto: byDay.get(day)?.rto ?? 0 }));
 }
 
-export type ShipmentDimension = "courier" | "state" | "payment_type" | "zone";
+export type ShipmentDimension = "courier" | "state" | "payment_type" | "zone" | "warehouse" | "courier_company" | "service_mode";
 
 // Fixed expressions, never taken from a request.
 const DIMENSION_SQL: Record<ShipmentDimension, Prisma.Sql> = {
@@ -172,11 +173,15 @@ const DIMENSION_SQL: Record<ShipmentDimension, Prisma.Sql> = {
   state: Prisma.sql`state`,
   payment_type: Prisma.sql`payment_type`,
   zone: Prisma.sql`zone`,
+  warehouse: Prisma.sql`warehouse_name`,
+  // The company and the air or surface mode inside a service name such as Xpressbees_FWD_AIR_REG (see courier-service.ts).
+  courier_company: Prisma.raw(COMPANY_SQL),
+  service_mode: Prisma.raw(MODE_SQL),
 };
 
 export type ShipmentSlice = Pick<ShipmentSummary, "shipments" | "delivered" | "rto" | "ndr" | "inTransit" | "cancelled" | "ndrShipments" | "avgDeliveryDays" | "cost" | "shipmentsWithCost" | "rtoCost" | "rtoValue" | "codCollected" | "codRemitted"> & { key: string };
 
-/** The same figures split by courier, state, payment mode or zone; the biggest first. A parcel with no value for it is "Not stated". */
+/** The same figures split by courier, courier company, air or surface, warehouse, state, payment mode or zone; the biggest first. A parcel with no value for it is "Not stated". */
 export async function shipmentsBy(businessId: string, w: Window, dimension: ShipmentDimension, limit = 100): Promise<ShipmentSlice[]> {
   const rows = await db.$queryRaw<(SummaryRow & { key: string })[]>(Prisma.sql`
     WITH ${SHIPMENTS(businessId, w)}

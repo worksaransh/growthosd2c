@@ -1,6 +1,8 @@
 import type { PermissionKey } from "@/lib/access/permissions";
 import { BrandSwitcher } from "@/features/brands/BrandSwitcher";
+import { canOpen } from "@/lib/access/routes";
 import { AccountMenu } from "./AccountMenu";
+import { CommandPalette } from "./CommandPalette";
 import { FilterBar } from "./FilterBar";
 import { MobileNav } from "./MobileNav";
 import type { BrandSwitch } from "./Sidebar";
@@ -30,6 +32,7 @@ export function Header({ brand, timezone, fyStartMonth, email, roles, permission
       <div className="flex-1">
         <FilterBar timezone={timezone} fyStartMonth={fyStartMonth} />
       </div>
+      <CommandPalette permissions={permissions} canAsk={canOpen(new Set(permissions), "/ask")} />
       <AccountMenu email={email} roles={roles} twoStepEnabled={twoStepEnabled} signOutAction={signOutAction} />
     </header>
   );

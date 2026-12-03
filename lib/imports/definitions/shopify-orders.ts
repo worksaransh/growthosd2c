@@ -2,6 +2,7 @@
 // filled on the order's first row and left blank on the rest, so rows are grouped by order before anything is read
 // from them. The column names below are Shopify's own; the mapping step is the safety net for an export that differs.
 import { Prisma } from "@/generated/prisma/client";
+import { linkParcelsToOrders } from "@/lib/orders/link";
 import { instantOf } from "../date-time";
 import { Ledger, chunk, clearEffects, effectsOf, snapshot } from "../ledger";
 import type { FieldDef, ImportDefinition, LoadProblem, MappedRecord, NormalizeContext, NormalizeResult, NormalizeRow, ParsedDate } from "../types";
@@ -24,6 +25,7 @@ export const ORDER_FIELDS: FieldDef[] = [
   { key: "discount_amount", label: "Discount amount", type: "currency", aliases: ["discount amount", "total discount", "discounts"] },
   { key: "payment_method", label: "Payment method", type: "string", aliases: ["payment method", "payment gateway", "payment gateway names", "gateway"] },
   { key: "payment_ref", label: "Payment reference", type: "string", aliases: ["payment reference", "payment id", "payment references", "payment gateway reference"] },
+  { key: "tracking_numbers", label: "Tracking numbers", type: "string", aliases: ["tracking numbers", "tracking number", "fulfillment tracking numbers", "awb numbers"] },
   { key: "refunded_amount", label: "Refunded amount", type: "currency", aliases: ["refunded amount", "total refunded", "refund amount"] },
   { key: "cancelled_at", label: "Cancelled at", type: "datetime", aliases: ["cancelled at", "canceled at", "cancel date"] },
   { key: "tags", label: "Order tags", type: "string", aliases: ["tags", "order tags"] },
@@ -177,6 +179,8 @@ export type OrderDraft = {
   paymentMethod: string | null;
   /** What Shopify prints as the payment's reference: how the gateway's own report is tied back to this order. */
   paymentReference: string | null;
+  /** The AWBs of the order's fulfilments, space separated, when the source says (the API does; an export does not). */
+  trackingNumbers: string | null;
   paymentType: PaymentType;
   shippingCity: string | null;
   shippingState: string | null;
@@ -302,6 +306,7 @@ export function buildOrderDrafts(rows: NormalizeRow[], timeZone: string): { draf
       sourceChannel: pickText("source"),
       paymentMethod,
       paymentReference: pickText("payment_ref"),
+      trackingNumbers: pickText("tracking_numbers"),
       paymentType: classifyPayment(paymentMethod),
       shippingCity: pickText("shipping_city"),
       shippingState: pickText("shipping_state"),
@@ -332,6 +337,8 @@ function orderData(draft: OrderDraft, customerId: string | null) {
     cancelledAt: draft.cancelledAt,
     paymentMethod: draft.paymentMethod,
     paymentReference: draft.paymentReference,
+    // Only when the source gave some: a file without the column must not wipe what an earlier read stored.
+    ...(draft.trackingNumbers ? { trackingNumbers: draft.trackingNumbers } : {}),
     paymentType: draft.paymentType,
     shippingCity: draft.shippingCity,
     shippingState: draft.shippingState,
@@ -587,6 +594,11 @@ export const SHOPIFY_ORDERS: ImportDefinition = {
   groupKey: ["order_name"],
   // The same item can be on two lines of one order (a gift set bought twice, a personalization charge per item): both are real lines.
   repeatsAreLines: true,
-  normalize: loadOrders,
+  // Orders that carry tracking numbers complete the link to parcels already loaded.
+  normalize: async (ctx, rows) => {
+    const result = await loadOrders(ctx, rows);
+    await linkParcelsToOrders(ctx.tx, ctx.businessId);
+    return result;
+  },
   rollback: rollbackOrders,
 };

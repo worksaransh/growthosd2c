@@ -86,8 +86,8 @@ describe("cleanKeys", () => {
   });
 
   it("lets optional fields stay empty and drops fields it doesn't know", () => {
-    const keys = cleanKeys("google_ads", { developerToken: "a", clientId: "b", clientSecret: "c", refreshToken: "d", loginCustomerId: "", extra: "ignored" });
-    expect(keys).toEqual({ ok: true, value: { developerToken: "a", clientId: "b", clientSecret: "c", refreshToken: "d" } });
+    const keys = cleanKeys("google_ads", { clientId: "b", clientSecret: "c", refreshToken: "d", loginCustomerId: "", extra: "ignored" });
+    expect(keys).toEqual({ ok: true, value: { clientId: "b", clientSecret: "c", refreshToken: "d" } });
   });
 
   it("refuses an absurdly long key", () => {

@@ -55,6 +55,11 @@ model Business {
   metricChecks      MetricCheck[]
   monthlyCosts      MonthlyCost[]
   monthlyPlans      MonthlyPlan[]
+  webTraffic        WebTrafficDaily[]
+  clarityInsights   ClarityInsight[]
+  orderAttributions OrderAttribution[]
+  webhookEndpoints  WebhookEndpoint[]
+  webhookEvents     WebhookEvent[]
 
   @@map("businesses")
 }
@@ -509,6 +514,8 @@ model Order {
   /// The payment reference Shopify prints for the order: how a payment from the gateway is tied back to it.
   paymentReference  String?  @map("payment_reference")
   refundedTotal     Decimal  @default(0) @map("refunded_total") @db.Decimal(14, 2)
+  /// The tracking numbers (AWBs) of its fulfilments, space separated: how a courier parcel is tied to this order.
+  trackingNumbers   String?  @map("tracking_numbers")
 
   // Rollback traceability — see "Rollback isn't always a plain delete" design note.
   createdByImportId String? @map("created_by_import_id")
@@ -717,6 +724,8 @@ model Shipment {
   /// When the courier paid the cash it collected on delivery back to the business, and the bank reference of that payment.
   codRemittedAt    DateTime? @map("cod_remitted_at")
   codRemittanceRef String?   @map("cod_remittance_ref")
+  /// The Shopify order id this parcel was tied to by tracking number (see lib/orders/link.ts); the report's own order reference stays as it was.
+  linkedOrderId    String?   @map("linked_order_id")
 
   createdByImportId String? @map("created_by_import_id")
   updatedByImportId String? @map("updated_by_import_id")
@@ -727,6 +736,7 @@ model Shipment {
   rto            Rto?
 
   @@unique([businessId, awb])
+  @@index([businessId, linkedOrderId])
   @@index([businessId, shippedAt])
   @@index([businessId, status])
   @@index([businessId, orderRef])
@@ -1175,4 +1185,111 @@ model MonthlyPlan {
 
   @@unique([businessId, month])
   @@map("monthly_plans")
+}
+
+/// Website traffic by day and channel as an analytics platform (Google Analytics 4) reports it. Read by API and replaced day by day on
+/// each sync, so a re-read never counts a day twice. These are the platform's own numbers, not verified against orders.
+model WebTrafficDaily {
+  id              String   @id @default(cuid())
+  businessId      String   @map("business_id")
+  source          String   @default("ga4")
+  day             DateTime @db.Date
+  channel         String
+  sessions        Int      @default(0)
+  users           Int      @default(0)
+  engagedSessions Int      @default(0) @map("engaged_sessions")
+  purchases       Int      @default(0)
+  revenue         Decimal  @default(0) @db.Decimal(14, 2)
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, source, day, channel])
+  @@index([businessId, day])
+  @@map("web_traffic_daily")
+}
+
+/// One day's Microsoft Clarity numbers (what it reported for the last 24 hours at that day's read), by device or by page. `data` is Clarity's own
+/// row as received: only Traffic's field names are documented, so nothing else is reshaped. Replaced per day and breakdown on each read.
+model ClarityInsight {
+  id         String   @id @default(cuid())
+  businessId String   @map("business_id")
+  day        DateTime @db.Date
+  breakdown  String
+  metric     String
+  dimension  String
+  data       Json
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, day, breakdown])
+  @@map("clarity_insights")
+}
+
+/// Each Shopify order's first and last visit as Shopify records them (its own source, the campaign link's utm values), already named as a channel.
+/// Kept apart from the orders so it can fill in late and never holds up an order sync. Replaced per order on every read.
+model OrderAttribution {
+  id              String   @id @default(cuid())
+  businessId      String   @map("business_id")
+  shopifyOrderId  String   @map("shopify_order_id")
+  /// Shopify has finished attributing the order's sessions (it can take a few hours).
+  ready           Boolean  @default(false)
+  daysToConversion Int?    @map("days_to_conversion")
+  firstChannel    String?  @map("first_channel")
+  firstSource     String?  @map("first_source")
+  firstMedium     String?  @map("first_medium")
+  firstCampaign   String?  @map("first_campaign")
+  lastChannel     String?  @map("last_channel")
+  lastSource      String?  @map("last_source")
+  lastMedium      String?  @map("last_medium")
+  lastCampaign    String?  @map("last_campaign")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, shopifyOrderId])
+  @@map("order_attribution")
+}
+
+/// The address a platform (Prozo and Proship) calls to tell the app something happened. The address carries a long random token; only its hash is kept,
+/// so a copy of the database can't be used to call it. One per brand and platform; making a new one stops the old address working.
+model WebhookEndpoint {
+  id             String    @id @default(cuid())
+  businessId     String    @map("business_id")
+  source         String
+  tokenHash      String    @unique @map("token_hash")
+  /// The last four characters, to tell one address from another on screen.
+  tokenHint      String    @map("token_hint")
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  lastReceivedAt DateTime? @map("last_received_at")
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  events   WebhookEvent[]
+
+  @@unique([businessId, source])
+  @@map("webhook_endpoints")
+}
+
+/// One call received, kept exactly as it arrived so a real payload can be read before anything is built on it. Kept 30 days, then removed.
+/// It can hold personal details (a buyer's name or phone), so only people who manage accounts can see it.
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  businessId  String   @map("business_id")
+  endpointId  String   @map("endpoint_id")
+  source      String
+  receivedAt  DateTime @default(now()) @map("received_at")
+  contentType String?  @map("content_type")
+  userAgent   String?  @map("user_agent")
+  /// The names of the headers sent (never their values: a signature or token header's value is a secret).
+  headerNames String   @map("header_names")
+  body        String
+  bodySize    Int      @map("body_size")
+
+  business Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, receivedAt])
+  @@map("webhook_events")
 }

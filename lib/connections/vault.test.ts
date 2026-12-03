@@ -23,7 +23,7 @@ describe("the key vault", () => {
     expect(hintOf("shopify", { accessToken: "shpat_0123456789abcdef" })).toBe("…cdef");
     expect(hintOf("shopify", { accessToken: "short" })).toBeNull();
     expect(hintOf("shopify", { clientId: "client-id-abc", clientSecret: "shpss_0123456789wxyz" })).toBe("…wxyz");
-    expect(hintOf("google_ads", { developerToken: "abcdefghijklmnop", clientSecret: "zzzzzzzzzzzzzzzz" })).toBe("…mnop");
+    expect(hintOf("google_ads", { clientSecret: "zzzzzzzzzzzzzzzz" })).toBe("…zzzz");
   });
 
   it("takes every key out of a message", () => {

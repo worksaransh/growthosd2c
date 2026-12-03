@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { db } from "@/lib/db";
+import { saveJourneys } from "@/lib/attribution/store";
+import { saveClarity } from "@/lib/clarity/store";
+import { cleanTraffic, saveTraffic } from "@/lib/traffic/store";
 import { buildPreview } from "@/lib/imports/preview";
 import { businessTimeZone, cancelImport, completeUpload, confirmImport, requestValidation, startImport } from "@/lib/imports/service";
 import { resolveStoredPath, storedPathFor } from "@/lib/imports/storage";
@@ -137,9 +140,29 @@ export async function runConnection(id: string, trigger: Trigger, deps: RunDeps 
     for (const job of jobs) {
       const run = await db.syncRun.create({ data: { connectionId: id, businessId: conn.businessId, trigger, status: "running", report: job.report } });
       try {
+        // A report that couldn't be read says why and fails alone; the others in this sync still go through.
+        if (job.problem) throw new ConnectorError(job.problem);
+        if (job.report === "journeys") {
+          const written = await saveJourneys(db, conn.businessId, job.journeys ?? []);
+          cursor[job.report] = job.cursor;
+          await db.syncRun.update({ where: { id: run.id }, data: { status: written === 0 ? "nothing_new" : "ok", rowsFetched: job.rows, message: `${words(written, "order source", "order sources")} saved`, finishedAt: deps.now() } });
+          continue;
+        }
         if (job.rows === 0) {
           cursor[job.report] = job.cursor;
           await db.syncRun.update({ where: { id: run.id }, data: { status: "nothing_new", message: "Nothing new since the last read.", finishedAt: deps.now() } });
+          continue;
+        }
+        if (job.source === "clarity") {
+          const written = await saveClarity(db, conn.businessId, job.cursor, job.clarity ?? []);
+          cursor[job.report] = job.cursor;
+          await db.syncRun.update({ where: { id: run.id }, data: { status: "ok", rowsFetched: job.rows, message: `${words(written, "insight row", "insight rows")} saved`, finishedAt: deps.now() } });
+          continue;
+        }
+        if (job.source === "ga4") {
+          const written = await saveTraffic(db, conn.businessId, cleanTraffic(job.traffic ?? []));
+          cursor[job.report] = job.cursor;
+          await db.syncRun.update({ where: { id: run.id }, data: { status: "ok", rowsFetched: job.rows, message: `${words(written, "day and channel row", "day and channel rows")} saved`, finishedAt: deps.now() } });
           continue;
         }
         const imported = await importJob(conn, job, deps);

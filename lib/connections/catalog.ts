@@ -1,7 +1,7 @@
 // What each platform needs to be connected, in words a person can follow, and what the app does with it. Pure and browser-safe: the Connections
 // screen is drawn from it and the server checks every value again.
 
-export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo", "gokwik"] as const;
+export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo", "gokwik", "ga4", "clarity"] as const;
 export type ConnectionSource = (typeof CONNECTION_SOURCES)[number];
 
 export const isConnectionSource = (value: unknown): value is ConnectionSource => typeof value === "string" && (CONNECTION_SOURCES as readonly string[]).includes(value);
@@ -92,14 +92,13 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     accountLabel: "Customer ID",
     accountPlaceholder: "123-456-7890",
     keys: [
-      { key: "developerToken", label: "Developer token", secret: true },
       { key: "clientId", label: "OAuth client ID", secret: false },
       { key: "clientSecret", label: "OAuth client secret", secret: true },
       { key: "refreshToken", label: "Refresh token", secret: true },
       { key: "loginCustomerId", label: "Manager account ID", secret: false, optional: true, placeholder: "if you use one" },
     ],
     steps: [
-      "Developer token (start now, approval can take days): in your Google Ads manager account click Admin, then API Center, fill in the short form, then Apply for Basic access. The token shown right after sign-up only reads test accounts.",
+      "Access: Google moved Google Ads API access from the old API Center and developer tokens onto Google Cloud projects (September 2026). In Google Cloud Console enable the Google Ads API for your project and, if it asks, apply for Basic access there. Check Google's current notice, because this changed recently.",
       "OAuth client: in Google Cloud Console (console.cloud.google.com) create a project, enable the Google Ads API, set up the OAuth consent screen, then create an OAuth client ID of type Web application with the redirect address https://developers.google.com/oauthplayground. Copy the Client ID and Client secret.",
       "Refresh token: open developers.google.com/oauthplayground, click the gear, tick Use your own OAuth credentials and paste the Client ID and secret. Enter the scope https://www.googleapis.com/auth/adwords, press Authorize APIs, sign in with the login that can open the ad account, then press Exchange authorization code for tokens and copy the Refresh token.",
       "Customer ID: the 10-digit number at the top right of Google Ads, next to the account name. Each brand has its own. If the account sits under a manager account, also enter that account's 10-digit number as the Manager account ID.",
@@ -155,11 +154,43 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     reads: ["Checkout orders and payment method", "Settlements", "COD confirmation and RTO risk", "Abandoned checkouts"],
     caution: "Saved keys are kept safely but GoKwik isn't read automatically yet: we need their API documentation first. Until then, GoKwik cash-on-delivery orders are already recognised from the Shopify order tags.",
   },
+  ga4: {
+    source: "ga4",
+    label: "Google Analytics (GA4)",
+    accountLabel: "Property ID",
+    accountPlaceholder: "123456789",
+    keys: [{ key: "serviceAccountJson", label: "Service account key (JSON)", secret: true, help: "Paste the whole contents of the JSON file Google gave you." }],
+    steps: [
+      "In Google Cloud Console (console.cloud.google.com) create or pick a project and enable the Google Analytics Data API.",
+      "Go to IAM and Admin, then Service accounts, create one, then Keys, Add key, Create new key, JSON. A file downloads: keep it private.",
+      "In Google Analytics open Admin, then Property access management, add the service account's email address with the Viewer role.",
+      "Property ID: Admin, then Property details. It is a number (not the G-XXXX measurement ID).",
+      "Paste the property ID and the JSON file's contents here, never into a chat.",
+    ],
+    syncs: true,
+    reads: ["Sessions, users and engagement by day and channel", "Ecommerce purchases and revenue as Google Analytics counts them"],
+    caution: "Google Analytics numbers are its own, not checked against Shopify orders. Read-only.",
+  },
+  clarity: {
+    source: "clarity",
+    label: "Microsoft Clarity",
+    accountLabel: "Project ID",
+    accountPlaceholder: "as shown in Clarity",
+    keys: [{ key: "apiToken", label: "Data export API token", secret: true }],
+    steps: [
+      "Sign in at clarity.microsoft.com and open the brand's project.",
+      "Open Settings, then Data export, then Generate new API token. Give it a name and copy it.",
+      "Project ID: Settings, then Overview. Enter it with the token here, never into a chat.",
+    ],
+    syncs: true,
+    reads: ["Sessions, scroll depth, dead and rage clicks, and quick-back clicks, by page or channel"],
+    caution: "Clarity only gives the last 24 hours at a time and allows 10 requests a day, so the app reads it once a day and keeps the history. Checking the token uses one of the day's requests.",
+  },
 };
 
 /** How often a connection may be read, in minutes. Shopify and Meta both allow far more; an hour is plenty for a dashboard. */
 export const INTERVAL_CHOICES = [15, 30, 60, 180, 360, 720, 1440] as const;
-export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60, gokwik: 60 };
+export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60, gokwik: 60, ga4: 360, clarity: 1440 };
 
 export const intervalLabel = (minutes: number): string =>
   minutes < 60 ? `every ${minutes} minutes` : minutes === 60 ? "every hour" : minutes < 1440 ? `every ${minutes / 60} hours` : "once a day";

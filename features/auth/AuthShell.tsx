@@ -71,7 +71,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
           </ul>
         </div>
 
-        <p className="relative text-xs text-muted">Luxor Office · Phase 1, built from uploaded exports</p>
+        <p className="relative text-xs text-muted">Luxor Office · D2C Command Center</p>
       </aside>
     </div>
   );
