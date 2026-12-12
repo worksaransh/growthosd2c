@@ -185,6 +185,13 @@ export const NAV: NavItem[] = [
         unlocks: ["Orders and value by first-visit and last-visit channel", "Meta and Google claims next to what Shopify recorded"],
       },
       {
+        path: "/marketing/coupons",
+        title: "Coupons",
+        description: "Which discount codes were used, what they cost, and how coded orders compare with the rest.",
+        requires: ["shopify"],
+        unlocks: ["Orders and discount given per code", "Average order with and without a code"],
+      },
+      {
         path: "/marketing/campaign-orders",
         title: "Campaign payback",
         description: "Each Meta campaign's spend against the orders tagged with its name, and how many orders can't be credited to a campaign.",
@@ -298,6 +305,13 @@ export const NAV: NavItem[] = [
         description: "Your warehouse and each courier company compared: delivery, RTO, failed attempts, time and cost.",
         requires: ["prozo"],
         unlocks: ["Performance by warehouse", "Courier companies compared, with air versus surface", "Lowest and highest RTO among couriers with enough parcels"],
+      },
+      {
+        path: "/operations/geography",
+        title: "Where it ships & fails",
+        description: "Orders, failed deliveries and returns by state, and the pincodes returning the most parcels.",
+        requires: ["prozo"],
+        unlocks: ["Failed and returned share by state", "Pincodes to move to prepaid-only"],
       },
       {
         path: "/operations/delivery",

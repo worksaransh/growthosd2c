@@ -4,12 +4,15 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PageActions } from "@/features/dashboard/PageActions";
 import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
+import { AttentionCard } from "@/features/overview/AttentionCard";
 import { DataHealth, type HealthSource } from "@/features/overview/DataHealth";
 import { SetupChecklist } from "@/features/overview/SetupChecklist";
 import { can, permissionSet } from "@/lib/access/current-user";
 import { canOpen } from "@/lib/access/routes";
 import { openAlertCount } from "@/lib/alerts/service";
 import { freshness } from "@/lib/dashboard/freshness";
+import { attentionToday } from "@/lib/metrics/attention";
+import { windowOf } from "@/lib/metrics/period";
 import { adCoverage } from "@/lib/metrics/marketing";
 import { shipmentCoverage } from "@/lib/metrics/operations";
 import { paymentCoverage } from "@/lib/metrics/payments";
@@ -19,7 +22,7 @@ import { dashboardContext } from "@/lib/dashboard/context";
 import { loadBlended, type BlendedData } from "@/lib/dashboard/marketing-data";
 import { loadShipments, type ShipmentData } from "@/lib/dashboard/operations-data";
 import { loadSales, type SalesData } from "@/lib/dashboard/sales-data";
-import { COMPARE_LABELS, comparedWith, todayInTimezone } from "@/lib/date-range";
+import { COMPARE_LABELS, addDays, comparedWith, todayInTimezone } from "@/lib/date-range";
 import { hrefWithFilters } from "@/lib/filter-links";
 import { OVERVIEW_KPI_GROUPS, type KpiDef } from "@/lib/kpis";
 import { checkRequirements, type Coverage } from "@/lib/requirements";
@@ -59,6 +62,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
 
   // How current each source is, for the roles that can open the screen behind it.
   const today = todayInTimezone(ctx.timeZone);
+  const attention = await attentionToday(user.businessId, windowOf({ from: addDays(today, -29), to: today }, ctx.timeZone));
   const [orderDays, metaDays, googleDays, shipmentDays, paymentDays, openAlerts] = await Promise.all([
     orderCoverage(user.businessId, ctx.timeZone),
     adCoverage(user.businessId, ["meta"]),
@@ -83,6 +87,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
       />
       <ScopeSummary range={scope.range} compare={scope.compare} compareLabel={COMPARE_LABELS[filters.compare.preset]} />
 
+      <AttentionCard items={attention} />
       {health.length > 0 && <DataHealth sources={health} openAlerts={openAlerts} brandName={business.name} />}
 
       {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}

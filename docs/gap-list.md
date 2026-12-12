@@ -64,3 +64,13 @@ Found today: Proship's "Reason For Failed Delivery" was not being read. Fixed an
 4. Give tokens or keys for A1, A2, A3, A6 (put them in the Connections screen yourself).
 5. Approve the Shopify `read_all_orders` scope (A5).
 6. Decide C4 (customer contact data for recovery) and D3/D4 (selling it, and where to host).
+
+---
+
+## Status update, 12 Dec 2026 (later)
+
+**Built since this list was written:** NDR groups/cuts/chase list (B1, B2 partly), campaign payback (C3), coupons (C7), geography by state and pincode (C8), data-freshness bar (D1), Home "needs attention today" card, loading placeholders, abandoned-carts trend chart, GA4 and Clarity loaded for both brands (A6 by file), hosting files `Dockerfile` and `docker-compose.prod.yml` (D4, untested).
+
+**Already existed (listed in error above):** blended MER, cohorts (C5), RTO risk (B3), product profitability (C6), alert rules for RTO / payment success / ad spend / data age (C9), activity log (D8).
+
+**Still not built:** live Meta / Google / GoKwik / Proship APIs (need your tokens), Shopify `read_all_orders`, report builder and scheduled email (D2; needs an email sender configured), billing (D3; needs your plan and pricing decision), tracking pixel (D5), NDR actions through Proship's API (B2), cash-on-delivery remittance (B5), delivery-time scorecard (B4), attribution models (C1), recovery messaging (C4; needs your privacy decision), a full mobile/dark-mode visual pass (needs a signed-in session).

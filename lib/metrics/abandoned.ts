@@ -58,3 +58,11 @@ export async function completionByChannel(businessId: string, w: Window): Promis
 export async function hasAbandonedCarts(businessId: string): Promise<boolean> {
   return (await db.abandonedCart.count({ where: { businessId }, take: 1 })) > 0;
 }
+
+/** Carts abandoned per calendar day (in the brand's time zone), for the days that had any. */
+export async function abandonedPerDay(businessId: string, w: Window, timeZone: string): Promise<Map<string, number>> {
+  const rows = await db.$queryRaw<{ day: string; n: number }[]>(Prisma.sql`
+    SELECT TO_CHAR(created_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day, COUNT(*)::int AS n FROM abandoned_carts
+    WHERE business_id = ${businessId} AND created_at >= ${w.start} AND created_at < ${w.end} GROUP BY 1`);
+  return new Map(rows.map((r) => [r.day, r.n]));
+}

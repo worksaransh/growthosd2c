@@ -34,7 +34,7 @@ export async function shipmentCoverage(businessId: string, timeZone: string): Pr
 export const SHIPMENTS = (businessId: string, w: Window) => Prisma.sql`
   s AS (
     SELECT sh.id, sh.awb, sh.courier, sh.order_ref, sh.status::text AS status, sh.raw_status, sh.shipped_at, sh.delivered_at, sh.rto_at,
-           sh.cod_amount, sh.cod_remitted_at, sh.ndr_attempts, sh.ndr_reason, sh.zone, sh.city, sh.warehouse_name,
+           sh.cod_amount, sh.cod_remitted_at, sh.ndr_attempts, sh.ndr_reason, sh.zone, sh.city, sh.pincode, sh.warehouse_name,
            COALESCE(sh.payment_type, o.payment_type) AS payment_type,
            COALESCE(sh.state, o.shipping_state) AS state,
            COALESCE(sh.order_value, o.total) AS order_value,

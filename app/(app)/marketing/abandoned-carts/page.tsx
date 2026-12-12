@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LineChart } from "@/components/charts/LineChart";
 import { DataTable } from "@/components/ui/DataTable";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { Notice } from "@/components/ui/Notice";
@@ -7,7 +8,8 @@ import { DashboardHeader } from "@/features/dashboard/DashboardHeader";
 import { dashboardContext } from "@/lib/dashboard/context";
 import { formatInr, formatInteger, formatPercent } from "@/lib/format";
 import { ratio } from "@/lib/metrics/formulas";
-import { abandonedBy, abandonedSummary, completionByChannel, hasAbandonedCarts, type Slice } from "@/lib/metrics/abandoned";
+import { eachDay } from "@/lib/metrics/period";
+import { abandonedBy, abandonedPerDay, abandonedSummary, completionByChannel, hasAbandonedCarts, type Slice } from "@/lib/metrics/abandoned";
 import { windowOf } from "@/lib/metrics/period";
 
 const dash = "—";
@@ -46,12 +48,13 @@ export default async function AbandonedCartsPage(props: PageProps<"/marketing/ab
   }
 
   const w = windowOf(scope.range, timeZone);
-  const [summary, stages, channels, products, completion] = await Promise.all([
+  const [summary, stages, channels, products, completion, perDay] = await Promise.all([
     abandonedSummary(user.businessId, w),
     abandonedBy(user.businessId, w, "stage"),
     abandonedBy(user.businessId, w, "channel"),
     abandonedBy(user.businessId, w, "product", 10),
     completionByChannel(user.businessId, w),
+    abandonedPerDay(user.businessId, w, timeZone),
   ]);
   if (summary.carts === 0) {
     return (
@@ -77,6 +80,11 @@ export default async function AbandonedCartsPage(props: PageProps<"/marketing/ab
           <KpiCard label="Value left in carts" unit="inr" polarity="lower_is_better" status="actual" value={summary.value} noComparison />
           <KpiCard label="Average cart" unit="inr" polarity="neutral" status="actual" value={summary.avgValue} noComparison />
           <KpiCard label="Left at the payment step" unit="percent" polarity="lower_is_better" status="actual" value={summary.carts ? atPayment / summary.carts : null} reason="No carts" noComparison />
+        </section>
+
+        <section aria-labelledby="trend-title" className="rounded-lg border border-line bg-surface p-4">
+          <h2 id="trend-title" className="mb-3 text-sm font-semibold">Carts abandoned each day</h2>
+          <LineChart label="Abandoned carts by day" points={eachDay(scope.range).map((x) => ({ x, y: perDay.get(x) ?? 0 }))} format={(v) => formatInteger(v)} />
         </section>
 
         <section aria-labelledby="stage-title">
