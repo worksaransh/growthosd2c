@@ -24,7 +24,15 @@ const nextConfig: NextConfig = {
   logging: { serverFunctions: false },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // Every screen refuses to be framed, except the public card Shopify shows inside its admin, which only Shopify's own addresses may frame.
+      { source: "/((?!embed).*)", headers: securityHeaders },
+      {
+        source: "/embed",
+        headers: [
+          ...securityHeaders.filter((h) => h.key !== "X-Frame-Options" && h.key !== "Content-Security-Policy"),
+          { key: "Content-Security-Policy", value: "frame-ancestors https://admin.shopify.com https://*.myshopify.com; base-uri 'self'; form-action 'self'; object-src 'none'" },
+        ],
+      },
       // The service worker is checked against the server on every visit, so a new version reaches the installed app at once.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
     ];
