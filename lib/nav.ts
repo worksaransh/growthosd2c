@@ -335,6 +335,13 @@ export const NAV: NavItem[] = [
         unlocks: ["Failed and returned share by state", "Pincodes to move to prepaid-only"],
       },
       {
+        path: "/operations/sla",
+        title: "Delivery promise",
+        description: "How many parcels arrive within the promised days, by courier and zone, and which are late now.",
+        requires: ["prozo"],
+        unlocks: ["On-time share and typical delivery time", "Couriers and zones compared", "Late parcels still on the way"],
+      },
+      {
         path: "/operations/delivery",
         title: "Delivery",
         description: "Delivery performance by courier and region.",
@@ -436,6 +443,13 @@ export const NAV: NavItem[] = [
         description: "How often payments go through.",
         requires: ["payu"],
         unlocks: ["Success and failure rate", "By payment method and day"],
+      },
+      {
+        path: "/payments/cod-cash",
+        title: "COD Cash",
+        description: "Cash on delivery couriers have collected, and how long the unpaid part has waited.",
+        requires: ["prozo"],
+        unlocks: ["COD cash waiting by age and courier", "Oldest unpaid parcels to chase"],
       },
       {
         path: "/payments/refunds",

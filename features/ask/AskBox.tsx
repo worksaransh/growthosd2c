@@ -5,7 +5,13 @@ import { useEffect, useRef, useState } from "react";
 type Lookup = { tool: string; input: Record<string, unknown> };
 type Turn = { question: string; answer?: string; lookups?: Lookup[]; error?: string };
 
-const EXAMPLES = ["What was net revenue last month?", "Which products sold most in the last 30 days?", "How much did we spend on Meta last week, and what did Meta report back?"];
+// Only questions the lookups can answer (lib/ai/tools.ts): sales, ads, customers, order sources, abandoned carts, website traffic and site behavior.
+const STARTERS: { group: string; questions: string[] }[] = [
+  { group: "Sales", questions: ["What was net revenue last month?", "Which products sold most in the last 30 days?", "How did revenue change against the previous 30 days?"] },
+  { group: "Ads", questions: ["How much did we spend on Meta last week, and what did Meta report back?", "Which campaign had the best return in the last 30 days?"] },
+  { group: "Customers", questions: ["How many new customers did we get this month, and how many came back?", "Where did most of last week's orders come from?"] },
+  { group: "Website", questions: ["Which pages have the most rage clicks?", "How many sessions did the site get last week, and from which channels?", "Where do most abandoned carts drop off?"] },
+];
 
 export function AskBox({ initial }: { initial?: string }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -47,9 +53,21 @@ export function AskBox({ initial }: { initial?: string }) {
         <button type="submit" disabled={busy || !text.trim()} className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-page disabled:opacity-50">{busy ? "Looking…" : "Ask"}</button>
       </form>
       {turns.length === 0 && (
-        <ul className="space-y-1 text-sm text-ink-2">
-          {EXAMPLES.map((e) => (<li key={e}><button type="button" className="underline" onClick={() => void ask(e)}>{e}</button></li>))}
-        </ul>
+        <div className="space-y-3">
+          <p className="text-sm text-ink-2">Not sure what to ask? Start with one of these.</p>
+          {STARTERS.map((g) => (
+            <div key={g.group}>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">{g.group}</p>
+              <div className="flex flex-wrap gap-2">
+                {g.questions.map((q) => (
+                  <button key={q} type="button" disabled={busy} onClick={() => void ask(q)} className="rounded-full border border-line-strong px-3 py-1 text-left text-sm text-ink-2 hover:bg-wash disabled:opacity-50">
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
       {turns.map((t, i) => (
         <section key={i} className="rounded-lg border border-line-strong p-4" aria-live="polite">

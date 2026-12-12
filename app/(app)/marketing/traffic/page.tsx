@@ -9,6 +9,7 @@ import { formatInr, formatPercent } from "@/lib/format";
 import { ratio } from "@/lib/metrics/formulas";
 import { windowOf } from "@/lib/metrics/period";
 import { salesSummary } from "@/lib/metrics/sales";
+import { channelConversion } from "@/lib/metrics/channel-conversion";
 import { hasTraffic, trafficByChannel, trafficSummary } from "@/lib/metrics/traffic";
 
 const dash = "—";
@@ -31,10 +32,12 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
     );
   }
 
-  const [summary, channels, shopify] = await Promise.all([
+  const window = windowOf(scope.range, timeZone);
+  const [summary, channels, shopify, conversion] = await Promise.all([
     trafficSummary(user.businessId, scope.range),
     trafficByChannel(user.businessId, scope.range),
-    salesSummary(user.businessId, windowOf(scope.range, timeZone)),
+    salesSummary(user.businessId, window),
+    channelConversion(user.businessId, scope.range, window),
   ]);
   if (!summary) {
     return (
@@ -69,6 +72,29 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
           <KpiCard label="Engaged sessions" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions ? summary.engagedSessions / summary.sessions : null} reason="No sessions" noComparison />
           <KpiCard label="Purchase rate" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions && summary.purchases > 0 ? summary.purchases / summary.sessions : null} reason="Not in the loaded report" noComparison />
         </section>
+
+        {conversion.length > 0 && (
+          <section aria-labelledby="conv-title">
+            <h2 id="conv-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Conversion rate by channel</h2>
+            <DataTable
+              caption="Shopify orders over Google Analytics sessions, by channel"
+              rows={conversion}
+              rowKey={(r) => r.label}
+              columns={[
+                { key: "c", header: "Channel", render: (r) => <span className="font-medium">{r.label}</span> },
+                { key: "s", header: "Sessions", align: "right", render: (r) => number(r.sessions) },
+                { key: "o", header: "Orders", align: "right", render: (r) => number(r.orders) },
+                { key: "r", header: "Conversion", align: "right", render: (r) => (r.rate === null ? dash : formatPercent(r.rate)) },
+                { key: "v", header: "Revenue", align: "right", hideOnNarrow: true, render: (r) => formatInr(r.value) },
+                { key: "g", header: "Google Analytics channels", hideOnNarrow: true, render: (r) => r.gaChannels.join(", ") || dash },
+              ]}
+            />
+            <p className="mt-2 text-xs text-muted">
+              Orders are Shopify&apos;s, by each buyer&apos;s last visit; sessions are Google Analytics&apos;. The two name channels differently, so they are matched by judgement (the last column shows what was added up). Messaging orders
+              (WhatsApp, KwikEngage) have no Google Analytics channel and are left out here; they are on their own screen.
+            </p>
+          </section>
+        )}
 
         <section aria-labelledby="gap-title">
           <h2 id="gap-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Google Analytics revenue next to Shopify</h2>
