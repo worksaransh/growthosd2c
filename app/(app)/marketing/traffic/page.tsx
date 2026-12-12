@@ -55,6 +55,14 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
           person who visits on several days is counted more than once.
         </Notice>
 
+        <section aria-label="Conversion" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard label="Conversion rate (orders ÷ sessions)" unit="percent" polarity="higher_is_better" status="actual" value={ratio(shopify.netOrders, summary.sessions)} reason="No sessions" noComparison />
+          <KpiCard label="Orders (Shopify, not cancelled)" unit="integer" polarity="higher_is_better" status="actual" value={shopify.netOrders} noComparison />
+          <KpiCard label="Revenue per session" unit="inr" polarity="higher_is_better" status="actual" value={ratio(shopify.netRevenue, summary.sessions)} reason="No sessions" noComparison />
+          <KpiCard label="Sessions per order" unit="integer" polarity="lower_is_better" status="actual" value={shopify.netOrders > 0 ? Math.round(summary.sessions / shopify.netOrders) : null} reason="No orders" noComparison />
+        </section>
+        <p className="-mt-4 text-xs text-muted">Conversion rate uses Shopify&apos;s real orders over Google Analytics sessions for the same dates, so it is not affected by Google Analytics&apos; own purchase count.</p>
+
         <section aria-label="Traffic totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Sessions" unit="integer" polarity="higher_is_better" status="actual" value={summary.sessions} noComparison />
           <KpiCard label="Users (summed by day)" unit="integer" polarity="higher_is_better" status="actual" value={summary.users > 0 ? summary.users : null} reason="Not in the loaded report" noComparison />

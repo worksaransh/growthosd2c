@@ -27,7 +27,8 @@ Every number below was read from the dashboard's database (last 30 days, 12 Nov 
 1. Shopify `read_all_orders` for both stores (unlocks lifetime comparisons and the 404 unlinked Parker parcels).
 2. Proship for Crayola before 12 Nov, and Crayola's second Meta ad account ("Luxor Crayola (Brand)").
 3. Meta and Google by API instead of files (see `docs/gap-list.md`, items A1 and A2) so these numbers stay current without downloading.
-4. GA4 and Clarity data (in progress): sessions and on-site behaviour by channel, to see whether the checkout drop-off starts on the product page or at payment.
+4. GA4 and Clarity data: sessions and on-site behaviour by channel, to see whether the checkout drop-off starts on the product page or at payment. Status (12 Dec): Clarity is connected by API for both brands and reads once a day; GA4 is loaded from CSV and the live API connection waits on Google accepting the service account as a Viewer; store conversion rate (Shopify orders over GA4 sessions) is on the traffic screen.
+5. Parcels that cannot be tied to a Shopify order (Parker 406, Crayola 43): Prozo writes its own order reference and recent Shopify orders carry no tracking number, so neither the AWB nor the reference matches. Fix at the source: ask Prozo/Proship to include the Shopify order number in the shipment report, or push the AWB back to Shopify as the tracking number.
 
 ## 7. Dashboard changes made today
 - NDR screen: reasons folded into plain groups, split by courier, payment type and state, plus a daily chase list.
