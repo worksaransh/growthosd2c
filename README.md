@@ -19,16 +19,79 @@ trustworthy it is. Built for Indian D2C (rupees, COD and RTO, Prozo, Proship, Pa
 - **Webhooks:** a protected address Prozo and Proship can call; each call is stored as received so a real payload can be read before anything is built on it.
 - **Safe by design:** roles per brand, two-step sign-in, account lockout, an activity log, platform keys sealed with AES-256-GCM, per-customer export and erasure, and daily backups that are each proven to restore.
 
+## Screens
+
+Every screenshot below is a **demo brand loaded with the app's own made-up `SAMPLE-…` files** (about 1,600 orders, ad reports, parcels and payments for 3 Aug to 31 Oct 2026). No real business data is in this
+repository. The amber "Sample data is loaded" bar on each screen is the app saying so; you can load the same files yourself (see [Importing data](#importing-data)) and see the same screens.
+
+| | |
+|---|---|
+| ![Sign in](docs/images/screens/01-login.jpg) **Sign in.** Roles per brand; two-step sign-in is optional. | ![Overview](docs/images/screens/02-overview.jpg) **Overview.** "Needs attention today" and a freshness check on every source, then the sales, marketing and shipping tiles. |
+| ![Revenue](docs/images/screens/03-revenue.jpg) **Revenue.** Gross to net, step by step, each line labelled *Actual*, *Calculated* or *Partial*. | ![Meta Ads](docs/images/screens/04-meta-ads.jpg) **Meta Ads.** Spend, clicks and the purchases Meta reports, with a note that Meta and Google can both claim the same order. |
+| ![Channel performance](docs/images/screens/05-channel-performance.jpg) **Channel performance.** Every paid channel side by side: MER, CAC, cost per purchase and new customers. | ![Where it ships and fails](docs/images/screens/06-geography.jpg) **Where it ships & fails.** Orders, COD share, failed deliveries and returns by state; below it, the pincodes returning the most parcels. |
+| ![Delivery promise](docs/images/screens/07-delivery-promise.jpg) **Delivery promise.** Share of parcels delivered within the promised days, by courier and zone, and which are late now. | ![COD cash](docs/images/screens/08-cod-cash.jpg) **COD cash.** Cash couriers have collected, how long the unpaid part has waited, and the oldest parcels to chase. |
+| ![RTO risk](docs/images/screens/09-rto-risk.jpg) **RTO risk.** Which cash-on-delivery orders are most likely to come back, scored from your own parcels and tested on parcels the score had not seen. | ![Import Center](docs/images/screens/10-import-center.jpg) **Import Center.** Pick the source, upload, check the columns, review, import. Every import can be rolled back. |
+
+There are more screens than these: new-customer nCAC and nROAS, WhatsApp and KwikEngage orders, coupons, abandoned carts, website traffic and conversion rate, site behavior (Clarity), returns and lost parcels,
+inventory, profit and loss, alerts, reports and settings. The sidebar lists them all.
+
+## How to use it
+
+**Every day (about five minutes)**
+
+1. **Open the app.** Double-click the desktop shortcut (or run `npm run app`) and go to `http://localhost:3000`. Sign in.
+2. **Pick the brand and the dates** at the top left and in the header. Everything on the screen follows them. "All brands" adds the brands together.
+3. **Read "Needs attention today" on the Overview.** It lists what is worth doing now: a source that stopped updating, parcels with failed deliveries still open, parcels past their promised days, COD cash that has waited
+   over 15 days, the page with the most rage clicks, where in checkout carts are left. Each line links to the screen where you act on it.
+4. **Check the freshness bar** ("Data up to ...") under the header. An orange date means that source is behind and the figures may miss the latest days. The screens also say so on the page itself.
+5. **Trust the label.** *Actual* is read straight from a source, *Calculated* is worked out from actual figures with a formula shown under the screen, *Partial* means something is missing and the page says what.
+
+**Which screen answers which question**
+
+| You want to know | Go to |
+|---|---|
+| Are my ads paying back? | Marketing → Channel Performance, then New customers (nCAC, nROAS, repeat rate) |
+| Which channel brings orders, and which converts? | Marketing → Order sources, and Website traffic (conversion rate by channel) |
+| Do WhatsApp or KwikEngage messages bring orders? | Marketing → WhatsApp & KwikEngage |
+| Where do buyers leave checkout? | Marketing → Abandoned carts, and Site behavior (dead and rage clicks) |
+| Which coupons cost me, and do coded orders differ? | Marketing → Coupons |
+| Why are parcels coming back? | Operations → RTO, RTO risk, NDR, and Where it ships & fails |
+| Is a courier slow? | Operations → Delivery promise |
+| Where is my COD cash? | Payments → COD Cash |
+| What am I really making? | Profitability → Contribution Margin, P&L, Monthly P&L |
+| Will I run out of stock? | Inventory → Stock Alerts and Forecast |
+| Does this number match the source? | Data → Reconciliation and Data Quality |
+
+**Getting data in**
+
+- **Read by itself:** Settings → **Connections**. Add a key once for Shopify, Meta Ads, Google Analytics or Microsoft Clarity and the app reads it on a schedule. You paste keys yourself; the app seals them and never shows them again.
+- **By file:** Data → **Import Center** for Prozo, Proship, PayU, Google Ads, GoKwik and anything else with an export. Pick the source, upload, check the columns, review, import. Undo any import from Import History.
+- Both end up in the same tables, with the same checks, so a figure never depends on how it arrived.
+
+**Asking and finding**
+
+- **Ask** (sidebar) answers questions about the brand you have open, from its own figures, using read-only lookups (needs `ANTHROPIC_API_KEY` in `.env`). Starter questions are on the screen.
+- **Ctrl K** jumps to any screen, or sends what you typed to Ask.
+- **Export** on each screen gives CSV or Excel (with live formulas); **Reports** has ready-made workbooks.
+- **Alerts** tells you when a figure crosses a threshold you set. Nothing is checked until you set one.
+
+**Looking after it**
+
+- Add people under Settings → Users and Roles; each person sees only what their role allows. Turn on two-step sign-in from the banner at the top.
+- Backups are daily and each one is proven to restore ([docs/backup-restore.md](docs/backup-restore.md)). The activity log (Settings → Activity) records who did what.
+
 ## Status, honestly
 
-Built and tested: the dashboards, imports with exact undo, brands and roles, backups, the Shopify and Meta connectors (Meta against a test double only), Google Analytics and Clarity readers
-(tested against test doubles; not yet run on a real property), customer privacy tools, Ask, webhooks, parcel-order linking. **Not built yet:** the tracking pixel, attribution models, billing,
-hosting, and a custom report builder. See [docs/saas-roadmap.md](docs/saas-roadmap.md) for the full plan and [AUDIT.md](AUDIT.md) for the audit behind it.
+Built and tested: the dashboards, imports with exact undo, brands and roles, backups, customer privacy tools, Ask, webhooks, parcel-order linking, and the newer screens (new-customer nCAC and nROAS,
+messaging orders, returns and lost parcels, draft orders, geography, coupons, delivery promise, COD cash, conversion rate by channel). Running on real data for two brands: the Shopify connector (orders, drafts,
+tracking numbers, how each buyer arrived) and the Microsoft Clarity connector; Meta and Google Ads, Prozo, PayU, GoKwik and Google Analytics come in as files. **Not connected live yet:** Meta Ads (needs a developer
+app and a system-user token), Google Analytics (the service account is made; Google has not yet accepted it on the properties) and Google Ads. **Not built yet:** the tracking pixel, attribution models, billing,
+and a custom report builder. Two figures are assumptions worth knowing: the promised delivery days per zone, and which Google Analytics channels match which order channels; both are written on their screens. See [docs/saas-roadmap.md](docs/saas-roadmap.md) for the full plan and [AUDIT.md](AUDIT.md) for the audit behind it.
 
 ## Stack
 
-Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS · Auth.js · Anthropic API (Ask). Screenshots of the screens are not in this repository because the app shows
-real business data; run it locally and use the made-up sample files from the Import screen (see Importing data below) to see them.
+Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma 7 · Tailwind CSS · Auth.js · Anthropic API (Ask). The screenshots above use only made-up sample data;
+a real brand's screens are never put in this repository.
 
 ## Where to read more
 

@@ -32,7 +32,7 @@ export default async function SlaPage(props: PageProps<"/operations/sla">) {
       {header}
       <div className="flex flex-col gap-8">
         <Notice tone="info" title="The promised days are an assumption">
-          Parcels are judged against typical courier promises, pickup to delivery: {Object.entries(SLA_DAYS).map(([zone, days]) => `${zone.toLowerCase()} ${days}`).join(", ")} days (any other zone {DEFAULT_SLA_DAYS}). They are not read from your contract, so use the
+          Parcels are judged against typical courier promises, pickup to delivery: {Object.entries(SLA_DAYS).map(([zone, days]) => `${zone} ${days}`).join(", ")} days (any other zone {DEFAULT_SLA_DAYS}). They are not read from your contract, so use the
           trend and the comparison between couriers more than the exact percentage. Only delivered parcels with both dates are judged.
         </Notice>
 
