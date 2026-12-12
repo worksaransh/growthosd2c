@@ -21,6 +21,9 @@ export const getCoverage = cache(async (businessId: string): Promise<Coverage> =
     const orders = await db.import.count({ where: { businessId, reportType: "orders", status: "complete", dataSource: { type: "shopify" } } });
     coverage.shopify = orders > 0;
   }
+  // The payments screens ask for "payu", but what they need is a payment gateway's records. GoKwik's reports are loaded straight into the payment tables
+  // (the money moves through PayU), so any saved transactions count, not only a PayU file.
+  if (!coverage.payu && (await db.transaction.count({ where: { businessId }, take: 1 })) > 0) coverage.payu = true;
   if (coverage.prozo) {
     const shipments = await db.import.count({ where: { businessId, reportType: "shipments", status: "complete", dataSource: { type: "prozo" } } });
     coverage.prozo = shipments > 0;
