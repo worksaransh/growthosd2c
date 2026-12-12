@@ -3,6 +3,7 @@
 import type { PermissionKey } from "@/lib/access/permissions";
 import { hasAccess } from "@/lib/access/permissions";
 import { isIsoDate, type DateRange } from "@/lib/date-range";
+import { abandonedBy, abandonedSummary, completionByChannel } from "@/lib/metrics/abandoned";
 import { clarityPageSignals, clarityTrafficByDay } from "@/lib/metrics/clarity";
 import { adsByCampaign, adsByChannel } from "@/lib/metrics/marketing";
 import { windowOf } from "@/lib/metrics/period";
@@ -74,6 +75,19 @@ export const TOOLS: AiTool[] = [
     input_schema: { type: "object", properties: { ...DATES, by: { type: "string", enum: ["first", "last"] } }, required: ["from", "to", "by"] },
     access: "view.marketing",
     run: async (s, r, input) => ordersBySource(s.businessId, windowOf(r, s.timeZone), input.by === "last" ? "last" : "first"),
+  },
+  {
+    name: "abandoned_carts",
+    description: "Checkouts a buyer started and did not finish (GoKwik's report), for a date range: how many carts and their value, where in checkout buyers left (drop stage), the channels and products they came from, and the share of started checkouts that finished per channel. Carts are not people, and one that ended in an order is not counted. Returns an empty result if GoKwik's report hasn't been read for this brand.",
+    input_schema: { type: "object", properties: DATES, required: ["from", "to"] },
+    access: "view.marketing",
+    run: async (s, r) => {
+      const w = windowOf(r, s.timeZone);
+      const summary = await abandonedSummary(s.businessId, w);
+      if (summary.carts === 0) return { summary, byStage: [], byChannel: [], completionByChannel: [] };
+      const [byStage, byChannel, completion] = await Promise.all([abandonedBy(s.businessId, w, "stage"), abandonedBy(s.businessId, w, "channel"), completionByChannel(s.businessId, w)]);
+      return { summary, byStage, byChannel, completionByChannel: completion };
+    },
   },
   {
     name: "website_traffic",

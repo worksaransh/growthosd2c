@@ -38,6 +38,10 @@ describe("channelOf", () => {
     expect(channelOf(v("kwikengage", { utmMedium: "automation" }))).toBe("Kwikengage");
     expect(channelOf(v("chatgpt.com"))).toBe("Chatgpt.com");
   });
+  it("reads a Meta placement name in the medium as an ad", () => {
+    expect(channelOf(v("facebook", { utmMedium: "Instagram_Feed" }))).toBe("Meta ads");
+    expect(channelOf(v("facebook", { utmMedium: "Facebook_Mobile_Reels" }))).toBe("Meta ads");
+  });
   it("lets the campaign link's own utm_source win over Shopify's name for it", () => {
     expect(channelOf(v("direct", { utmSource: "google", utmMedium: "cpc" }))).toBe("Google ads");
   });

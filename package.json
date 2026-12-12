@@ -13,6 +13,7 @@
     "import-file": "tsx --env-file=.env scripts/import-file.ts",
     "import-gokwik-orders": "tsx --env-file=.env scripts/import-gokwik-orders.ts",
     "import-gokwik-payments": "tsx --env-file=.env scripts/import-gokwik-payments.ts",
+    "import-gokwik-carts": "tsx --env-file=.env scripts/import-gokwik-carts.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

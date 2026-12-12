@@ -7,7 +7,7 @@ const scope = (keys: PermissionKey[]) => ({ businessId: "b", timeZone: "Asia/Kol
 describe("assistant tools", () => {
   it("offers only the tools a role may use", () => {
     expect(toolsFor(new Set<PermissionKey>())).toHaveLength(0);
-    expect(toolsFor(new Set<PermissionKey>(["view.marketing"])).map((t) => t.name)).toEqual(["ad_performance", "order_sources", "website_traffic", "site_behavior"]);
+    expect(toolsFor(new Set<PermissionKey>(["view.marketing"])).map((t) => t.name)).toEqual(["ad_performance", "order_sources", "abandoned_carts", "website_traffic", "site_behavior"]);
     expect(toolsFor(new Set<PermissionKey>(["view.customers"])).map((t) => t.name)).toEqual(["customer_summary"]);
   });
   it("refuses a tool the role can't use, without running it", async () => {

@@ -60,6 +60,7 @@ model Business {
   orderAttributions OrderAttribution[]
   webhookEndpoints  WebhookEndpoint[]
   webhookEvents     WebhookEvent[]
+  abandonedCarts    AbandonedCart[]
 
   @@map("businesses")
 }
@@ -1292,4 +1293,35 @@ model WebhookEvent {
 
   @@index([businessId, receivedAt])
   @@map("webhook_events")
+}
+
+/// A checkout a buyer started and did not finish, from GoKwik's abandoned-cart report: when, how much, the step they left at, what they were buying and the campaign
+/// link they came through. The buyer's name, phone, email, address and cart link are never kept.
+model AbandonedCart {
+  id             String    @id @default(cuid())
+  businessId     String    @map("business_id")
+  gokwikId       String    @map("gokwik_id")
+  createdAt      DateTime  @map("created_at")
+  lastActivityAt DateTime? @map("last_activity_at")
+  amount         Decimal   @db.Decimal(14, 2)
+  discountTotal  Decimal   @default(0) @map("discount_total") @db.Decimal(14, 2)
+  /// "Payment Page", "Login OTP Page" and so on, as GoKwik names the step.
+  dropStage      String?   @map("drop_stage")
+  product        String?
+  utmSource      String?   @map("utm_source")
+  utmMedium      String?   @map("utm_medium")
+  utmCampaign    String?   @map("utm_campaign")
+  /// The channel named from the utm tags, by the same rules as an order's source (lib/attribution/channel.ts).
+  channel        String?
+  landingPage    String?   @map("landing_page")
+  referrer       String?
+  discountCode   String?   @map("discount_code")
+  riskFlag       String?   @map("risk_flag")
+  customerType   String?   @map("customer_type")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, gokwikId])
+  @@index([businessId, createdAt])
+  @@map("abandoned_carts")
 }

@@ -185,6 +185,13 @@ export const NAV: NavItem[] = [
         unlocks: ["Orders and value by first-visit and last-visit channel", "Meta and Google claims next to what Shopify recorded"],
       },
       {
+        path: "/marketing/abandoned-carts",
+        title: "Abandoned carts",
+        description: "Checkouts that were started and not finished: where buyers left, what they left behind, and which channel's buyers finish.",
+        alsoNeeds: ["GoKwik's Abandoned Cart report, read in with npm run import-gokwik-carts"],
+        unlocks: ["Carts and value left behind, and where in checkout buyers left", "Share of started checkouts that finish, by channel", "Products left in carts most"],
+      },
+      {
         path: "/marketing/traffic",
         title: "Website traffic",
         description: "Sessions, users and purchases by channel from Google Analytics, next to Shopify revenue.",
