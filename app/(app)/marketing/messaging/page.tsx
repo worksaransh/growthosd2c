@@ -26,7 +26,7 @@ export default async function MessagingPage(props: PageProps<"/marketing/messagi
       {header}
       <div className="flex flex-col gap-8">
         <Notice tone={q.attributed / q.orders < 0.6 ? "warning" : "info"} title={`Attribution covers ${formatPercent(q.attributed / q.orders)} of orders`}>
-          {formatInteger(q.attributed)} of {formatInteger(q.orders)} orders have a recorded visit; the other {formatInteger(q.orders - q.attributed)} are not attributed, so messaging&apos;s real share is likely higher than shown. Of the attributed orders, {formatPercent(q.direct / Math.max(q.attributed, 1))} are Direct (no tag): messages sent without a UTM tag land there.
+          {formatInteger(q.attributed)} of {formatInteger(q.orders)} orders have a recorded visit{q.orders > q.attributed ? <>; the other {formatInteger(q.orders - q.attributed)} are not attributed, so messaging&apos;s real share is likely higher than shown</> : ", so none are left out"}. Of the attributed orders, {formatPercent(q.direct / Math.max(q.attributed, 1))} are Direct (no tag): messages sent without a UTM tag land there.
         </Notice>
         <section aria-label="Messaging totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Orders from WhatsApp + KwikEngage" unit="integer" polarity="higher_is_better" status="calculated" value={total} noComparison />
@@ -50,7 +50,7 @@ export default async function MessagingPage(props: PageProps<"/marketing/messagi
               { key: "sr", header: "% of revenue", align: "right", hideOnNarrow: true, render: (r) => pct(r.shareOfRevenue) },
               { key: "cod", header: "COD share", align: "right", hideOnNarrow: true, render: (r) => (r.orders ? formatPercent(r.codOrders / r.orders) : dash) },
               { key: "st", header: "First visit here", align: "right", hideOnNarrow: true, render: (r) => formatInteger(r.startedHere) },
-              { key: "ce", header: "…closed elsewhere", align: "right", hideOnNarrow: true, render: (r) => formatInteger(r.closedElsewhere) },
+              { key: "ce", header: "Closed elsewhere", align: "right", hideOnNarrow: true, render: (r) => formatInteger(r.closedElsewhere) },
             ]}
           />
           <p className="mt-2 text-xs text-muted">&ldquo;First visit here&rdquo; counts orders where this channel started the buyer&apos;s journey; &ldquo;closed elsewhere&rdquo; are those another channel finished. Message cost isn&apos;t loaded, so there is no ROAS for messaging yet.</p>
