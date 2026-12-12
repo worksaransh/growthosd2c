@@ -57,9 +57,9 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
 
         <section aria-label="Traffic totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Sessions" unit="integer" polarity="higher_is_better" status="actual" value={summary.sessions} noComparison />
-          <KpiCard label="Users (summed by day)" unit="integer" polarity="higher_is_better" status="actual" value={summary.users} noComparison />
+          <KpiCard label="Users (summed by day)" unit="integer" polarity="higher_is_better" status="actual" value={summary.users > 0 ? summary.users : null} reason="Not in the loaded report" noComparison />
           <KpiCard label="Engaged sessions" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions ? summary.engagedSessions / summary.sessions : null} reason="No sessions" noComparison />
-          <KpiCard label="Purchase rate" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions ? summary.purchases / summary.sessions : null} reason="No sessions" noComparison />
+          <KpiCard label="Purchase rate" unit="percent" polarity="higher_is_better" status="actual" value={summary.sessions && summary.purchases > 0 ? summary.purchases / summary.sessions : null} reason="Not in the loaded report" noComparison />
         </section>
 
         <section aria-labelledby="gap-title">
@@ -88,9 +88,9 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
             columns={[
               { key: "channel", header: "Channel", render: (r) => r.channel },
               { key: "sessions", header: "Sessions", align: "right", render: (r) => number(r.sessions) },
-              { key: "users", header: "Users", align: "right", hideOnNarrow: true, render: (r) => number(r.users) },
+              { key: "users", header: "Users", align: "right", hideOnNarrow: true, render: (r) => (summary.users > 0 ? number(r.users) : dash) },
               { key: "engaged", header: "Engaged", align: "right", hideOnNarrow: true, render: (r) => { const v = ratio(r.engagedSessions, r.sessions); return v === null ? dash : formatPercent(v); } },
-              { key: "purchases", header: "Purchases", align: "right", render: (r) => number(r.purchases) },
+              { key: "purchases", header: "Purchases", align: "right", render: (r) => (summary.purchases > 0 ? number(r.purchases) : dash) },
               { key: "revenue", header: "Revenue", align: "right", render: (r) => formatInr(r.revenue) },
             ]}
           />

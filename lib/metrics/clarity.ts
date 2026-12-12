@@ -58,3 +58,29 @@ export async function clarityPageSignals(businessId: string, range: DateRange, m
 export async function hasClarity(businessId: string): Promise<boolean> {
   return (await db.clarityInsight.count({ where: { businessId }, take: 1 })) > 0;
 }
+
+export type ClaritySnapshot = {
+  day: string;
+  window: string;
+  sessions: number;
+  botSessions: number;
+  pagesPerSession: number;
+  scrollDepthPct: number;
+  activeTimeSec: number;
+  uniqueUsers: number;
+  newUserSessionsPct: number;
+  signals: Record<string, { pct: number; sessions: number }>;
+  events: Record<string, number>;
+  referrers: Record<string, number>;
+  browsers: Record<string, number>;
+  topPages: Record<string, number>;
+  performance: { score: number; lcpSec: number; inpMs: number; cls: number; goodPct: number; needsWorkPct: number; poorPct: number };
+  jsErrors: { total: number; top: string };
+};
+
+/** The newest 30-day summary read from Clarity's own dashboard (see scripts/import-clarity-snapshot.ts), or null. Kept apart from the daily reads. */
+export async function claritySnapshot(businessId: string): Promise<ClaritySnapshot | null> {
+  const row = await db.clarityInsight.findFirst({ where: { businessId, breakdown: "snapshot_30d" }, orderBy: { day: "desc" }, select: { data: true, day: true } });
+  if (!row || row.data === null || typeof row.data !== "object") return null;
+  return { ...(row.data as unknown as ClaritySnapshot), day: row.day.toISOString().slice(0, 10) };
+}

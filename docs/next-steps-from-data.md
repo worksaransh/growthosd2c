@@ -34,3 +34,23 @@ Every number below was read from the dashboard's database (last 30 days, 12 Nov 
 - New Campaign payback screen (spend vs orders by Meta campaign, with the unmatched share shown).
 - New "Data up to" bar under the header showing each source's newest date, amber when behind.
 - Proship's "Reason For Failed Delivery" is now read; abandoned carts added; Google and Meta history loaded for both brands.
+
+## 8. From Google Analytics and Clarity (13 Sep to 11 Dec for GA4; Clarity is the last 30 days)
+Numbers are each tool's own count and won't match Shopify exactly. Orders and revenue below are Shopify's for the same dates.
+
+| | Parker | Crayola |
+|---|---|---|
+| GA4 sessions | 232,685 | 18,139 |
+| Shopify orders | 2,142 | 228 |
+| Orders per session | 0.92% | 1.26% |
+| GA4 purchase revenue vs Shopify | ₹16.0 lakh vs ₹18.6 lakh (86%) | ₹1.59 lakh vs ₹2.01 lakh (79%) |
+
+- **Crayola's organic social out-earns its paid social per visit:** about ₹14 per session (4,074 sessions, ₹57,738) against ₹7 for paid social (9,603 sessions, ₹67,735). Worth checking whether the organic posts or creators can be turned into ads or repeated.
+- **Parker's "Direct" traffic is big and earns almost nothing:** 35,835 sessions (15%) for ₹55,020 of revenue, about ₹1.5 a session, against ₹9 for paid social. Clarity also flags 7% of Parker's sessions as bots (30% for Crayola). Part of "Direct" is likely untagged links or bot traffic. *This is a likely explanation, not proven.* Fix: tag every link you share, and filter bots in GA4.
+- **Parker's paid search is healthy:** 32,920 sessions and ₹159,459 in GA4, about ₹4.8 a session, yet Google Ads spend was only ₹71,394 in 30 days. Compare this with Meta's before moving budget.
+- **Mobile in-app browsers dominate** (Parker: Facebook and Instagram apps are 47% of sessions; Crayola: Instagram app alone is 47%). Test the store inside the Instagram and Facebook in-app browsers, since that is where most buyers see it. Crayola's page-speed score is 76 with layout shift 0.16 (needs work); Parker's is 85.
+- **Dead clicks:** 5.5% of Parker's sessions (4,243) and 11.6% quick-backs (8,914). Open Clarity's recordings for the top pages (the Vector Calligraphy Chrome Trim page has 19,912 views, the most) to see what buyers tap that does nothing.
+- **Clarity cannot see checkout:** Parker shows only 26 checkout events against 1,812 add-to-carts, because checkout is on GoKwik's page, outside the site. Use GoKwik's abandoned-cart data (the Abandoned carts screen) for that stage.
+- **Parker's Clarity records 8,190 script errors**, 61% "java object is gone" (an in-app browser issue). Crayola has 11,587, mostly generic "script error". Ask your theme developer to check; it can affect tracking.
+
+*Not loaded:* GA4 users and purchases (the export had no such columns, and saving a customised GA report changes your GA account, which I didn't do without asking), and Clarity day-by-day history (Clarity's dashboard only gave 30-day totals; the live connection with a Clarity API token would build daily history from here).
