@@ -142,7 +142,7 @@ const queryOf = (call: Call) => (call.body as { query: string; variables: Record
 const varsOf = (call: Call) => (call.body as { variables: Record<string, unknown> }).variables;
 const page = <N>(nodes: N[], next: string | null = null) => ({ pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes });
 /** Most tests are about the orders, stock and costs; the order-sources read (its own report) is checked on its own below. */
-const core = (jobs: { report: string }[]) => jobs.filter((job) => job.report !== "journeys");
+const core = (jobs: { report: string }[]) => jobs.filter((job) => job.report !== "journeys" && job.report !== "drafts");
 
 describe("the Shopify connector", () => {
   it("checks the key and says what it opens", async () => {
@@ -389,5 +389,20 @@ describe("ordersCsv: what a checkout app wrote on the order", () => {
     expect(csv).not.toContain("203.0.113.9");
     expect(csv).not.toContain("Mozilla");
     expect(csv).not.toContain("tok");
+  });
+  it("reads draft orders apart, without any customer detail", async () => {
+    const draft = { id: "gid://shopify/DraftOrder/7", name: "#D7", status: "OPEN", createdAt: "2026-12-01T05:00:00Z", updatedAt: "2026-12-02T05:00:00Z", completedAt: null, invoiceSentAt: null, tags: ["whatsapp"], subtotalPriceSet: { shopMoney: { amount: "1000.00" } }, totalDiscountsSet: { shopMoney: { amount: "100.00" } }, totalPriceSet: { shopMoney: { amount: "900.00" } }, order: null };
+    const { http } = fakeHttp((call) => (queryOf(call).includes("SyncDrafts") ? { body: { data: { draftOrders: page([draft]) } } } : queryOf(call).includes("SyncOrders") ? { body: { data: { orders: page([]) } } } : queryOf(call).includes("SyncJourneys") ? { body: { data: { orders: page([]) } } } : { body: { data: { productVariants: page([]) } } }));
+    const jobs = await createShopifyConnector(http).collect(context({}));
+    const drafts = jobs.find((job) => job.report === "drafts")!;
+    expect(drafts.problem).toBeUndefined();
+    expect(drafts.drafts).toEqual([expect.objectContaining({ id: "7", name: "#D7", status: "OPEN", total: 900, discount: 100, orderId: null, tags: "whatsapp" })]);
+  });
+
+  it("says so, and still reads orders, when the key may not read draft orders", async () => {
+    const { http } = fakeHttp((call) => (queryOf(call).includes("SyncDrafts") ? { body: { errors: [{ message: "Access denied for draftOrders field." }] } } : queryOf(call).includes("SyncOrders") ? { body: { data: { orders: page([order()]) } } } : queryOf(call).includes("SyncJourneys") ? { body: { data: { orders: page([]) } } } : { body: { data: { productVariants: page([]) } } }));
+    const jobs = await createShopifyConnector(http).collect(context({}));
+    expect(jobs.find((job) => job.report === "drafts")).toMatchObject({ rows: 0, problem: expect.stringContaining("read_draft_orders") });
+    expect(jobs[0]).toMatchObject({ report: "orders" });
   });
 });

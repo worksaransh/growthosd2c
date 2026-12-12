@@ -25,6 +25,7 @@ export type SyncJob = {
   label: string;
   csv: string;
   /** Each order's first and last visit, kept as rows (see lib/attribution/store.ts). */
+  drafts?: import("@/lib/drafts/store").DraftRow[];
   journeys?: import("@/lib/attribution/store").JourneyRow[];
   /** This report couldn't be read. The others in the same sync still go through; this one is recorded as failed with this message. */
   problem?: string;

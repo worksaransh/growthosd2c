@@ -185,6 +185,20 @@ export const NAV: NavItem[] = [
         unlocks: ["Orders and value by first-visit and last-visit channel", "Meta and Google claims next to what Shopify recorded"],
       },
       {
+        path: "/marketing/new-customers",
+        title: "New customers: nCAC & nROAS",
+        description: "What winning a first-time buyer costs, what each ad rupee brings back from them, and the repeat rate.",
+        requires: ["shopify"],
+        unlocks: ["nCAC and nROAS", "Repeat customer rate", "New customers by channel"],
+      },
+      {
+        path: "/marketing/messaging",
+        title: "WhatsApp & KwikEngage",
+        description: "Orders won by messaging, with their share of all and of attributed orders, and how complete the attribution is.",
+        requires: ["shopify"],
+        unlocks: ["Messaging orders and revenue", "Attribution coverage", "Cart recovery by channel"],
+      },
+      {
         path: "/marketing/coupons",
         title: "Coupons",
         description: "Which discount codes were used, what they cost, and how coded orders compare with the rest.",
@@ -305,6 +319,13 @@ export const NAV: NavItem[] = [
         description: "Your warehouse and each courier company compared: delivery, RTO, failed attempts, time and cost.",
         requires: ["prozo"],
         unlocks: ["Performance by warehouse", "Courier companies compared, with air versus surface", "Lowest and highest RTO among couriers with enough parcels"],
+      },
+      {
+        path: "/operations/returns-losses",
+        title: "Returns, RTO, lost & drafts",
+        description: "Parcels sent back, parcels lost, cancelled and refunded orders, and draft orders left open.",
+        requires: ["shopify"],
+        unlocks: ["RTO and lost parcel value", "Refunded orders", "Open draft orders"],
       },
       {
         path: "/operations/geography",

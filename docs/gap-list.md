@@ -74,3 +74,11 @@ Found today: Proship's "Reason For Failed Delivery" was not being read. Fixed an
 **Already existed (listed in error above):** blended MER, cohorts (C5), RTO risk (B3), product profitability (C6), alert rules for RTO / payment success / ad spend / data age (C9), activity log (D8).
 
 **Still not built:** live Meta / Google / GoKwik / Proship APIs (need your tokens), Shopify `read_all_orders`, report builder and scheduled email (D2; needs an email sender configured), billing (D3; needs your plan and pricing decision), tracking pixel (D5), NDR actions through Proship's API (B2), cash-on-delivery remittance (B5), delivery-time scorecard (B4), attribution models (C1), recovery messaging (C4; needs your privacy decision), a full mobile/dark-mode visual pass (needs a signed-in session).
+
+---
+
+## Status update, 12 Dec 2026 (evening)
+
+**Built:** New customers (nCAC, nROAS, repeat rate, by channel), WhatsApp and KwikEngage orders with attribution %, Returns / RTO / lost / refunded / cancelled and draft orders (draft capture added to the Shopify sync: needs the `read_draft_orders` permission), and `docs/api-integration.md` (what each platform needs, and the two request messages to send).
+
+**Still missing:** customer-initiated reverse pickups (need Proship's reverse report or API), messaging cost and sent/read counts (need a KwikEngage export), live API connections (need your keys).

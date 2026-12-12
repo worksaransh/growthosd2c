@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { db } from "@/lib/db";
+import { saveDrafts } from "@/lib/drafts/store";
 import { saveJourneys } from "@/lib/attribution/store";
 import { saveClarity } from "@/lib/clarity/store";
 import { cleanTraffic, saveTraffic } from "@/lib/traffic/store";
@@ -142,6 +143,12 @@ export async function runConnection(id: string, trigger: Trigger, deps: RunDeps 
       try {
         // A report that couldn't be read says why and fails alone; the others in this sync still go through.
         if (job.problem) throw new ConnectorError(job.problem);
+        if (job.report === "drafts") {
+          const written = await saveDrafts(db, conn.businessId, job.drafts ?? []);
+          cursor[job.report] = job.cursor;
+          await db.syncRun.update({ where: { id: run.id }, data: { status: written === 0 ? "nothing_new" : "ok", rowsFetched: job.rows, message: `${words(written, "draft order", "draft orders")} saved`, finishedAt: deps.now() } });
+          continue;
+        }
         if (job.report === "journeys") {
           const written = await saveJourneys(db, conn.businessId, job.journeys ?? []);
           cursor[job.report] = job.cursor;

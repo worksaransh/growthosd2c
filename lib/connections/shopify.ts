@@ -4,6 +4,7 @@
 import type { JourneyRow } from "@/lib/attribution/store";
 import { createHash } from "node:crypto";
 import { exportMoment, numericId, toCsv } from "./csv";
+import type { DraftRow } from "@/lib/drafts/store";
 import { realHttp, requestJson, type Http } from "./http";
 import { ConnectorError, type CollectContext, type Connector, type SyncJob, type VerifyResult } from "./types";
 
@@ -38,6 +39,34 @@ const ORDERS_QUERY = `query SyncOrders($query: String!, $after: String) {
 
 // What Shopify recorded about how each order's buyer arrived. Its own query, read apart from the orders: if Shopify ever changes or withholds it, only this
 // report fails and the orders still sync.
+// Draft orders: hand-made orders (phone and WhatsApp sales). Read apart from the orders and only if the key may read them (read_draft_orders).
+const DRAFTS_QUERY = `query SyncDrafts($query: String!, $after: String) {
+  draftOrders(first: 100, after: $after, query: $query, sortKey: UPDATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id name status createdAt updatedAt completedAt invoiceSentAt tags
+      subtotalPriceSet { shopMoney { amount } }
+      totalDiscountsSet { shopMoney { amount } }
+      totalPriceSet { shopMoney { amount } }
+      order { id }
+    }
+  }
+}`;
+
+type DraftNode = {
+  id: string; name: string; status: string; createdAt: string; updatedAt: string; completedAt: string | null; invoiceSentAt: string | null; tags: string[];
+  subtotalPriceSet: { shopMoney: { amount: string } } | null; totalDiscountsSet: { shopMoney: { amount: string } } | null; totalPriceSet: { shopMoney: { amount: string } } | null;
+  order: { id: string } | null;
+};
+
+export function draftRows(nodes: readonly DraftNode[]): DraftRow[] {
+  const money = (m: { shopMoney: { amount: string } } | null) => Number(m?.shopMoney.amount ?? 0) || 0;
+  return nodes.map((n) => ({
+    id: numericId(n.id), name: n.name, status: n.status, createdAt: n.createdAt, updatedAt: n.updatedAt, completedAt: n.completedAt, invoiceSentAt: n.invoiceSentAt,
+    subtotal: money(n.subtotalPriceSet), discount: money(n.totalDiscountsSet), total: money(n.totalPriceSet), orderId: n.order ? numericId(n.order.id) : null, tags: n.tags.length ? n.tags.join(", ") : null,
+  }));
+}
+
 const JOURNEY_QUERY = `query SyncJourneys($query: String!, $after: String) {
   orders(first: 50, after: $after, query: $query, sortKey: CREATED_AT) {
     pageInfo { hasNextPage endCursor }
@@ -401,6 +430,16 @@ export function createShopifyConnector(http: Http = realHttp): Connector {
         jobs.push({ report: "journeys", source: "shopify", reportType: "journeys", label: "order sources", csv: "", rows: rows.length, cursor: read.complete ? now.toISOString() : (cursor.journeys ?? now.toISOString()), journeys: rows });
       } catch (error) {
         jobs.push({ report: "journeys", source: "shopify", reportType: "journeys", label: "order sources", csv: "", rows: 0, cursor: cursor.journeys ?? "", problem: `Order sources couldn't be read: ${error instanceof Error ? error.message : "Shopify didn't answer."} Orders were still read.` });
+      }
+
+      // Draft orders, read again from a few days before the last read. If the key can't read them, only this report fails.
+      try {
+        const sinceDraft = cursor.drafts ? new Date(new Date(cursor.drafts).getTime() - 3 * DAY) : new Date(now.getTime() - 365 * DAY);
+        const read = await pages<DraftNode>(async (after) => (await run<{ draftOrders: Page<DraftNode> }>(DRAFTS_QUERY, { query: `updated_at:>='${sinceDraft.toISOString()}'`, after })).draftOrders, MAX_ORDER_PAGES);
+        const rows = draftRows(read.nodes);
+        jobs.push({ report: "drafts", source: "shopify", reportType: "drafts", label: "draft orders", csv: "", rows: rows.length, cursor: read.complete ? now.toISOString() : (cursor.drafts ?? now.toISOString()), drafts: rows });
+      } catch (error) {
+        jobs.push({ report: "drafts", source: "shopify", reportType: "drafts", label: "draft orders", csv: "", rows: 0, cursor: cursor.drafts ?? "", problem: `Draft orders couldn't be read: ${error instanceof Error ? error.message : "Shopify didn't answer."} Add the read_draft_orders permission to the app if it is missing. Orders were still read.` });
       }
 
       const due = (key: string, every: number) => !cursor[key] || now.getTime() - new Date(cursor[key]).getTime() >= every;

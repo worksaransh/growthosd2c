@@ -61,6 +61,7 @@ model Business {
   webhookEndpoints  WebhookEndpoint[]
   webhookEvents     WebhookEvent[]
   abandonedCarts    AbandonedCart[]
+  draftOrders       DraftOrder[]
 
   @@map("businesses")
 }
@@ -1324,4 +1325,31 @@ model AbandonedCart {
   @@unique([businessId, gokwikId])
   @@index([businessId, createdAt])
   @@map("abandoned_carts")
+}
+
+/// A Shopify draft order (an order a person made by hand for a buyer, often for a phone or WhatsApp sale): when it was made, what it was worth, and whether it
+/// became a real order. No name, phone, email or address is kept.
+model DraftOrder {
+  id            String    @id @default(cuid())
+  businessId    String    @map("business_id")
+  shopifyDraftId String   @map("shopify_draft_id")
+  name          String
+  /// Shopify's own status: OPEN, INVOICE_SENT or COMPLETED.
+  status        String
+  createdAt     DateTime  @map("created_at")
+  updatedAt     DateTime  @map("updated_at")
+  completedAt   DateTime? @map("completed_at")
+  invoiceSentAt DateTime? @map("invoice_sent_at")
+  subtotal      Decimal   @db.Decimal(14, 2)
+  discountTotal Decimal   @default(0) @map("discount_total") @db.Decimal(14, 2)
+  total         Decimal   @db.Decimal(14, 2)
+  /// The Shopify order it became, once completed.
+  shopifyOrderId String?  @map("shopify_order_id")
+  tags          String?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, shopifyDraftId])
+  @@index([businessId, createdAt])
+  @@map("draft_orders")
 }
