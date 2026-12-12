@@ -11,6 +11,7 @@
     "backup:restore": "tsx scripts/backup.ts restore",
     "privacy": "tsx --env-file=.env scripts/privacy.ts",
     "import-file": "tsx --env-file=.env scripts/import-file.ts",
+    "import-gokwik-orders": "tsx --env-file=.env scripts/import-gokwik-orders.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

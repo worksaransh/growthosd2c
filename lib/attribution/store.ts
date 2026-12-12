@@ -6,7 +6,14 @@ import { channelOf, type Visit } from "./channel";
 export type VisitRow = Visit & { campaign: string | null };
 export type JourneyRow = { orderId: string; ready: boolean; daysToConversion: number | null; first: VisitRow | null; last: VisitRow | null };
 
-export async function saveJourneys(db: PrismaClient, businessId: string, rows: readonly JourneyRow[]): Promise<number> {
+export async function saveJourneys(db: PrismaClient, businessId: string, incoming: readonly JourneyRow[]): Promise<number> {
+  if (incoming.length === 0) return 0;
+  // An order Shopify has no visit for (one placed through GoKwik's checkout) must not wipe a source read from GoKwik's own report: those rows are kept as they are.
+  const empty = incoming.filter((r) => !r.first && !r.last).map((r) => r.orderId);
+  const keep = new Set(
+    empty.length === 0 ? [] : (await db.orderAttribution.findMany({ where: { businessId, shopifyOrderId: { in: empty }, lastChannel: { not: null } }, select: { shopifyOrderId: true } })).map((r) => r.shopifyOrderId),
+  );
+  const rows = incoming.filter((r) => !keep.has(r.orderId));
   if (rows.length === 0) return 0;
   const data = rows.map((r) => ({
     businessId,

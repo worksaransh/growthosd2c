@@ -26,6 +26,18 @@ describe("channelOf", () => {
     expect(channelOf(v("whatsapp"))).toBe("WhatsApp");
     expect(channelOf(v("perfmax_partner"))).toBe("Perfmax_partner");
   });
+  it("treats Meta's catalog ads, creator partnership ads and ad-id mediums as paid", () => {
+    expect(channelOf(v("facebook", { utmMedium: "product_sync" }))).toBe("Meta ads");
+    expect(channelOf(v("instagram", { utmMedium: "partnership_ad" }))).toBe("Meta ads");
+    expect(channelOf(v("facebook", { utmMedium: "6986418665698" }))).toBe("Meta ads");
+    expect(channelOf(v("ig", { utmMedium: "paid_social" }))).toBe("Meta ads");
+  });
+  it("reads a Meta campaign name written into the source as Meta ads, and keeps messaging and AI referrals under their own names", () => {
+    expect(channelOf(v("parker | sales | vector calligraphy chrome trim | india"))).toBe("Meta ads");
+    expect(channelOf(v("parker+|+sales+|+vector"))).toBe("Meta ads");
+    expect(channelOf(v("kwikengage", { utmMedium: "automation" }))).toBe("Kwikengage");
+    expect(channelOf(v("chatgpt.com"))).toBe("Chatgpt.com");
+  });
   it("lets the campaign link's own utm_source win over Shopify's name for it", () => {
     expect(channelOf(v("direct", { utmSource: "google", utmMedium: "cpc" }))).toBe("Google ads");
   });

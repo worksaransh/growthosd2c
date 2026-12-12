@@ -59,9 +59,10 @@ export default async function OrderSourcesPage(props: PageProps<"/marketing/orde
     <>
       {header}
       <div className="flex flex-col gap-8">
-        <Notice tone="warning" title="Shopify's own record of each buyer's visits">
-          Each order is credited to the channel of the buyer&apos;s first visit, and separately to the last visit before buying. A channel is named from the campaign link&apos;s utm tags and Shopify&apos;s own source, so ads that are not tagged
-          with utm_source and utm_medium show up as direct or organic. Shopify only sees visits to your own store. Order value is what the buyer paid less refunds; cancelled orders are left out.
+        <Notice tone="warning" title="Where each order's source comes from">
+          For orders placed through GoKwik&apos;s checkout, the source is the campaign link&apos;s utm tags that GoKwik recorded when the buyer arrived. GoKwik keeps only that one link, so it is shown as the <strong>last visit</strong>, and the first-visit table
+          stays mostly &quot;Not attributed&quot;. Orders Shopify itself tracked (its own online-store checkout) also have a first visit. Ads without utm_source and utm_medium tags show up as direct or organic, and a tag that holds a campaign name is read as Meta ads.
+          Order value is what the buyer paid less refunds; cancelled orders are left out.
         </Notice>
         {coverage.orders > coverage.attributed && (
           <Notice tone="info" title={`Sources are known for ${formatInteger(coverage.attributed)} of ${formatInteger(coverage.orders)} orders in this period`}>
