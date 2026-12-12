@@ -185,6 +185,13 @@ export const NAV: NavItem[] = [
         unlocks: ["Orders and value by first-visit and last-visit channel", "Meta and Google claims next to what Shopify recorded"],
       },
       {
+        path: "/marketing/campaign-orders",
+        title: "Campaign payback",
+        description: "Each Meta campaign's spend against the orders tagged with its name, and how many orders can't be credited to a campaign.",
+        alsoNeeds: ["Meta Ads campaign report", "GoKwik's order report or Shopify journeys"],
+        unlocks: ["Cost per order and return on spend by campaign", "The share of Meta orders whose tag matches a campaign"],
+      },
+      {
         path: "/marketing/abandoned-carts",
         title: "Abandoned carts",
         description: "Checkouts that were started and not finished: where buyers left, what they left behind, and which channel's buyers finish.",

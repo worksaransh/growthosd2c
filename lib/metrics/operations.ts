@@ -31,7 +31,7 @@ export async function shipmentCoverage(businessId: string, timeZone: string): Pr
 // The shipments of the period, with the order's payment mode, state and value filled in where the report left them out, and
 // each parcel's total charge (the report's own total, else the parts added up, else unknown). The one place that decides what
 // "a shipment in the period" means; every query below starts from it.
-const SHIPMENTS = (businessId: string, w: Window) => Prisma.sql`
+export const SHIPMENTS = (businessId: string, w: Window) => Prisma.sql`
   s AS (
     SELECT sh.id, sh.awb, sh.courier, sh.order_ref, sh.status::text AS status, sh.raw_status, sh.shipped_at, sh.delivered_at, sh.rto_at,
            sh.cod_amount, sh.cod_remitted_at, sh.ndr_attempts, sh.ndr_reason, sh.zone, sh.city, sh.warehouse_name,
@@ -92,7 +92,7 @@ export type ShipmentSummary = {
 
 type SummaryRow = Record<keyof ShipmentSummary, unknown>;
 
-const NDR = Prisma.sql`(ndr_attempts > 0 OR status = 'ndr')`;
+export const NDR = Prisma.sql`(ndr_attempts > 0 OR status = 'ndr')`;
 
 const SUMMARY = Prisma.sql`
   COUNT(*)::int AS shipments,
