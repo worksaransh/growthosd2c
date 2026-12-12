@@ -10,6 +10,7 @@
     "backup:list": "tsx scripts/backup.ts list",
     "backup:restore": "tsx scripts/backup.ts restore",
     "privacy": "tsx --env-file=.env scripts/privacy.ts",
+    "import-file": "tsx --env-file=.env scripts/import-file.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
