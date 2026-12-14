@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { syncAllAction } from "@/app/(app)/settings/actions";
+import { buttonClasses } from "@/components/ui/Button";
 
 /**
  * The "Sync" button in the status strip, on every screen. It reloads the page from what has arrived (live Proship events land
@@ -11,7 +12,13 @@ import { syncAllAction } from "@/app/(app)/settings/actions";
  * platform (Shopify, Meta, Google, GA4 and the rest) to be read again now; the background importer starts within a minute and
  * the page can be reloaded again after that.
  */
-export function SyncButton({ canSync }: { canSync: boolean }) {
+export function SyncButton({
+  canSync,
+  variant = "strip",
+}: {
+  canSync: boolean;
+  variant?: "strip" | "page";
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [note, setNote] = useState("");
@@ -33,6 +40,30 @@ export function SyncButton({ canSync }: { canSync: boolean }) {
       }
       router.refresh();
     });
+  }
+
+  if (variant === "page") {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={sync}
+          disabled={pending}
+          title={note || "Reload with the latest data"}
+          className={buttonClasses("secondary")}
+        >
+          <RefreshCw
+            aria-hidden
+            size={16}
+            className={pending ? "animate-spin" : ""}
+          />
+          {pending ? "Syncing�" : "Sync"}
+        </button>
+        <span role="status" className="sr-only">
+          {note}
+        </span>
+      </>
+    );
   }
 
   return (
