@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, useTransition, type FormEvent } from "react";
 import { logOrderCallAction } from "@/app/(app)/sales/cod-confirm/actions";
 import { Button } from "@/components/ui/Button";
 import { FIELD } from "@/features/access/ui";
@@ -10,7 +10,7 @@ import { OUTCOME_LABEL, type ConfirmOutcome } from "@/lib/leads/cod-status";
 const CHIPS: readonly ConfirmOutcome[] = ["confirmed", "prepaid_agreed", "no_answer", "callback", "wants_cancel", "wrong_number"];
 
 /** What the buyer said when called to confirm a cash-on-delivery order. Nothing changes in Shopify: this records the answer for whoever ships or cancels. */
-export function CodCallForm({ orderId, orderNumber, initialNote }: { orderId: string; orderNumber: string; initialNote: string | null }) {
+export function CodCallForm({ orderId, orderNumber, initialNote, onSaved }: { orderId: string; orderNumber: string; initialNote: string | null; /** Called once the answer is saved, e.g. to open the next order. */ onSaved?: () => void }) {
   const [outcome, setOutcome] = useState<ConfirmOutcome | "">("");
   const [note, setNote] = useState(initialNote ?? "");
   const [on, setOn] = useState("");
@@ -29,22 +29,25 @@ export function CodCallForm({ orderId, orderNumber, initialNote }: { orderId: st
       if (result.ok) {
         setOutcome("");
         setOn("");
+        onSaved?.();
       }
     });
   }
 
-  function onKey(event: KeyboardEvent<HTMLFormElement>) {
-    const target = event.target as HTMLElement;
-    if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const picked = CHIPS[Number(event.key) - 1];
-    if (picked) {
-      event.preventDefault();
-      setOutcome(picked);
+  // Keys 1 to 6 pick an answer for the open order, wherever the focus is, except while typing in a field.
+  useEffect(() => {
+    function onKey(event: globalThis.KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || target.isContentEditable || event.ctrlKey || event.metaKey || event.altKey) return;
+      const picked = CHIPS[Number(event.key) - 1];
+      if (picked) setOutcome(picked);
     }
-  }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <form onSubmit={submit} onKeyDown={onKey} aria-label={`Log the confirmation call for order ${orderNumber}`} className="flex flex-col gap-2">
+    <form onSubmit={submit} aria-label={`Log the confirmation call for order ${orderNumber}`} className="flex flex-col gap-2">
       <div role="radiogroup" aria-label="What the buyer said" aria-describedby={`${groupId}-hint`} className="flex flex-wrap gap-1.5">
         {CHIPS.map((chip, index) => {
           const selected = outcome === chip;
