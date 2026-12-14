@@ -30,6 +30,7 @@ export const OVERVIEW_KPI_GROUPS: { title: string; kpis: KpiDef[] }[] = [
       { key: "roas", label: "ROAS (platform-reported)", unit: "ratio", polarity: "higher_is_better", href: "/marketing/channel-performance", requiresAny: ["meta_ads", "google_ads"] },
       { key: "cac", label: "CAC", unit: "inr", polarity: "lower_is_better", href: "/marketing/channel-performance", requires: ["shopify"], requiresAny: ["meta_ads", "google_ads"] },
       { key: "mer", label: "MER", unit: "ratio", polarity: "higher_is_better", href: "/marketing/channel-performance", requires: ["shopify"], requiresAny: ["meta_ads", "google_ads"] },
+      { key: "delivered_roas", label: "Delivered ROAS", unit: "ratio", polarity: "higher_is_better", href: "/marketing/channel-performance", requires: ["shopify", "prozo"], requiresAny: ["meta_ads", "google_ads"] },
     ],
   },
   {

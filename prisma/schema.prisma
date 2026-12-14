@@ -63,6 +63,7 @@ model Business {
   abandonedCarts    AbandonedCart[]
   cartLeads         CartLead[]
   orderCalls        OrderCall[]
+  reportSchedules   ReportSchedule[]
   draftOrders       DraftOrder[]
 
   @@map("businesses")
@@ -102,6 +103,7 @@ model User {
   leadsAssigned CartLead[]     @relation("LeadAssignee")
   leadActivity  LeadActivity[] @relation("LeadActivityUser")
   orderCalls    OrderCall[]    @relation("OrderCallUser")
+  reportSchedules ReportSchedule[] @relation("ReportScheduleOwner")
   auditLogs     AuditLog[]
   imports       Import[]
   recoveryCodes RecoveryCode[]
@@ -1403,6 +1405,34 @@ model OrderCall {
 
   @@index([businessId, orderId, createdAt])
   @@map("order_calls")
+}
+
+/// A report the app emails by itself: the Excel workbook, on a rhythm, to people of the same brand. It is built with the permissions its owner has when it is sent.
+model ReportSchedule {
+  id          String    @id @default(cuid())
+  businessId  String    @map("business_id")
+  ownerId     String    @map("owner_id")
+  reportId    String    @map("report_id")
+  /// daily (yesterday), weekly (the 7 days to yesterday, sent on Monday) or monthly (last month, sent on the 1st).
+  frequency   String
+  /// The hour of the day, in the brand's time zone, it is sent from.
+  sendHour    Int       @map("send_hour")
+  /// Emails of people with an account in this brand.
+  recipients  String[]
+  isActive    Boolean   @default(true) @map("is_active")
+  /// The send day (YYYY-MM-DD) of the last slot that was handled, so one slot sends once.
+  lastSlot    String?   @map("last_slot")
+  lastSentAt  DateTime? @map("last_sent_at")
+  /// sent, failed, not_configured, skipped; with the reason in lastNote.
+  lastStatus  String?   @map("last_status")
+  lastNote    String?   @map("last_note")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  owner    User     @relation("ReportScheduleOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@map("report_schedules")
 }
 
 /// A Shopify draft order (an order a person made by hand for a buyer, often for a phone or WhatsApp sale): when it was made, what it was worth, and whether it

@@ -45,7 +45,7 @@ function missingReason(kpi: KpiDef, coverage: Coverage): string {
 
 // The Overview's sales and marketing tiles come from their metrics; the others stay empty until their data and metrics exist.
 const SALES_KEYS = new Set(["revenue", "net_revenue", "orders", "units", "aov"]);
-const MARKETING_KEYS = new Set(["ad_spend", "roas", "cac", "mer"]);
+const MARKETING_KEYS = new Set(["ad_spend", "roas", "cac", "mer", "delivered_roas"]);
 const OPERATIONS_KEYS = new Set(["rto_rate"]);
 
 export default async function OverviewPage(props: PageProps<"/">) {

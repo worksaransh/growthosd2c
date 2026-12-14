@@ -21,6 +21,7 @@ than a number.
 | CAC (blended) | Marketing Spend / New (first-time) Customers | orders w/ customer first-order flag, ad spend | Shopify (full history) + Ads | **LIVE** — only as complete as the imported order history |
 | Cost per Purchase | Marketing Spend / Orders that stood | orders, ad spend | Shopify + Ads | **LIVE** — distinct from CAC; one customer can order many times |
 | ROAS | Attributed Revenue / Ad Spend | platform-reported conversions or attributed orders | Meta/Google (self-reported) or Shopify (attributed) | **LIVE as platform-reported** (what each platform says it earned ÷ the spend that came with it); a Shopify-attributed ROAS is not possible, as Shopify's export doesn't say which ad an order came from |
+| Delivered ROAS | Revenue kept ÷ Marketing Spend, where kept = delivered orders in full + returned orders at 0 + open orders × (1 − return rate of finished parcels of the same payment type) | orders, linked parcels (Prozo/Proship), ad spend | Shopify + Shipments + Ads | **LIVE** — ESTIMATED while any order has no delivery outcome yet (it says how many) |
 | MER | Total Net Revenue / Total Marketing Spend | net revenue, total spend | Shopify + Ads | **LIVE** |
 | LTV | Cumulative Net Revenue per Customer (period-bounded, not lifetime-projected unless flagged ESTIMATED) | full order history per customer | Shopify | MISSING |
 | Repeat Purchase Rate | Customers with ≥2 orders / Total Customers (in period) | customer order counts | Shopify | **LIVE** — counts the order history that was imported, so it is only as complete as that history |

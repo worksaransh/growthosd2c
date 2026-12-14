@@ -2,6 +2,7 @@
 // each can be trusted. Two families: a single channel's own figures (what the platform reports), and the blended ones that
 // divide Shopify's revenue and customers by ad spend (MER, CAC, cost per purchase).
 import type { DataStatus } from "@/lib/data-status";
+import { deliveredRoas, type DeliveredRevenue } from "./delivered-revenue";
 import { cac, costPerConversion, costPerPurchase, cpc, cpm, ctr, mer, roas } from "./formulas";
 import { comparable, type Coverage, type KpiItem } from "./kpis";
 import type { AdsSummary } from "./marketing";
@@ -59,6 +60,8 @@ type BlendedInputs = {
   sales: { current: SalesSummary; previous: SalesSummary } | null;
   /** Buyers with no earlier order that stood: the "new customers" CAC divides by. */
   newCustomers: { current: number; previous: number } | null;
+  /** Revenue that stayed (not returned), for Delivered ROAS; null when no shipment file lets us tell. */
+  delivered?: { current: DeliveredRevenue | null; previous: DeliveredRevenue | null };
   /** How far the ad data covers the period and the comparison period; and the same for the orders. */
   adsCovered: Coverage;
   adsPreviousCovered: Coverage;
@@ -121,6 +124,7 @@ export function blendedTiles(inputs: BlendedInputs): Record<string, KpiItem> {
       sales ? costPerPurchase(ads.previous.spend, sales.previous.netOrders) : null,
       "No orders in this period",
     ),
+    delivered_roas: deliveredTile(inputs, blended),
     net_revenue: blended(
       { key: "net_revenue", label: "Net revenue (Shopify)", unit: "inr", polarity: up, href: "/revenue" },
       sales ? sales.current.netRevenue : null,
@@ -133,5 +137,25 @@ export function blendedTiles(inputs: BlendedInputs): Record<string, KpiItem> {
       newCustomers ? newCustomers.previous : null,
       NOT_ENOUGH,
     ),
+  };
+}
+
+/** ROAS on the revenue that stayed: net revenue less returned orders, with parcels still on their way estimated from the return rate of finished ones. */
+function deliveredTile(inputs: BlendedInputs, blended: (base: Base, value: number | null, previous: number | null, whyNull: string) => KpiItem): KpiItem {
+  const base: Base = { key: "delivered_roas", label: "Delivered ROAS", unit: "ratio", polarity: up, href: "/marketing/channel-performance" };
+  const d = inputs.delivered;
+  const now = d?.current ?? null;
+  const tile = blended(
+    base,
+    now ? deliveredRoas(now.keptRevenue, inputs.ads.current.spend) : null,
+    d?.previous ? deliveredRoas(d.previous.keptRevenue, inputs.ads.previous.spend) : null,
+    d ? "No spend in this period" : "Needs shipment files",
+  );
+  if (tile.status === "missing") return tile;
+  if (!now) return { ...tile, value: null, previous: null, status: "missing", reason: "Needs a shipments file (Prozo) to tell which orders came back" };
+  return {
+    ...tile,
+    status: now.estimated ? "estimated" : tile.status,
+    reason: tile.reason ?? (now.estimated ? `${now.orders.open} of ${now.orders.delivered + now.orders.returned + now.orders.open} orders have no delivery outcome yet; their share kept is estimated from your return rate` : undefined),
   };
 }

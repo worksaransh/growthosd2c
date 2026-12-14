@@ -2,6 +2,7 @@ import { blendedTiles, channelTiles } from "@/lib/metrics/marketing-kpis";
 import { periodCoverage, type Coverage, type KpiItem } from "@/lib/metrics/kpis";
 import { adCoverage, adsByChannel, adsSummary, type AdChannelKey, type AdCoverage, type AdsSummary } from "@/lib/metrics/marketing";
 import { customerSummary, orderCoverage, salesSummary, type OrderCoverage, type SalesSummary } from "@/lib/metrics/sales";
+import { loadDeliveredRevenue } from "@/lib/metrics/delivered-revenue";
 import type { MetricsContext } from "./context";
 
 export type ChannelData = {
@@ -62,6 +63,9 @@ export async function loadBlended(ctx: MetricsContext): Promise<BlendedData> {
       ])
     : [null, null, null, null];
 
+  const [deliveredNow, deliveredBefore] = hasOrders
+    ? await Promise.all([loadDeliveredRevenue(businessId, ctx.current), loadDeliveredRevenue(businessId, ctx.previous)])
+    : [null, null];
   const adsCovered = periodCoverage(ctx.scope.range, ads);
   const adsPreviousCovered = periodCoverage(ctx.scope.compare, ads);
   const ordersCovered = periodCoverage(ctx.scope.range, orders);
@@ -78,6 +82,6 @@ export async function loadBlended(ctx: MetricsContext): Promise<BlendedData> {
     byChannel,
     sales,
     newCustomers,
-    tiles: blendedTiles({ ads: { current, previous }, sales, newCustomers, adsCovered, adsPreviousCovered, ordersCovered, ordersPreviousCovered }),
+    tiles: blendedTiles({ ads: { current, previous }, sales, newCustomers, delivered: { current: deliveredNow, previous: deliveredBefore }, adsCovered, adsPreviousCovered, ordersCovered, ordersPreviousCovered }),
   };
 }

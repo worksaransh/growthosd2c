@@ -28,6 +28,7 @@ export const MARKETING_DEFINITIONS: [label: string, definition: string][] = [
   ["Cost per 1,000 views", "Spend × 1,000 ÷ impressions."],
   ["Purchases and their value (platform-reported)", "What the platform says its ads led to, in its own attribution window and its own way of counting (Meta: purchases; Google: conversions, which can be fractions). It is the platform's claim, not Shopify's record, and both platforms can claim the same order. When a file doesn't report them they show as not reported, never as zero."],
   ["ROAS (platform-reported)", "The platform's purchase value ÷ the spend that came with it. It is not Shopify revenue."],
+  ["Delivered ROAS", "Revenue that stayed ÷ ad spend. Orders whose parcel came back count as nothing; parcels still on their way (or with no shipment file yet) count at their revenue less your own return rate for that payment type, so that part is an estimate and the tile says so."],
   ["MER", "Shopify net revenue ÷ total ad spend, for the same days. It uses all revenue, so it needs no attribution."],
   ["Cost per purchase", "Total ad spend ÷ orders that stood (Shopify). Repeat buyers' orders count, so it is lower than CAC."],
   ["CAC", "Total ad spend ÷ new customers: buyers with no earlier order that stood in the imported history. Only as complete as that history."],

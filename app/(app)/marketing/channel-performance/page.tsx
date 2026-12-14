@@ -63,7 +63,7 @@ export default async function ChannelPerformancePage(props: PageProps<"/marketin
 
         <KpiGrid
           compareLabel={comparedWith(filters.compare.preset, scope.compare)}
-          items={[data.tiles.ad_spend, data.tiles.net_revenue, data.tiles.mer, data.tiles.cost_per_purchase, data.tiles.cac, data.tiles.new_customers, data.tiles.roas]}
+          items={[data.tiles.ad_spend, data.tiles.net_revenue, data.tiles.mer, data.tiles.delivered_roas, data.tiles.cost_per_purchase, data.tiles.cac, data.tiles.new_customers, data.tiles.roas]}
         />
 
         {hasSpend && (

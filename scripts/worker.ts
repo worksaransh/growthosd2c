@@ -5,6 +5,7 @@ import { refreshAllAlerts } from "@/lib/alerts/evaluate";
 import { db } from "@/lib/db";
 import { backupNow, isBackupDue } from "@/lib/backup/run";
 import { recoverStuckSyncs, syncTick } from "@/lib/connections/runner";
+import { sendDueSchedules } from "@/lib/reports/deliver";
 import { claimNextJob, markFailed, recoverStuckJobs, runImport, runValidation } from "@/lib/imports/jobs";
 
 const POLL_MS = 1500;
@@ -13,6 +14,8 @@ const ALERT_CHECK_MS = 15 * 60 * 1000;
 // Connections (API keys the app reads by itself) are looked at twice a minute; a platform is only read when its own time has come.
 const SYNC_CHECK_MS = 30 * 1000;
 // Whether a backup is due is looked at every 15 minutes (the policy decides: by default one every 24 hours). D2C_BACKUP=off turns it off.
+// Scheduled report emails: whether one is due is looked at every 5 minutes.
+const REPORT_CHECK_MS = 5 * 60 * 1000;
 const BACKUP_CHECK_MS = 15 * 60 * 1000;
 const FIRST_BACKUP_CHECK_MS = 2 * 60 * 1000;
 
@@ -52,6 +55,7 @@ async function main() {
 
   let lastAlertCheck = 0;
   let lastSyncCheck = 0;
+  let lastReportCheck = 0;
   let lastBackupCheck = Date.now() - BACKUP_CHECK_MS + FIRST_BACKUP_CHECK_MS;
   let backingUp = false;
   for (;;) {
@@ -81,6 +85,15 @@ async function main() {
         if (started > 0) log(`started reading ${started} connection(s)`);
       } catch (error) {
         log(`couldn't start connection reads: ${error instanceof Error ? error.message : error}`);
+      }
+    }
+    if (Date.now() - lastReportCheck >= REPORT_CHECK_MS) {
+      lastReportCheck = Date.now();
+      try {
+        const sent = await sendDueSchedules();
+        if (sent > 0) log(`emailed ${sent} scheduled report(s)`);
+      } catch (error) {
+        log(`couldn't send scheduled reports: ${error instanceof Error ? error.message : error}`);
       }
     }
     if (Date.now() - lastAlertCheck >= ALERT_CHECK_MS) {
