@@ -26,6 +26,7 @@ const STATUS: Record<string, { status: ShipmentStatus; type: string }> = {
   ORDER_PLACED: { status: "shipped", type: "shipped" },
   PICKUP_PENDING: { status: "shipped", type: "shipped" },
   PICKUP_FAILED: { status: "shipped", type: "shipped" },
+  OUT_FOR_PICKUP: { status: "shipped", type: "shipped" },
   PICKED_UP: { status: "in_transit", type: "picked_up" },
   INTRANSIT: { status: "in_transit", type: "in_transit" },
   OUT_FOR_DELIVERY: { status: "in_transit", type: "out_for_delivery" },

@@ -31,6 +31,7 @@ describe("parseProshipEvent", () => {
   it("maps the lifecycle", () => {
     const status = (e: string) =>
       parseProshipEvent(event({ orderStatusEnum: e }))?.status;
+    expect(status("OUT_FOR_PICKUP")).toBe("shipped");
     expect(status("PICKED_UP")).toBe("in_transit");
     expect(status("OUT_FOR_DELIVERY")).toBe("in_transit");
     expect(status("FAILED_DELIVERY")).toBe("ndr");
