@@ -6,6 +6,7 @@ import { AccessDenied } from "@/features/access/AccessDenied";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
 import { ProfitNotices } from "@/features/profitability/ProfitNotices";
 import { ProfitabilityPage } from "@/features/profitability/ProfitabilityPage";
+import { Waterfall } from "@/features/profitability/Waterfall";
 import { StatementTable } from "@/features/profitability/StatementTable";
 import { expensesInRange } from "@/lib/costs/expenses";
 import { dashboardContext } from "@/lib/dashboard/context";
@@ -14,6 +15,7 @@ import { comparedWith, formatRange } from "@/lib/date-range";
 import { formatInr, formatPercent } from "@/lib/format";
 import { PROFIT_DEFINITIONS } from "@/lib/metrics/definitions";
 import type { Statement } from "@/lib/metrics/profit-statement";
+import { buildWaterfall } from "@/lib/metrics/waterfall";
 
 const PATH = "/profitability/pnl";
 const dash = "—";
@@ -70,6 +72,8 @@ export default async function PnlPage(props: PageProps<"/profitability/pnl">) {
               <ProfitNotices statement={statement} shipmentsImported={data.shipmentsImported} of="operating profit" />
             </CaveatBar>
             )}
+
+            <Waterfall data={buildWaterfall(statement)} title={`Where the money goes, ${formatRange(scope.range)}`} />
 
             <section aria-labelledby="pnl-title" className="flex flex-col gap-3">
               <div>
