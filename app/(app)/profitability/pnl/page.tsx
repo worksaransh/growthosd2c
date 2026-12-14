@@ -6,12 +6,14 @@ import { AccessDenied } from "@/features/access/AccessDenied";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
 import { ProfitNotices } from "@/features/profitability/ProfitNotices";
 import { ProfitabilityPage } from "@/features/profitability/ProfitabilityPage";
+import { AddExpenseDrawer } from "@/features/costs/AddExpenseDrawer";
 import { Waterfall } from "@/features/profitability/Waterfall";
 import { StatementTable } from "@/features/profitability/StatementTable";
 import { expensesInRange } from "@/lib/costs/expenses";
 import { dashboardContext } from "@/lib/dashboard/context";
 import { MAX_MONTHS, profitByMonth, type MonthStatement } from "@/lib/dashboard/profit-months";
-import { comparedWith, formatRange } from "@/lib/date-range";
+import { can } from "@/lib/access/current-user";
+import { comparedWith, formatRange, todayInTimezone } from "@/lib/date-range";
 import { formatInr, formatPercent } from "@/lib/format";
 import { PROFIT_DEFINITIONS } from "@/lib/metrics/definitions";
 import type { Statement } from "@/lib/metrics/profit-statement";
@@ -73,6 +75,11 @@ export default async function PnlPage(props: PageProps<"/profitability/pnl">) {
             </CaveatBar>
             )}
 
+            {can(user, "manage.costs") && (
+              <div className="flex justify-end">
+                <AddExpenseDrawer today={todayInTimezone(timeZone)} />
+              </div>
+            )}
             <Waterfall data={buildWaterfall(statement)} title={`Where the money goes, ${formatRange(scope.range)}`} />
 
             <section aria-labelledby="pnl-title" className="flex flex-col gap-3">

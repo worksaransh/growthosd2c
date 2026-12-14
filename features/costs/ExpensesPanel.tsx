@@ -40,11 +40,11 @@ const fromRow = (row: ExpenseRow): Draft => ({
 const when = (row: ExpenseRow): string =>
   row.recurrence === "monthly" ? `Every month from ${formatDate(row.date)}${row.endDate ? ` to ${formatDate(row.endDate)}` : ""}` : `Once, on ${formatDate(row.date)}`;
 
-type Props = { expenses: ExpenseRow[]; today: string; canEdit: boolean };
+type Props = { expenses: ExpenseRow[]; today: string; canEdit: boolean; /** Just the form, with no list or empty-state text (for the side panel on the P&L). */ compact?: boolean };
 
 /** Rent, salaries and the rest: what the business spends that doesn't grow with each order. The P&L takes these off contribution. */
-export function ExpensesPanel({ expenses, today, canEdit }: Props) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+export function ExpensesPanel({ expenses, today, canEdit, compact = false }: Props) {
+  const [draft, setDraft] = useState<Draft | null>(compact ? blank(today) : null);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -67,7 +67,7 @@ export function ExpensesPanel({ expenses, today, canEdit }: Props) {
         return;
       }
       setMessage({ tone: "success", text: draft.id ? "Saved." : "Added." });
-      setDraft(null);
+      setDraft(compact ? blank(today) : null);
     });
   }
 
@@ -81,7 +81,7 @@ export function ExpensesPanel({ expenses, today, canEdit }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      {canEdit && !draft && (
+      {canEdit && !draft && !compact && (
         <div>
           <Button variant="primary" onClick={() => setDraft(blank(today))}>
             Add an expense
@@ -168,7 +168,7 @@ export function ExpensesPanel({ expenses, today, canEdit }: Props) {
             <Button type="submit" variant="primary" disabled={pending || draft.category.trim() === "" || draft.amount.trim() === ""}>
               {pending ? "Saving…" : draft.id ? "Save changes" : "Add expense"}
             </Button>
-            <Button variant="ghost" onClick={() => setDraft(null)} disabled={pending}>
+            <Button variant="ghost" onClick={() => setDraft(compact ? blank(today) : null)} disabled={pending}>
               Cancel
             </Button>
           </div>
@@ -181,7 +181,7 @@ export function ExpensesPanel({ expenses, today, canEdit }: Props) {
         </Notice>
       )}
 
-      {expenses.length === 0 ? (
+      {compact ? null : expenses.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">
           No expenses entered. Until some are, the P&amp;L stops at contribution and says operating profit can&apos;t be worked out.
         </p>
