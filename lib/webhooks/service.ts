@@ -1,12 +1,13 @@
 // Webhooks: a platform calls an address of ours to say something happened. The address holds a long random token; only its hash is stored (a copy of the
 // database can't be used to call it), and the whole address is shown once, when it is made. Each call is kept exactly as received, for 30 days, so a real
-// payload can be read before anything is built on it. Nothing here changes any figure yet.
+// payload can be read before anything is built on it. Proship tracking events are also applied to their parcel (apply-proship.ts).
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { AccessError } from "@/lib/access/errors";
 import type { CurrentUser } from "@/lib/access/current-user";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { allow } from "@/lib/rate-limit";
+import { applyProshipEvent } from "./apply-proship";
 
 /** The platforms that may call. Proship is Prozo's own shipping tool, so one address serves both. */
 export const WEBHOOK_SOURCES = { prozo: "Prozo and Proship" } as const;
@@ -97,5 +98,11 @@ export async function receive(input: { source: string; token: string; contentTyp
     // Kept for 30 days, then gone: a payload can hold a buyer's name or phone.
     db.webhookEvent.deleteMany({ where: { businessId: endpoint.businessId, receivedAt: { lt: new Date(now.getTime() - KEEP_DAYS * 86_400_000) } } }),
   ]);
+  // The call is kept either way; applying it to a parcel is best effort, so a payload we can't use never makes Proship think the call failed (and retry).
+  try {
+    await applyProshipEvent(endpoint.businessId, input.body);
+  } catch (error) {
+    console.error("Applying a Proship event failed", error);
+  }
   return { ok: true };
 }

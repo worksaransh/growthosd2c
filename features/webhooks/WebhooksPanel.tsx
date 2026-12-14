@@ -42,7 +42,7 @@ export function WebhooksPanel({ endpoints, events, publicBase, keepDays }: { end
         <h2 id="prozo-title" className="text-sm font-semibold">Prozo and Proship</h2>
         <p className="mt-1 text-sm text-ink-2">
           Paste the address below into the &quot;Webhook URL&quot; box in Prozo or Proship, and choose the events you want. Each call is stored exactly as it arrives so we can see a real one before any figure is built on it.
-          Nothing in the dashboard changes yet.
+          Proship tracking events also update their parcel (status, pickup, delivery, failed deliveries and returns), so the shipping screens move without a file import.
         </p>
         {prozo ? (
           <p className="mt-3 text-sm">
