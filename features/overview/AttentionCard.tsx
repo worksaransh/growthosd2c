@@ -4,9 +4,16 @@ import type { AttentionItem } from "@/lib/metrics/attention";
 
 /** What to look at today, with a link to act on each. Hidden when there is nothing. */
 export function AttentionCard({ items }: { items: AttentionItem[] }) {
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return (
+      <section aria-labelledby="attention-title" id="attention" className="rounded-xl border border-line bg-surface p-4">
+        <h2 id="attention-title" className="text-sm font-semibold">Needs attention today</h2>
+        <p className="mt-2 text-sm text-ink-2">Nothing needs you right now.</p>
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby="attention-title" className="mb-6 rounded-xl border border-line bg-surface p-4">
+    <section aria-labelledby="attention-title" id="attention" className="rounded-xl border border-line bg-surface p-4">
       <h2 id="attention-title" className="text-sm font-semibold">Needs attention today</h2>
       <ul className="mt-3 flex flex-col gap-2">
         {items.map((item) => {

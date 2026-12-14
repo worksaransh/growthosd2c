@@ -29,8 +29,11 @@ export function SetupChecklist({ coverage, business }: { coverage: Coverage; bus
   const startedData = steps.some((step) => step.parts.some((part) => part.done));
 
   return (
-    <section aria-labelledby="setup-title" className="mb-8 rounded-lg border border-line bg-surface p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <details open={!startedData} className="mt-8 rounded-lg border border-line bg-surface p-5">
+      <summary className="cursor-pointer text-sm font-medium">
+        Finish setting up <span className="font-normal text-ink-2">· {completed} of {total} steps{nextSource ? ` · next: ${SOURCE_LABELS[nextSource]}` : ""}</span>
+      </summary>
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 id="setup-title" className="text-base font-semibold">
             {startedData ? "Keep going" : "Your dashboard is ready"}
@@ -85,7 +88,7 @@ export function SetupChecklist({ coverage, business }: { coverage: Coverage; bus
           />
         ))}
       </ul>
-    </section>
+    </details>
   );
 }
 

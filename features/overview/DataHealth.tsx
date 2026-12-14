@@ -18,39 +18,35 @@ function ago(days: number | null): string {
 }
 
 /** Whether the figures below can be trusted to be current: the last day each source covers, and how old that is. */
-export function DataHealth({ sources, openAlerts, brandName }: { sources: HealthSource[]; openAlerts: number; brandName: string }) {
+export function DataHealth({ sources, brandName }: { sources: HealthSource[]; brandName: string }) {
   return (
-    <section aria-labelledby="health-title" className="mb-6 rounded-xl border border-line bg-surface p-4">
+    <section aria-labelledby="health-title" className="rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="health-title" className="text-sm font-semibold">
           Data health <span className="font-normal text-ink-2">for {brandName}</span>
         </h2>
-        {openAlerts > 0 && (
-          <Link href="/alerts" className="inline-flex items-center gap-1.5 rounded-full bg-wash px-2.5 py-1 text-xs font-medium text-accent hover:underline">
-            <CircleAlert size={13} aria-hidden />
-            {openAlerts} open alert{openAlerts === 1 ? "" : "s"}
-          </Link>
-        )}
       </div>
-      <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="mt-3 divide-y divide-line">
         {sources.map((source) => {
           const state = STATE[source.freshness.state];
           const Icon = state.icon;
           return (
             <li key={source.label}>
-              <Link href={source.href} className="flex h-full flex-col gap-0.5 rounded-lg border border-line px-3 py-2 text-sm hover:bg-wash">
+              <Link href={source.href} className="flex items-center justify-between gap-3 py-2 text-sm hover:bg-wash">
                 <span className="font-medium">{source.label}</span>
-                <span className={`inline-flex items-center gap-1 text-xs font-medium ${state.tone}`}>
-                  <Icon size={13} aria-hidden />
-                  {state.word}
+                <span className="flex items-center gap-3 text-xs">
+                  <span className="hidden text-muted sm:inline">{source.freshness.upTo ? `Up to ${formatDay(source.freshness.upTo)}${source.freshness.daysOld ? `, ${ago(source.freshness.daysOld)}` : ""}` : "Nothing imported"}</span>
+                  <span className={`inline-flex items-center gap-1 font-medium ${state.tone}`}>
+                    <Icon size={13} aria-hidden />
+                    {state.word}
+                  </span>
                 </span>
-                <span className="text-xs text-muted">{source.freshness.upTo ? `Up to ${formatDay(source.freshness.upTo)}, ${ago(source.freshness.daysOld)}` : "Nothing imported"}</span>
               </Link>
             </li>
           );
         })}
       </ul>
-      <p className="mt-2 text-xs text-muted">Fresh is up to 2 days old, Getting old up to 7. Older data means the figures below may be missing the latest days.</p>
+      <p className="mt-2 text-xs text-muted">Fresh is up to 2 days old, getting old up to 7.</p>
     </section>
   );
 }

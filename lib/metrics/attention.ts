@@ -32,7 +32,7 @@ export async function attentionToday(businessId: string, last30: Window, now = n
     clarityPageSignals(businessId, clarityRange, ["RageClickCount"], 1),
   ]);
   const stale = fresh.filter((f) => freshnessLevel(f, now) === "stale");
-  if (stale.length) items.push({ key: "stale", tone: "warning", title: `${stale.map((s) => s.label).join(", ")} ${stale.length === 1 ? "has" : "have"} stopped updating`, detail: "Newer data hasn't arrived. Download the latest report or check the connection.", href: "/settings/connections" });
+  if (stale.length) items.push({ key: "stale", tone: "warning", title: `No new data lately: ${stale.map((s) => s.label).join(", ")}`, detail: "Newer data hasn't arrived. Download the latest report or check the connection.", href: "/settings/connections" });
   const o = open[0];
   if (o && o.n > 0) items.push({ key: "ndr", tone: "warning", title: `${o.n} parcels with failed deliveries are still open`, detail: `${o.cod} of them are cash on delivery. Call the buyer or ask the courier to re-attempt before they go back.`, href: "/operations/ndr" });
   const c = carts[0];

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ScopeSummary } from "@/components/shell/ScopeSummary";
 import { KpiCard } from "@/components/ui/KpiCard";
@@ -5,6 +6,7 @@ import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PageActions } from "@/features/dashboard/PageActions";
 import { PeriodNotice } from "@/features/dashboard/PeriodNotice";
+import { StatusStrip } from "@/features/overview/StatusStrip";
 import { AttentionCard } from "@/features/overview/AttentionCard";
 import { DataHealth, type HealthSource } from "@/features/overview/DataHealth";
 import { SetupChecklist } from "@/features/overview/SetupChecklist";
@@ -90,19 +92,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
       />
       <ScopeSummary range={scope.range} compare={scope.compare} compareLabel={COMPARE_LABELS[filters.compare.preset]} />
 
-      <AttentionCard items={attention} />
-      {health.length > 0 && <DataHealth sources={health} openAlerts={openAlerts} brandName={business.name} />}
-
-      {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}
-      {can(user, "admin.users") && <SetupChecklist coverage={coverage} business={business} />}
-
-      {(sales || marketing || operations) && (
-        <div className="mb-6 flex flex-col gap-3">
-          {sales && <PeriodNotice range={scope.range} coverage={sales.coverage} />}
-          {marketing && <PeriodNotice range={scope.range} coverage={marketing.adCoverage} what="ad figures" />}
-          {operations && <PeriodNotice range={scope.range} coverage={operations.coverage} what="shipments" />}
-        </div>
-      )}
+      <StatusStrip sources={health} attention={attention.length} openAlerts={openAlerts} />
 
       {groups.length === 0 && (
         <Notice title="Nothing to show yet">
@@ -111,9 +101,23 @@ export default async function OverviewPage(props: PageProps<"/">) {
       )}
 
       <div className="flex flex-col gap-8">
-        {groups.map((group) => (
+        {groups.map((group) => {
+          const tileOf = (key: string) => (SALES_KEYS.has(key) ? sales?.tiles[key] : MARKETING_KEYS.has(key) ? marketing?.tiles[key] : OPERATIONS_KEYS.has(key) ? operations?.tiles[key] : undefined);
+          const empty = group.kpis.every((kpi) => (tileOf(kpi.key)?.value ?? null) === null);
+          if (empty) {
+            return (
+              <section key={group.title} aria-labelledby={`kpi-${group.title}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line px-4 py-3">
+                <div>
+                  <h2 id={`kpi-${group.title}`} className="text-base font-semibold">{group.title}</h2>
+                  <p className="text-sm text-ink-2">{missingReason(group.kpis[0], coverage)}: {group.kpis.map((k) => k.label).join(", ")} will appear here.</p>
+                </div>
+                {can(user, "admin.users") && <Link href="/settings/connections" className="text-sm font-medium underline underline-offset-2">Connect or import</Link>}
+              </section>
+            );
+          }
+          return (
           <section key={group.title} aria-labelledby={`kpi-${group.title}`}>
-            <h2 id={`kpi-${group.title}`} className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+            <h2 id={`kpi-${group.title}`} className="mb-3 text-base font-semibold">
               {group.title}
             </h2>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
@@ -136,8 +140,26 @@ export default async function OverviewPage(props: PageProps<"/">) {
               })}
             </div>
           </section>
-        ))}
+          );
+        })}
       </div>
+
+      {(sales || marketing || operations) && (
+        <div className="mt-6 flex flex-col gap-3">
+          {sales && <PeriodNotice range={scope.range} coverage={sales.coverage} />}
+          {marketing && <PeriodNotice range={scope.range} coverage={marketing.adCoverage} what="ad figures" />}
+          {operations && <PeriodNotice range={scope.range} coverage={operations.coverage} what="shipments" />}
+        </div>
+      )}
+
+
+      <div className="mt-10 grid gap-4 lg:grid-cols-2">
+        <AttentionCard items={attention} />
+        {health.length > 0 && <DataHealth sources={health} brandName={business.name} />}
+      </div>
+
+      {/* Setting up the data sources is an admin's job, so the first-run checklist is theirs to see. */}
+      {can(user, "admin.users") && <SetupChecklist coverage={coverage} business={business} />}
     </>
   );
 }
