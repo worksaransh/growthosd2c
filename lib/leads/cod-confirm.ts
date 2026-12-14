@@ -84,3 +84,15 @@ export async function logOrderCall(actor: CurrentUser, raw: unknown): Promise<{ 
   return { ok: true };
 }
 
+
+/** How many unshipped cash-on-delivery orders from the last `days` days still need a first call or a due call-back. Cheap: no risk model. */
+export async function codToConfirmCount(businessId: string, days: number, now: Date): Promise<number> {
+  const orders = await db.order.findMany({
+    where: { businessId, paymentType: "cod", cancelledAt: null, orderDate: { gte: new Date(now.getTime() - days * 86_400_000) }, fulfillmentStatus: { not: "fulfilled" }, OR: [{ trackingNumbers: null }, { trackingNumbers: "" }] },
+    select: { calls: { orderBy: { createdAt: "desc" }, take: 1, select: { outcome: true, followUpAt: true } } },
+  });
+  return orders.filter((order) => {
+    const call = order.calls[0];
+    return tabOfOrder(call && isOutcome(call.outcome) ? call.outcome : null, call?.followUpAt ?? null, now) === "todo";
+  }).length;
+}

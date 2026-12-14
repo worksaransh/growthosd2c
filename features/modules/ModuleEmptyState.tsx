@@ -44,6 +44,7 @@ export function ModuleEmptyState({
 
   return (
     <EmptyState
+      ghost
       icon={DatabaseZap}
       title={title}
       description={description}

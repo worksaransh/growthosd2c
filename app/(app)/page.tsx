@@ -16,6 +16,7 @@ import { SetupChecklist } from "@/features/overview/SetupChecklist";
 import { can, permissionSet } from "@/lib/access/current-user";
 import { canOpen } from "@/lib/access/routes";
 import { openAlertCount } from "@/lib/alerts/service";
+import { codToConfirmCount } from "@/lib/leads/cod-confirm";
 import { freshness } from "@/lib/dashboard/freshness";
 import { attentionToday } from "@/lib/metrics/attention";
 import { windowOf } from "@/lib/metrics/period";
@@ -33,6 +34,7 @@ import { loadSales, type SalesData } from "@/lib/dashboard/sales-data";
 import { COMPARE_LABELS, addDays, comparedWith, todayInTimezone } from "@/lib/date-range";
 import { hrefWithFilters } from "@/lib/filter-links";
 import { OVERVIEW_KPI_GROUPS, type KpiDef } from "@/lib/kpis";
+import { kpiGridClass } from "@/lib/kpi-grid";
 import { checkRequirements, type Coverage } from "@/lib/requirements";
 import { filtersToSearchParams } from "@/lib/date-range";
 
@@ -91,6 +93,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
     paymentCoverage(user.businessId, ctx.timeZone),
     openAlertCount(user.businessId, permissionSet(user)),
   ]);
+  const codToConfirm = canOpen(granted, "/sales/cod-confirm") ? await codToConfirmCount(user.businessId, 7, new Date()) : null;
   const health: HealthSource[] = [
     { label: "Shopify orders", href: "/orders", freshness: freshness(orderDays?.to ?? null, today) },
     { label: "Meta ads", href: "/marketing/meta-ads", freshness: freshness(metaDays?.to ?? null, today) },
@@ -107,7 +110,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
       />
       <ScopeSummary range={scope.range} compare={scope.compare} compareLabel={COMPARE_LABELS[filters.compare.preset]} />
 
-      <StatusStrip sources={health} attention={attention.length} openAlerts={openAlerts} />
+      <StatusStrip sources={health} attention={attention.length} openAlerts={openAlerts} codToConfirm={codToConfirm} />
 
       {groups.length === 0 && (
         <Notice title="Nothing to show yet">
@@ -136,7 +139,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
             <h2 id={`kpi-${group.title}`} className="mb-3 text-base font-semibold">
               {group.title}
             </h2>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
+            <div className={kpiGridClass(group.kpis.length)}>
               {group.kpis.map((kpi) => {
                 const tile = SALES_KEYS.has(kpi.key) ? sales?.tiles[kpi.key] : MARKETING_KEYS.has(kpi.key) ? marketing?.tiles[kpi.key] : OPERATIONS_KEYS.has(kpi.key) ? operations?.tiles[kpi.key] : undefined;
                 return (

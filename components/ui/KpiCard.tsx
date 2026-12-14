@@ -30,7 +30,7 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
   const delta = value !== null && previous != null ? computeDelta(unit, value, previous, polarity) : null;
   const DeltaIcon = delta ? DIRECTION_ICON[delta.direction] : null;
 
-  const className = `flex min-h-36 flex-col gap-1 rounded-lg border border-line bg-surface p-5 ${href ? "transition-colors hover:border-line-strong hover:shadow-md" : ""}`;
+  const className = `flex min-h-28 flex-col gap-0.5 rounded-lg border border-line bg-surface p-4 ${href ? "transition-colors hover:border-line-strong hover:shadow-md" : ""}`;
 
   const content = (
     <>
@@ -42,10 +42,10 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
           <span className="sr-only">No data available</span>
         </p>
       ) : (
-        <p className="text-[2rem] font-semibold leading-10 tracking-tight">{formatKpiValue(unit, value)}</p>
+        <p className="text-[1.75rem] font-semibold leading-9 tracking-tight tabular-nums">{formatKpiValue(unit, value)}</p>
       )}
 
-      <div className="mt-auto flex flex-col items-start gap-1.5 pt-2">
+      <div className="mt-auto flex flex-col items-start gap-1 pt-1.5">
         {value === null ? (
           <p className="text-xs text-muted">{reason ?? "No data available"}</p>
         ) : delta && DeltaIcon ? (
@@ -64,7 +64,7 @@ export function KpiCard({ label, href, unit, polarity, status, value, previous, 
         ) : noComparison ? null : (
           <p className="text-xs text-muted">No comparison available</p>
         )}
-        <DataStatusBadge status={status} />
+        <DataStatusBadge status={status} quiet />
       </div>
     </>
   );

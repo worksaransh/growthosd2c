@@ -12,8 +12,16 @@ const ICON: Record<DataStatus, { icon: LucideIcon; className: string }> = {
   missing: { icon: CircleMinus, className: "text-muted" },
 };
 
-export function DataStatusBadge({ status }: { status: DataStatus }) {
+export function DataStatusBadge({ status, quiet = false }: { status: DataStatus; /** Plain icon and word, no pill: for tiles, where every card carries one. */ quiet?: boolean }) {
   const { icon: Icon, className } = ICON[status];
+  if (quiet) {
+    return (
+      <span title={DATA_STATUS_HELP[status]} className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted">
+        <Icon size={12} aria-hidden className={className} />
+        {DATA_STATUS_LABEL[status]}
+      </span>
+    );
+  }
   return (
     <span
       title={DATA_STATUS_HELP[status]}
