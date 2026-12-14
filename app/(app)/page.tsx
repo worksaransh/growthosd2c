@@ -99,7 +99,7 @@ export default async function OverviewPage(props: PageProps<"/">) {
     { label: "Meta ads", href: "/marketing/meta-ads", freshness: freshness(metaDays?.to ?? null, today) },
     { label: "Google ads", href: "/marketing/google-ads", freshness: freshness(googleDays?.to ?? null, today) },
     { label: "Prozo shipments", href: "/operations/shipping", freshness: freshness(shipmentDays?.to ?? null, today) },
-    { label: "PayU payments", href: "/payments/transactions", freshness: freshness(paymentDays?.to ?? null, today) },
+    { label: "Payments", href: "/payments/transactions", freshness: freshness(paymentDays?.to ?? null, today) },
   ].filter((source) => canOpen(granted, source.href));
 
   return (
