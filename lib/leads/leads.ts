@@ -8,6 +8,7 @@ import { AccessError } from "@/lib/access/errors";
 import { db } from "@/lib/db";
 import type { Window } from "@/lib/metrics/period";
 import { CLOSED_STATUSES, isStatus, type LeadStatus } from "./status";
+import { tierCuts, tierFor, type Tier } from "./tiers";
 
 export { CLOSED_STATUSES, OPEN_STATUSES, STATUSES, STATUS_LABEL, isStatus, type LeadStatus } from "./status";
 
@@ -48,6 +49,8 @@ export type LeadRow = {
   nextFollowUpAt: Date | null;
   lastContactedAt: Date | null;
   assignedTo: string | null;
+  assignedToId: string | null;
+  tier: Tier;
   carts: number;
   value: number;
   products: string[];
@@ -73,7 +76,10 @@ export function tabOf(l: Pick<LeadRow, "status" | "orderedAt" | "nextFollowUpAt"
   return "todo";
 }
 
-export async function leadBoard(businessId: string, w: Window, tab: LeadTab, now = new Date(), limit = 150): Promise<LeadBoard> {
+/** owner: everyone, one caller, or nobody yet; tier: one value tier. Tab counts follow the filters, so they add up to what is listed. */
+export type LeadFilter = { owner?: "all" | "unassigned" | string; tier?: Tier | "all" };
+
+export async function leadBoard(businessId: string, w: Window, tab: LeadTab, now = new Date(), limit = 150, filter: LeadFilter = {}): Promise<LeadBoard> {
   const carts = await db.abandonedCart.findMany({ where: { businessId, createdAt: { gte: w.start, lt: w.end } }, select: { createdAt: true, amount: true, product: true, dropStage: true, phoneKey: true, emailKey: true } });
   const groups = new Map<string, typeof carts>();
   for (const c of carts) {
@@ -96,7 +102,7 @@ export async function leadBoard(businessId: string, w: Window, tab: LeadTab, now
   const ordersOf = new Map<string, { at: Date; total: number }[]>();
   for (const o of orders) ordersOf.set(o.customerId!, [...(ordersOf.get(o.customerId!) ?? []), { at: o.orderDate, total: Number(o.total) }]);
 
-  const rows: LeadRow[] = leads.map((l) => {
+  const allRows: LeadRow[] = leads.map((l) => {
     const cs = groups.get(l.buyerKey)!;
     const first = cs.reduce((a, c) => (c.createdAt < a ? c.createdAt : a), cs[0].createdAt);
     const last = cs.reduce((a, c) => (c.createdAt > a.createdAt ? c : a), cs[0]);
@@ -105,11 +111,16 @@ export async function leadBoard(businessId: string, w: Window, tab: LeadTab, now
     return {
       id: l.id, name: l.name, phone: l.phone, email: l.email, status: isStatus(l.status) ? l.status : "new", attempts: l.attempts, note: l.note, nextFollowUpAt: l.nextFollowUpAt, lastContactedAt: l.lastContactedAt,
       assignedTo: l.assignedTo ? l.assignedTo.name || l.assignedTo.email : null,
+      assignedToId: l.assignedToId,
+      tier: "mid" as Tier,
       carts: cs.length, value: r2(cs.reduce((a, c) => a + Number(c.amount), 0)), products: [...new Set(cs.map((c) => c.product).filter((p): p is string => !!p))].slice(0, 3),
       stage: last.dropStage, firstCartAt: first, lastCartAt: last.createdAt, orderedAt: after?.at ?? null, orderedValue: after ? after.total : null, pastOrders: mine.filter((o) => o.at < first).length,
     };
   });
 
+  const cuts = tierCuts(allRows.map((r) => r.value));
+  for (const r of allRows) r.tier = tierFor(r.value, cuts);
+  const rows = allRows.filter((r) => (!filter.owner || filter.owner === "all" || (filter.owner === "unassigned" ? r.assignedToId === null : r.assignedToId === filter.owner)) && (!filter.tier || filter.tier === "all" || r.tier === filter.tier));
   const counts: Record<LeadTab, number> = { todo: 0, callbacks: 0, interested: 0, won: 0, closed: 0 };
   for (const r of rows) counts[tabOf(r, now)] += 1;
   const called = rows.filter((r) => r.lastContactedAt).length;
@@ -141,11 +152,11 @@ export async function logCall(actor: CurrentUser, raw: unknown): Promise<{ ok: t
     if (Number.isNaN(follow.getTime())) throw new AccessError(400, "Pick the call-back date again.");
   }
   if (status === "callback" && !follow) throw new AccessError(400, "Say when to call back.");
-  const lead = await db.cartLead.findFirst({ where: { id: r.leadId, businessId: actor.businessId }, select: { id: true, status: true } });
+  const lead = await db.cartLead.findFirst({ where: { id: r.leadId, businessId: actor.businessId }, select: { id: true, status: true, assignedToId: true } });
   if (!lead) throw new AccessError(404, "That lead isn't in this brand.");
   const closed = (CLOSED_STATUSES as readonly string[]).includes(status);
   await db.$transaction(async (tx: Prisma.TransactionClient) => {
-    await tx.cartLead.update({ where: { id: lead.id }, data: { status, note, nextFollowUpAt: closed ? null : follow, lastContactedAt: new Date(), attempts: { increment: 1 }, assignedToId: actor.id } });
+    await tx.cartLead.update({ where: { id: lead.id }, data: { status, note, nextFollowUpAt: closed ? null : follow, lastContactedAt: new Date(), attempts: { increment: 1 }, ...(lead.assignedToId ? {} : { assignedToId: actor.id }) } });
     await tx.leadActivity.create({ data: { leadId: lead.id, userId: actor.id, status, note } });
     await recordAudit(tx, { userId: actor.id, businessId: actor.businessId, action: "lead.call_logged", entity: "cart_lead", entityId: lead.id, before: { status: lead.status }, after: { status } });
   });

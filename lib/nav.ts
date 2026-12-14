@@ -88,6 +88,14 @@ export const NAV: NavItem[] = [
     noFilters: true,
   },
   {
+    path: "/sales/team",
+    title: "Calling results",
+    icon: PhoneCall,
+    description: "How each caller and each hour of the day is doing: calls, connect rate, interest, call-backs due.",
+    tool: true,
+    noFilters: true,
+  },
+  {
     path: "/sales/cod-confirm",
     title: "Confirm COD orders",
     icon: PhoneCall,
