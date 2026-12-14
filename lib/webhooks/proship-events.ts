@@ -59,7 +59,8 @@ export function parseProshipEvent(body: string): ProshipChange | null {
       : "";
   const code = text(p.orderStatusEnum)?.toUpperCase();
   if (!awb || awb.length > 60 || !code || p.isRvp === true) return null;
-  const known = STATUS[code];
+  // Any other step of the way back (RTO_INTRANSIT and the like) is still a return in progress.
+  const known = STATUS[code] ?? (code.startsWith("RTO_") ? { status: "rto" as const, type: "rto" } : undefined);
   if (!known) return null;
   const at = new Date(String(p.timestamp ?? p.creationDate ?? ""));
   if (Number.isNaN(at.getTime())) return null;

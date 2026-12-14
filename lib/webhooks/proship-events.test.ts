@@ -38,6 +38,7 @@ describe("parseProshipEvent", () => {
     expect(status("RTO_REQUESTED")).toBe("rto");
     expect(status("RTO_DELIVERED")).toBe("rto");
     expect(status("LOST")).toBe("lost");
+    expect(status("RTO_INTRANSIT")).toBe("rto");
   });
   it("takes the NDR reason from the remark and flags RTO delivery", () => {
     expect(
