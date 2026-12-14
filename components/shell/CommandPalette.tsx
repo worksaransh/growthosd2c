@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { PermissionKey } from "@/lib/access/permissions";
 import { isGroup, visibleNav } from "@/lib/nav";
+import { actionMatches, actionsFor } from "@/lib/palette-actions";
 
 type Entry = { path: string; title: string; group?: string; description: string };
 
@@ -32,7 +33,14 @@ export function CommandPalette({ permissions, canAsk }: { permissions: readonly 
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const all = useMemo(() => entriesFor(permissions), [permissions]);
-  const found = useMemo(() => (query.trim() ? all.filter((e) => matches(e, query)) : all).slice(0, 8), [all, query]);
+  const actions = useMemo(() => actionsFor(permissions), [permissions]);
+  // Actions come first once something is typed (or the top few before), then screens.
+  const foundActions = useMemo(() => (query.trim() ? actions.filter((a) => actionMatches(a, query)) : actions.slice(0, 3)).slice(0, 4), [actions, query]);
+  const foundScreens = useMemo(() => (query.trim() ? all.filter((e) => matches(e, query)) : all).slice(0, 8), [all, query]);
+  const found: Entry[] = useMemo(
+    () => [...foundActions.map((a) => ({ path: a.path, title: a.title, group: "Action", description: a.hint })), ...foundScreens],
+    [foundActions, foundScreens],
+  );
   const askRow = canAsk && query.trim().length > 0;
   const rows = found.length + (askRow ? 1 : 0);
 
@@ -85,7 +93,7 @@ export function CommandPalette({ permissions, canAsk }: { permissions: readonly 
             </div>
             <ul id={listId} role="listbox" className="max-h-80 overflow-y-auto p-1">
               {found.map((e, i) => (
-                <li key={e.path} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)} onClick={() => go(i)}
+                <li key={`${e.group ?? ""}:${e.path}`} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)} onClick={() => go(i)}
                   className={`cursor-pointer rounded-md px-3 py-2 ${i === active ? "bg-wash" : ""}`}>
                   <p className="text-sm font-medium">{e.title}{e.group && <span className="ml-2 text-xs font-normal text-muted">{e.group}</span>}</p>
                   <p className="truncate text-xs text-ink-2">{e.description}</p>
