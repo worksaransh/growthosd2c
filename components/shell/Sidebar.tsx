@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { PermissionKey } from "@/lib/access/permissions";
 import { hrefWithFilters } from "@/lib/filter-links";
-import { findGroupForPath, isGroup, visibleNav, type NavGroup, type NavLeaf } from "@/lib/nav";
+import { childBlocks, findGroupForPath, isGroup, sectionedNav, visibleNav, type AppModule, type NavGroup, type NavLeaf } from "@/lib/nav";
 import { BrandSwitcher } from "@/features/brands/BrandSwitcher";
 import type { BrandRef } from "@/lib/access/brand";
 
@@ -67,6 +67,23 @@ function LeafLink({
   );
 }
 
+function ChildLink({ child, active, linkFor, count, onNavigate }: { child: AppModule; active: boolean; linkFor: LinkFor; count?: number; onNavigate?: () => void }) {
+  return (
+    <li>
+      <Link
+        href={linkFor(child.path)}
+        aria-current={active ? "page" : undefined}
+        onClick={onNavigate}
+        className={`${ROW} ${active ? ROW_ACTIVE : ROW_IDLE}`}
+      >
+        {child.title}
+        {child.soon && <SoonPill />}
+        {!child.soon && count ? <CountPill count={count} /> : null}
+      </Link>
+    </li>
+  );
+}
+
 function Group({
   group,
   pathname,
@@ -100,25 +117,22 @@ function Group({
         <ChevronDown size={14} aria-hidden className={`shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} />
       </button>
       {open && (
-        <ul id={panelId} className="ml-[1.1rem] mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2">
-          {group.children.map((child) => {
-            const active = pathname === child.path;
-            return (
-              <li key={child.path}>
-                <Link
-                  href={linkFor(child.path)}
-                  aria-current={active ? "page" : undefined}
-                  onClick={onNavigate}
-                  className={`${ROW} ${active ? ROW_ACTIVE : ROW_IDLE}`}
-                >
-                  {child.title}
-                  {child.soon && <SoonPill />}
-                  {!child.soon && counts[child.path] ? <CountPill count={counts[child.path]} /> : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div id={panelId} className="ml-[1.1rem] mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2">
+          {childBlocks(group).map((block, index) => (
+            <div key={block.label ?? index} role="group" aria-label={block.label}>
+              {block.label && (
+                <p aria-hidden className="px-2.5 pb-0.5 pt-2 text-[11px] font-medium text-muted">
+                  {block.label}
+                </p>
+              )}
+              <ul className="flex flex-col gap-0.5">
+                {block.children.map((child) => (
+                  <ChildLink key={child.path} child={child} active={pathname === child.path} linkFor={linkFor} count={counts[child.path]} onNavigate={onNavigate} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -143,6 +157,7 @@ export function SidebarContent({ brand, permissions, counts = {}, onNavigate }: 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const nav = useMemo(() => visibleNav(new Set(permissions)), [permissions]);
   // Keep the chosen date range and comparison as you move between screens.
+  const sections = useMemo(() => sectionedNav(nav), [nav]);
   const linkFor: LinkFor = (path) => hrefWithFilters(path, searchParams);
 
   return (
@@ -151,30 +166,39 @@ export function SidebarContent({ brand, permissions, counts = {}, onNavigate }: 
         <BrandSwitcher brands={brand.brands} activeId={brand.activeId} canAdd={brand.canAdd} />
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5 px-3 pb-6">
-        {nav.map((item) =>
-          isGroup(item) ? (
-            <Group
-              key={item.title}
-              group={item}
-              pathname={pathname}
-              // The group holding the current page can't be collapsed out from under you.
-              open={activeGroup?.title === item.title || (expanded[item.title] ?? false)}
-              linkFor={linkFor}
-              counts={counts}
-              onToggle={() => setExpanded((value) => ({ ...value, [item.title]: !value[item.title] }))}
-              onNavigate={onNavigate}
-            />
-          ) : (
-            <LeafLink
-              key={item.path}
-              item={item}
-              active={pathname === item.path}
-              linkFor={linkFor}
-              count={counts[item.path]}
-              onNavigate={onNavigate}
-            />
-          ),
-        )}
+        {sections.map((section, index) => (
+          <div key={section.label} role="group" aria-label={section.label} className={index === 0 ? "" : "mt-3"}>
+            <p aria-hidden className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+              {section.label}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {section.items.map((item) =>
+                isGroup(item) ? (
+                  <Group
+                    key={item.title}
+                    group={item}
+                    pathname={pathname}
+                    // The group holding the current page can't be collapsed out from under you.
+                    open={activeGroup?.title === item.title || (expanded[item.title] ?? false)}
+                    linkFor={linkFor}
+                    counts={counts}
+                    onToggle={() => setExpanded((value) => ({ ...value, [item.title]: !value[item.title] }))}
+                    onNavigate={onNavigate}
+                  />
+                ) : (
+                  <LeafLink
+                    key={item.path}
+                    item={item}
+                    active={pathname === item.path}
+                    linkFor={linkFor}
+                    count={counts[item.path]}
+                    onNavigate={onNavigate}
+                  />
+                ),
+              )}
+            </div>
+          </div>
+        ))}
       </nav>
     </div>
   );

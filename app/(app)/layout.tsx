@@ -45,9 +45,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             counts={counts}
             signOutAction={signOutAction}
           />
-          <FreshnessBar businessId={user.businessId} />
+          <FreshnessBar businessId={user.businessId} extra={!user.twoStepEnabled ? <TwoStepNudge /> : undefined} />
           <MainRegion>
-            {!user.twoStepEnabled && <TwoStepNudge />}
             <SampleBanner businessId={user.businessId} />
             {children}
           </MainRegion>

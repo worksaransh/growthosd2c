@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { allModules, findGroupByPrefix, hidesFilters, isGroup, NAV } from "./nav";
+import { allModules, childBlocks, findGroupByPrefix, hidesFilters, isGroup, NAV, NAV_SECTIONS, sectionedNav, type NavItem } from "./nav";
 
 const APP_FOLDER = path.join(process.cwd(), "app", "(app)");
 
@@ -50,5 +50,33 @@ describe("the navigation", () => {
     const team = allModules().find((screen) => screen.path === "/settings/team");
     expect(team?.soon).toBeFalsy();
     expect(hasPage("/settings/team")).toBe(true);
+  });
+});
+
+describe("how the sidebar presents the navigation", () => {
+  it("puts every top-level item in exactly one section, so nothing drops out of the menu", () => {
+    const sections = sectionedNav(NAV);
+    const shown = sections.flatMap((section) => section.items.map((item) => item.title));
+    expect([...shown].sort()).toEqual(NAV.map((item) => item.title).sort());
+    expect(new Set(shown).size).toBe(shown.length);
+  });
+
+  it("names only items that exist, and puts an unlisted one under More", () => {
+    const titles = new Set(NAV.map((item) => item.title));
+    for (const section of NAV_SECTIONS) for (const title of section.titles) expect(titles.has(title), title).toBe(true);
+    const extra = { path: "/zz", title: "Zed", icon: NAV[0].icon, description: "A new screen nobody listed." } as NavItem;
+    expect(sectionedNav([...NAV, extra]).at(-1)).toEqual({ label: "More", items: [extra] });
+  });
+
+  it("keeps every screen of every group, once, when it is split under sub-headings", () => {
+    for (const group of NAV.filter(isGroup)) {
+      const paths = childBlocks(group).flatMap((block) => block.children.map((child) => child.path));
+      expect([...paths].sort()).toEqual(group.children.map((child) => child.path).sort());
+    }
+  });
+
+  it("gives Marketing four labelled clusters instead of twelve peers", () => {
+    const marketing = NAV.filter(isGroup).find((group) => group.title === "Marketing")!;
+    expect(childBlocks(marketing).map((block) => block.label)).toEqual(["Paid ads", "Sources and customers", "Messaging and offers", "Website"]);
   });
 });

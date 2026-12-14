@@ -675,3 +675,79 @@ export function findGroupForPath(pathname: string): NavGroup | undefined {
 export function findGroupByPrefix(pathname: string): NavGroup | undefined {
   return NAV.filter(isGroup).find((group) => group.children[0]?.path.startsWith(`${pathname}/`));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// How the sidebar presents the screens above. Pure presentation: no path, permission or page changes, and a screen
+// that is not named here still shows (under "More"), so nothing can silently drop out of the menu.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The headings the sidebar lists the top-level items under, in order. */
+export const NAV_SECTIONS: readonly { label: string; titles: readonly string[] }[] = [
+  { label: "Home", titles: ["Overview", "Ask", "All brands"] },
+  { label: "Act", titles: ["Confirm COD orders", "Sales calls", "Calling results", "Alerts"] },
+  {
+    label: "Analyze",
+    titles: ["Revenue", "Orders", "Customers", "Products", "Marketing", "Profitability", "Operations", "Inventory", "Payments"],
+  },
+  { label: "Manage", titles: ["Data", "Reports", "Settings"] },
+];
+
+export type NavSection = { label: string; items: NavItem[] };
+
+/** Splits the (already permission-filtered) menu into the sections above; anything unlisted goes last under "More". */
+export function sectionedNav(items: NavItem[]): NavSection[] {
+  const byTitle = new Map(items.map((item) => [item.title, item]));
+  const used = new Set<string>();
+  const sections: NavSection[] = [];
+  for (const section of NAV_SECTIONS) {
+    const found = section.titles.flatMap((title) => byTitle.get(title) ?? []);
+    for (const item of found) used.add(item.title);
+    if (found.length > 0) sections.push({ label: section.label, items: found });
+  }
+  const rest = items.filter((item) => !used.has(item.title));
+  if (rest.length > 0) sections.push({ label: "More", items: rest });
+  return sections;
+}
+
+/** Sub-headings inside the long groups, so twelve screens read as four small clusters. */
+const SUBHEADINGS: Record<string, readonly { label: string; paths: readonly string[] }[]> = {
+  Marketing: [
+    { label: "Paid ads", paths: ["/marketing/meta-ads", "/marketing/google-ads", "/marketing/channel-performance", "/marketing/campaign-orders"] },
+    { label: "Sources and customers", paths: ["/marketing/attribution", "/marketing/order-sources", "/marketing/new-customers"] },
+    { label: "Messaging and offers", paths: ["/marketing/messaging", "/marketing/coupons"] },
+    { label: "Website", paths: ["/marketing/abandoned-carts", "/marketing/traffic", "/marketing/behavior"] },
+  ],
+  Profitability: [
+    { label: "Profit", paths: ["/profitability/pnl", "/profitability/contribution-margin", "/profitability/product-profitability", "/profitability/cost-master"] },
+    { label: "Month by month", paths: ["/profitability/monthly-pnl", "/profitability/monthly-plan", "/profitability/monthly-costs"] },
+  ],
+  Operations: [
+    { label: "Shipping", paths: ["/operations/shipping", "/operations/fulfilment", "/operations/delivery", "/operations/sla"] },
+    { label: "Returns and RTO", paths: ["/operations/rto", "/operations/rto-risk", "/operations/ndr", "/operations/returns", "/operations/returns-losses"] },
+    { label: "Where and who", paths: ["/operations/geography", "/operations/duplicate-orders"] },
+  ],
+  Settings: [
+    { label: "People and access", paths: ["/settings", "/settings/users", "/settings/team", "/settings/roles"] },
+    { label: "Brand and business", paths: ["/settings/brands", "/settings/business"] },
+    { label: "Connections", paths: ["/settings/connections", "/settings/integrations", "/settings/webhooks"] },
+    { label: "Safety", paths: ["/settings/backups", "/settings/activity"] },
+  ],
+};
+
+export type NavBlock = { label?: string; children: AppModule[] };
+
+/** A group's screens as labelled blocks. A group without sub-headings (or a screen not listed) stays in one unlabelled block. */
+export function childBlocks(group: NavGroup): NavBlock[] {
+  const plan = SUBHEADINGS[group.title];
+  if (!plan) return [{ children: group.children }];
+  const placed = new Set<string>();
+  const blocks: NavBlock[] = [];
+  for (const { label, paths } of plan) {
+    const children = paths.flatMap((path) => group.children.find((child) => child.path === path) ?? []);
+    for (const child of children) placed.add(child.path);
+    if (children.length > 0) blocks.push({ label, children });
+  }
+  const rest = group.children.filter((child) => !placed.has(child.path));
+  if (rest.length > 0) blocks.push({ label: blocks.length > 0 ? "Other" : undefined, children: rest });
+  return blocks;
+}
