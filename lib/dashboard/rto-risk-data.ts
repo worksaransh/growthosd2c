@@ -11,14 +11,19 @@ const typeOf = (value: string | null): Parcel["paymentType"] => {
   return text === "cod" ? "cod" : text === "prepaid" ? "prepaid" : null;
 };
 
-/** Delivered and returned parcels (in-transit ones have no outcome yet), the model's measured accuracy, and the recent cash-on-delivery orders by risk. */
-export async function loadRtoRisk(businessId: string, timeZone: string, today: string, days = 14, top = 30): Promise<RtoRiskData> {
+/** The delivered and returned parcels of a brand (in-transit ones have no outcome yet). */
+export async function loadParcels(businessId: string): Promise<Parcel[]> {
   const shipments = await db.shipment.findMany({
     where: { businessId, status: { in: ["delivered", "rto"] } },
     select: { pincode: true, state: true, paymentType: true, status: true, shippedAt: true },
     take: 200_000,
   });
-  const parcels: Parcel[] = shipments.map((row) => ({ pincode: row.pincode, state: row.state, paymentType: typeOf(row.paymentType), returned: row.status === "rto", at: row.shippedAt }));
+  return shipments.map((row) => ({ pincode: row.pincode, state: row.state, paymentType: typeOf(row.paymentType), returned: row.status === "rto", at: row.shippedAt }));
+}
+
+/** Delivered and returned parcels (in-transit ones have no outcome yet), the model's measured accuracy, and the recent cash-on-delivery orders by risk. */
+export async function loadRtoRisk(businessId: string, timeZone: string, today: string, days = 14, top = 30): Promise<RtoRiskData> {
+  const parcels = await loadParcels(businessId);
   const model = fit(parcels);
   const window = windowOf({ from: addDays(today, -(days - 1)), to: today }, timeZone);
   const recent = await db.order.findMany({

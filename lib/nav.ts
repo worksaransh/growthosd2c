@@ -88,6 +88,14 @@ export const NAV: NavItem[] = [
     noFilters: true,
   },
   {
+    path: "/sales/cod-confirm",
+    title: "Confirm COD orders",
+    icon: PhoneCall,
+    description: "Unshipped cash-on-delivery orders, riskiest first: call the buyer and log what they said.",
+    tool: true,
+    noFilters: true,
+  },
+  {
     path: "/all-brands",
     title: "All brands",
     icon: Layers,

@@ -62,6 +62,7 @@ model Business {
   webhookEvents     WebhookEvent[]
   abandonedCarts    AbandonedCart[]
   cartLeads         CartLead[]
+  orderCalls        OrderCall[]
   draftOrders       DraftOrder[]
 
   @@map("businesses")
@@ -100,6 +101,7 @@ model User {
   roles         UserRole[]
   leadsAssigned CartLead[]     @relation("LeadAssignee")
   leadActivity  LeadActivity[] @relation("LeadActivityUser")
+  orderCalls    OrderCall[]    @relation("OrderCallUser")
   auditLogs     AuditLog[]
   imports       Import[]
   recoveryCodes RecoveryCode[]
@@ -530,6 +532,7 @@ model Order {
   customer     Customer?     @relation(fields: [customerId], references: [id])
   items        OrderItem[]
   refunds      Refund[]
+  calls        OrderCall[]
   returns      Return[]
 
   @@unique([businessId, shopifyOrderId])
@@ -1380,6 +1383,26 @@ model LeadActivity {
 
   @@index([leadId, createdAt])
   @@map("lead_activities")
+}
+
+/// A call the sales team made to confirm a cash-on-delivery order before it ships: what the buyer said. The latest row for an order is where it stands. Nothing here changes the order in Shopify.
+model OrderCall {
+  id         String    @id @default(cuid())
+  businessId String    @map("business_id")
+  orderId    String    @map("order_id")
+  userId     String?   @map("user_id")
+  /// confirmed, prepaid_agreed, wants_cancel, no_answer, callback, wrong_number.
+  outcome    String
+  note       String?
+  followUpAt DateTime? @map("follow_up_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user     User?    @relation("OrderCallUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, orderId, createdAt])
+  @@map("order_calls")
 }
 
 /// A Shopify draft order (an order a person made by hand for a buyer, often for a phone or WhatsApp sale): when it was made, what it was worth, and whether it

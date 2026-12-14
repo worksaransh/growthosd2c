@@ -3,6 +3,7 @@ import { KpiCard } from "@/components/ui/KpiCard";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { AccessDenied } from "@/features/access/AccessDenied";
+import { CallingHoursNotice } from "@/features/leads/CallingHoursNotice";
 import { CallLogForm } from "@/features/leads/CallLogForm";
 import { formatDay } from "@/features/imports/format";
 import { permissionSet } from "@/lib/access/current-user";
@@ -76,6 +77,7 @@ export default async function SalesCallsPage(props: PageProps<"/sales/calls">) {
     <>
       <PageHeader title="Sales calls" description="People who left a cart. Call them, log what happened, and the ones who order drop off the list by themselves." />
       <div className="flex flex-col gap-6">
+        <CallingHoursNotice />
         <section aria-label="Calling results" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="To call" unit="integer" polarity="neutral" status="actual" value={board.counts.todo + board.counts.callbacks} noComparison />
           <KpiCard label="Called so far" unit="integer" polarity="neutral" status="actual" value={board.called} noComparison />
