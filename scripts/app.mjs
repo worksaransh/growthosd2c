@@ -36,7 +36,9 @@ const isWindows = process.platform === "win32";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
 
-const HOST = "127.0.0.1"; // this computer only
+// This computer only, unless D2C_LAN=1 is set: then every network card, so a phone or another PC on the same Wi-Fi can open it
+// (and the Windows firewall decides who may; allow it for Private networks only).
+const HOST = process.env.D2C_LAN === "1" ? "0.0.0.0" : "127.0.0.1";
 // The development server (`npm run dev`) builds a page the first time it is asked for it, which can take most of a minute.
 const SLOW_ANSWER_MS = 60_000;
 
