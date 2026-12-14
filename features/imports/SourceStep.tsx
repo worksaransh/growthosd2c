@@ -4,6 +4,7 @@ import { ArrowRight, CircleCheck, CreditCard, FileSpreadsheet, Megaphone, Search
 import Link from "next/link";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
+import { SourceLogo } from "@/components/brand/SourceLogo";
 import { Notice } from "@/components/ui/Notice";
 import { formatInteger } from "@/lib/format";
 import { getSource } from "@/lib/imports/catalog";
@@ -77,9 +78,13 @@ export function SourceStep({ cards, definitions, unfinished, selection, timeZone
                   onChange={() => onSelect({ ...selection, source: card.key, reportType: null })}
                   className="sr-only"
                 />
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line text-ink-2">
-                  <Icon size={18} aria-hidden />
-                </span>
+                {card.key === "custom" ? (
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line text-ink-2">
+                    <Icon size={18} aria-hidden />
+                  </span>
+                ) : (
+                  <SourceLogo source={card.key} size={36} />
+                )}
                 <span className="min-w-0 pr-5">
                   <span className="block text-sm font-semibold">{card.label}</span>
                   <span className="block text-xs text-ink-2">{card.blurb}</span>

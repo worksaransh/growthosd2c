@@ -1,5 +1,7 @@
-import { ChartNoAxesColumnIncreasing, FileCheck2, ShieldCheck, Users } from "lucide-react";
+import { FileCheck2, ShieldCheck, Users } from "lucide-react";
 import type { ReactNode } from "react";
+import { AppLogo } from "@/components/brand/AppLogo";
+import { SourceLogo } from "@/components/brand/SourceLogo";
 
 const POINTS = [
   { icon: FileCheck2, title: "Traceable imports", text: "Every row points back to the file it came from, and every import can be rolled back." },
@@ -10,9 +12,7 @@ const POINTS = [
 function BrandLockup() {
   return (
     <div className="flex items-center gap-3">
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink text-page">
-        <ChartNoAxesColumnIncreasing size={22} strokeWidth={2.25} />
-      </span>
+      <AppLogo size={40} />
       <div>
         <p className="text-sm font-semibold leading-tight">D2C Growth</p>
         <p className="text-xs text-muted">Command Center</p>
@@ -56,6 +56,11 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
           <p className="mt-3 text-base text-ink-2">
             Shopify, Meta Ads, Google Ads, Prozo and PayU in one dashboard, built from the files you upload.
           </p>
+          <div className="mt-6 flex flex-wrap items-center gap-2" aria-label="Works with">
+            {["shopify", "meta_ads", "google_ads", "ga4", "clarity", "gokwik", "prozo", "payu", "whatsapp"].map((s) => (
+              <SourceLogo key={s} source={s} size={34} />
+            ))}
+          </div>
           <ul className="mt-10 space-y-6">
             {POINTS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4">

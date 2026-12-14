@@ -1,5 +1,6 @@
 "use client";
 
+import { SourceLogo } from "@/components/brand/SourceLogo";
 import { CircleAlert, CircleCheck, CircleDashed, KeyRound, LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
@@ -84,9 +85,12 @@ function SourceCard({ spec, rows, timezone }: { spec: SourceSpec; rows: Connecti
   return (
     <li className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4" aria-label={spec.label}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{spec.label}</h2>
-          <p className="text-sm text-ink-2">Reads: {spec.reads.join("; ")}</p>
+        <div className="flex min-w-0 items-start gap-3">
+          <SourceLogo source={spec.label} size={40} />
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">{spec.label}</h2>
+            <p className="text-sm text-ink-2">Reads: {spec.reads.join("; ")}</p>
+          </div>
         </div>
         <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-ink-2">{syncs ? "Read automatically" : "Keys saved, not read yet"}</span>
       </div>

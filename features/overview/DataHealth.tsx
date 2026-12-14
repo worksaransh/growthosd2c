@@ -1,5 +1,6 @@
 import { BadgeCheck, CircleAlert, CircleMinus, Clock } from "lucide-react";
 import Link from "next/link";
+import { SourceLogo } from "@/components/brand/SourceLogo";
 import { formatDay } from "@/features/imports/format";
 import type { Freshness, FreshnessState } from "@/lib/dashboard/freshness";
 
@@ -33,7 +34,7 @@ export function DataHealth({ sources, brandName }: { sources: HealthSource[]; br
           return (
             <li key={source.label}>
               <Link href={source.href} className="flex items-center justify-between gap-3 py-2 text-sm hover:bg-wash">
-                <span className="font-medium">{source.label}</span>
+                <span className="flex items-center gap-2.5 font-medium"><SourceLogo source={source.label} size={24} />{source.label}</span>
                 <span className="flex items-center gap-3 text-xs">
                   <span className="hidden text-muted sm:inline">{source.freshness.upTo ? `Up to ${formatDay(source.freshness.upTo)}${source.freshness.daysOld ? `, ${ago(source.freshness.daysOld)}` : ""}` : "Nothing imported"}</span>
                   <span className={`inline-flex items-center gap-1 font-medium ${state.tone}`}>

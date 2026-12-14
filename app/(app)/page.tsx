@@ -1,4 +1,7 @@
+import { Fragment } from "react";
 import Link from "next/link";
+import { LineChart } from "@/components/charts/LineChart";
+import { coveredCompare, coveredPoints } from "@/components/charts/points";
 import { redirect } from "next/navigation";
 import { ScopeSummary } from "@/components/shell/ScopeSummary";
 import { KpiCard } from "@/components/ui/KpiCard";
@@ -16,6 +19,8 @@ import { openAlertCount } from "@/lib/alerts/service";
 import { freshness } from "@/lib/dashboard/freshness";
 import { attentionToday } from "@/lib/metrics/attention";
 import { windowOf } from "@/lib/metrics/period";
+import { salesByDay } from "@/lib/metrics/sales";
+import { formatInr } from "@/lib/format";
 import { adCoverage } from "@/lib/metrics/marketing";
 import { shipmentCoverage } from "@/lib/metrics/operations";
 import { paymentCoverage } from "@/lib/metrics/payments";
@@ -64,6 +69,16 @@ export default async function OverviewPage(props: PageProps<"/">) {
   const showsOperations = groups.some((group) => group.kpis.some((kpi) => OPERATIONS_KEYS.has(kpi.key)));
   const operations: ShipmentData | null = showsOperations && coverage.prozo ? await loadShipments(ctx) : null;
   const carried = filtersToSearchParams(filters);
+  // The revenue picture: net revenue by day against the period before, drawn only where imported orders cover the days.
+  let trend: { points: ReturnType<typeof coveredPoints>; compare: ReturnType<typeof coveredCompare> } | null = null;
+  if (sales && sales.coverage) {
+    const [daily, previousDaily] = await Promise.all([
+      salesByDay(user.businessId, ctx.current, scope.range, ctx.timeZone),
+      salesByDay(user.businessId, ctx.previous, scope.compare, ctx.timeZone),
+    ]);
+    const points = coveredPoints(daily, sales.coverage, (day) => day.netRevenue);
+    trend = { points, compare: coveredCompare(previousDaily, points, sales.coverage, (day) => day.netRevenue) };
+  }
 
   // How current each source is, for the roles that can open the screen behind it.
   const today = todayInTimezone(ctx.timeZone);
@@ -116,7 +131,8 @@ export default async function OverviewPage(props: PageProps<"/">) {
             );
           }
           return (
-          <section key={group.title} aria-labelledby={`kpi-${group.title}`}>
+          <Fragment key={group.title}>
+          <section aria-labelledby={`kpi-${group.title}`}>
             <h2 id={`kpi-${group.title}`} className="mb-3 text-base font-semibold">
               {group.title}
             </h2>
@@ -140,6 +156,13 @@ export default async function OverviewPage(props: PageProps<"/">) {
               })}
             </div>
           </section>
+          {group.kpis.some((kpi) => SALES_KEYS.has(kpi.key)) && trend && (
+            <section aria-labelledby="trend-title" className="rounded-xl border border-line bg-surface p-4">
+              <h2 id="trend-title" className="mb-3 text-base font-semibold">Net revenue by day <span className="text-sm font-normal text-ink-2">· dashed line is the period before</span></h2>
+              <LineChart label="Net revenue by day" points={trend.points} compare={trend.compare} format={(value) => formatInr(value)} />
+            </section>
+          )}
+          </Fragment>
           );
         })}
       </div>
