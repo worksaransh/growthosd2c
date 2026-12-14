@@ -91,3 +91,19 @@ describe("module tab strips", () => {
     expect(siblingTabs(NAV, "/nowhere")).toBeNull();
   });
 });
+
+describe("the call desk", () => {
+  it("shows the three calling screens as one sidebar entry, and as tabs on each", async () => {
+    const { collapseCallDesk, siblingTabs, CALL_DESK_PATHS } = await import("./nav");
+    const act = collapseCallDesk(sectionedNav(NAV)).find((s) => s.label === "Act")!;
+    expect(act.items.map((i) => i.title)).toEqual(["Call desk", "Alerts"]);
+    expect(act.items[0]).toMatchObject({ path: "/sales/cod-confirm" });
+    for (const path of CALL_DESK_PATHS) expect(siblingTabs(NAV, path)?.items.map((i) => i.path)).toEqual([...CALL_DESK_PATHS]);
+  });
+  it("leaves a lone calling screen as it was", async () => {
+    const { collapseCallDesk } = await import("./nav");
+    const only = NAV.filter((i) => i.title !== "Sales calls" && i.title !== "Calling results");
+    const act = collapseCallDesk(sectionedNav(only)).find((s) => s.label === "Act")!;
+    expect(act.items.map((i) => i.title)).toEqual(["Confirm COD orders", "Alerts"]);
+  });
+});

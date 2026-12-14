@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { PermissionKey } from "@/lib/access/permissions";
 import { hrefWithFilters } from "@/lib/filter-links";
-import { childBlocks, findGroupForPath, isGroup, sectionedNav, visibleNav, type AppModule, type NavGroup, type NavLeaf } from "@/lib/nav";
+import { CALL_DESK_PATHS, childBlocks, collapseCallDesk, findGroupForPath, isGroup, sectionedNav, visibleNav, type AppModule, type NavGroup, type NavLeaf } from "@/lib/nav";
 import { BrandSwitcher } from "@/features/brands/BrandSwitcher";
 import type { BrandRef } from "@/lib/access/brand";
 
@@ -157,7 +157,7 @@ export function SidebarContent({ brand, permissions, counts = {}, onNavigate }: 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const nav = useMemo(() => visibleNav(new Set(permissions)), [permissions]);
   // Keep the chosen date range and comparison as you move between screens.
-  const sections = useMemo(() => sectionedNav(nav), [nav]);
+  const sections = useMemo(() => collapseCallDesk(sectionedNav(nav)), [nav]);
   const linkFor: LinkFor = (path) => hrefWithFilters(path, searchParams);
 
   return (
@@ -189,7 +189,7 @@ export function SidebarContent({ brand, permissions, counts = {}, onNavigate }: 
                   <LeafLink
                     key={item.path}
                     item={item}
-                    active={pathname === item.path}
+                    active={item.title === "Call desk" ? (CALL_DESK_PATHS as readonly string[]).includes(pathname) : pathname === item.path}
                     linkFor={linkFor}
                     count={counts[item.path]}
                     onNavigate={onNavigate}

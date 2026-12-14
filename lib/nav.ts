@@ -752,8 +752,33 @@ export function childBlocks(group: NavGroup): NavBlock[] {
   return blocks;
 }
 
+/** The three calling screens, which are one job (phone people and log what they said) and so one menu entry with tabs. Their addresses stay as they were. */
+export const CALL_DESK_PATHS = ["/sales/cod-confirm", "/sales/calls", "/sales/team"] as const;
+
+function callDeskLeaves(nav: readonly NavItem[]): NavLeaf[] {
+  return CALL_DESK_PATHS.flatMap((path) => nav.filter((item): item is NavLeaf => !isGroup(item) && item.path === path));
+}
+
+/** In the sidebar sections, the calling screens a person may open become one "Call desk" entry that opens the first of them. */
+export function collapseCallDesk(sections: NavSection[]): NavSection[] {
+  return sections.map((section) => {
+    const desk = callDeskLeaves(section.items);
+    if (desk.length < 2) return section;
+    const entry: NavLeaf = { ...desk[0], title: "Call desk", description: "Phone orders to confirm, people who left a cart, and how each caller is doing." };
+    const drop = new Set(desk.map((leaf) => leaf.path));
+    const items: NavItem[] = [];
+    for (const item of section.items) {
+      if (!isGroup(item) && item.path === desk[0].path) items.push(entry);
+      else if (isGroup(item) || !drop.has(item.path)) items.push(item);
+    }
+    return { ...section, items };
+  });
+}
+
 /** When the page belongs to a labelled cluster of two or more screens, that cluster for a tab strip; otherwise null. */
 export function siblingTabs(nav: NavItem[], pathname: string): { label: string; items: AppModule[] } | null {
+  const desk = callDeskLeaves(nav);
+  if (desk.length >= 2 && desk.some((leaf) => leaf.path === pathname)) return { label: "Call desk", items: desk };
   for (const item of nav) {
     if (!isGroup(item)) continue;
     for (const block of childBlocks(item)) {
