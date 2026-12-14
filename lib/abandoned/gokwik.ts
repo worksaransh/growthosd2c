@@ -1,8 +1,9 @@
 // GoKwik's abandoned-cart report: checkouts a buyer started and did not finish. Kept per brand with the step they left at, what they were buying, the value and the
-// campaign link they came through. The buyer's name, phone, email, address and the cart link are read past and never stored. Safe to read again: a cart is
+// campaign link they came through. The buyer's name, address and the cart link are read past and never stored; the phone and email are kept only as a salted one-way fingerprint (buyer-key.ts) so a cart can be matched to orders. Safe to read again: a cart is
 // matched by GoKwik's id, so the same report changes nothing and a later read refreshes what changed.
 import { parse } from "csv-parse/sync";
 import { channelOf } from "@/lib/attribution/channel";
+import { emailKey, phoneKey } from "./buyer-key";
 import { parseGokwikTime } from "@/lib/payments/gokwik";
 import type { PrismaClient } from "@/generated/prisma/client";
 
@@ -23,6 +24,8 @@ export type AbandonedCartRow = {
   discountCode: string | null;
   riskFlag: string | null;
   customerType: string | null;
+  phoneKey: string | null;
+  emailKey: string | null;
 };
 
 const text = (v: string | undefined, max = 200): string | null => {
@@ -64,6 +67,8 @@ export function parseAbandonedCarts(csvText: string): { rows: AbandonedCartRow[]
       discountCode: text(r["Discount Code"], 60),
       riskFlag: text(r["Risk Flag"], 40),
       customerType: text(r["Customer Type - Gokwik"], 20),
+      phoneKey: phoneKey(r["Phone Number"]),
+      emailKey: emailKey(r["Email ID"]),
     });
   }
   return { rows, skipped };
@@ -87,6 +92,8 @@ export async function saveAbandonedCarts(db: PrismaClient, businessId: string, r
     discountCode: r.discountCode,
     riskFlag: r.riskFlag,
     customerType: r.customerType,
+    phoneKey: r.phoneKey,
+    emailKey: r.emailKey,
   });
   for (let i = 0; i < rows.length; i += 300) {
     await db.$transaction(rows.slice(i, i + 300).map((r) => db.abandonedCart.upsert({ where: { businessId_gokwikId: { businessId, gokwikId: r.id } }, create: { businessId, gokwikId: r.id, ...data(r) }, update: data(r) })));

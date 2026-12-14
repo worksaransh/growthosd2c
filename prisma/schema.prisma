@@ -1319,10 +1319,16 @@ model AbandonedCart {
   discountCode   String?   @map("discount_code")
   riskFlag       String?   @map("risk_flag")
   customerType   String?   @map("customer_type")
+  /// A salted one-way fingerprint of the buyer's phone and of their email (lib/abandoned/buyer-key.ts), never the number or address itself. It lets a cart be matched to the orders and
+  /// other carts of the same buyer without the report's contact details being kept.
+  phoneKey       String?   @map("phone_key")
+  emailKey       String?   @map("email_key")
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, gokwikId])
+  @@index([businessId, phoneKey])
+  @@index([businessId, emailKey])
   @@index([businessId, createdAt])
   @@map("abandoned_carts")
 }

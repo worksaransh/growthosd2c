@@ -342,6 +342,13 @@ export const NAV: NavItem[] = [
         unlocks: ["On-time share and typical delivery time", "Couriers and zones compared", "Late parcels still on the way"],
       },
       {
+        path: "/operations/duplicate-orders",
+        title: "Duplicate orders",
+        description: "Orders the same buyer placed twice with the same amount, a short time apart, and whether the extra can still be cancelled.",
+        requires: ["shopify"],
+        unlocks: ["Likely and possible duplicates", "Extra order value", "Extras not yet shipped"],
+      },
+      {
         path: "/operations/delivery",
         title: "Delivery",
         description: "Delivery performance by courier and region.",
