@@ -37,7 +37,7 @@ export default async function ReturnsLossesPage(props: PageProps<"/operations/re
           Orders Shopify shows as refunded ({formatInteger(l.refundedOrders)} orders, {formatInr(l.refundedValue)}, {rate(l.refundedOrders, l.orders)} of orders). A buyer sending a delivered parcel back through the courier&apos;s reverse pickup is not in any file loaded yet: it needs Proship&apos;s reverse-shipment report or API (see docs/api-integration.md).
         </Notice>
         <section aria-labelledby="lost-title">
-          <h2 id="lost-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Lost parcels (raise a claim with the courier)</h2>
+          <h2 id="lost-title" className="mb-3 text-base font-semibold">Lost parcels (raise a claim with the courier)</h2>
           <DataTable
             caption="Parcels marked lost"
             rows={lost}
@@ -54,7 +54,7 @@ export default async function ReturnsLossesPage(props: PageProps<"/operations/re
           />
         </section>
         <section aria-labelledby="draft-title">
-          <h2 id="draft-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Draft orders</h2>
+          <h2 id="draft-title" className="mb-3 text-base font-semibold">Draft orders</h2>
           {!anyDrafts ? (
             <Notice tone="warning" title="Draft orders are not loaded yet">
               Add the read_draft_orders permission to each store&apos;s Shopify app, then run a sync from Connections. Nothing is estimated in the meantime.

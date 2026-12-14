@@ -97,7 +97,7 @@ export default async function RevenuePage(props: PageProps<"/revenue">) {
         {hasOrders && (
           <>
             <section aria-labelledby="walk-title">
-              <h2 id="walk-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="walk-title" className="mb-3 text-base font-semibold">
                 From gross to net
               </h2>
               <DataTable
@@ -118,7 +118,7 @@ export default async function RevenuePage(props: PageProps<"/revenue">) {
             </section>
 
             <section aria-labelledby="trend-title">
-              <h2 id="trend-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="trend-title" className="mb-3 text-base font-semibold">
                 Net revenue by day
               </h2>
               <div className="rounded-lg border border-line bg-surface p-4">

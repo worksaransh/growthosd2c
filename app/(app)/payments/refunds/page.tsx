@@ -47,7 +47,7 @@ export default async function PaymentRefundsPage(props: PageProps<"/payments/ref
             {has && (
               <>
                 <section aria-labelledby="trend-title">
-                  <h2 id="trend-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="trend-title" className="mb-3 text-base font-semibold">
                     Refunded by day
                   </h2>
                   <div className="rounded-lg border border-line bg-surface p-4">
@@ -56,7 +56,7 @@ export default async function PaymentRefundsPage(props: PageProps<"/payments/ref
                 </section>
 
                 <section aria-labelledby="recent-title">
-                  <h2 id="recent-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="recent-title" className="mb-3 text-base font-semibold">
                     Latest {Math.min(RECENT, refunds.current.count)} of {formatInteger(refunds.current.count)} refunds
                   </h2>
                   <DataTable

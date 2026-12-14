@@ -47,7 +47,7 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
         </section>
 
         <section aria-labelledby="camp-title">
-          <h2 id="camp-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Meta campaigns, biggest spend first</h2>
+          <h2 id="camp-title" className="mb-3 text-base font-semibold">Meta campaigns, biggest spend first</h2>
           <DataTable
             caption="Meta campaigns with their spend and the orders tagged with their name"
             rows={r.rows}

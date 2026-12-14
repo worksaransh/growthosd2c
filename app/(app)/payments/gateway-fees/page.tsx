@@ -61,7 +61,7 @@ export default async function GatewayFeesPage(props: PageProps<"/payments/gatewa
                 </section>
 
                 <section aria-labelledby="mode-title">
-                  <h2 id="mode-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="mode-title" className="mb-3 text-base font-semibold">
                     By payment mode
                   </h2>
                   <DataTable
@@ -83,7 +83,7 @@ export default async function GatewayFeesPage(props: PageProps<"/payments/gatewa
 
             {s && s.count > 0 && (
               <section aria-labelledby="payouts-title">
-                <h2 id="payouts-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                <h2 id="payouts-title" className="mb-3 text-base font-semibold">
                   Fees on the payouts you received in this period
                 </h2>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">

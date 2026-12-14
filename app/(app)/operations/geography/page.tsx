@@ -31,7 +31,7 @@ export default async function GeographyPage(props: PageProps<"/operations/geogra
       {header}
       <div className="flex flex-col gap-8">
         <section aria-labelledby="state-title">
-          <h2 id="state-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By state</h2>
+          <h2 id="state-title" className="mb-3 text-base font-semibold">By state</h2>
           <DataTable
             caption="Orders, parcels, failed deliveries and returns by state"
             rows={states}
@@ -48,7 +48,7 @@ export default async function GeographyPage(props: PageProps<"/operations/geogra
           />
         </section>
         <section aria-labelledby="pin-title">
-          <h2 id="pin-title" className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Pincodes returning the most parcels (5+ parcels)</h2>
+          <h2 id="pin-title" className="mb-1 text-base font-semibold">Pincodes returning the most parcels (5+ parcels)</h2>
           <p className="mb-3 text-xs text-muted">Candidates for prepaid-only or a call before dispatch. A pincode with few parcels can look worse than it is: read the parcel count too.</p>
           <DataTable
             caption="Pincodes with the most returned parcels"

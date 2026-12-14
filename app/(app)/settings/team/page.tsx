@@ -25,7 +25,7 @@ export default async function TeamSetupPage() {
       <TeamSetup roles={roles} canGiveOwner={isOwner(user.roles)} origin={origin} />
 
       <section aria-labelledby="already-set-up" className="mt-8">
-        <h2 id="already-set-up" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+        <h2 id="already-set-up" className="mb-3 text-base font-semibold">
           Already set up ({users.length})
         </h2>
         <ul className="divide-y divide-line rounded-lg border border-line bg-surface">

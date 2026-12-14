@@ -40,7 +40,7 @@ export default async function DeliveryPage(props: PageProps<"/operations/deliver
             {hasShipments && (
               <>
                 <section aria-labelledby="courier-title">
-                  <h2 id="courier-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="courier-title" className="mb-3 text-base font-semibold">
                     Courier performance
                   </h2>
                   <DataTable
@@ -59,7 +59,7 @@ export default async function DeliveryPage(props: PageProps<"/operations/deliver
                 </section>
 
                 <section aria-labelledby="state-title">
-                  <h2 id="state-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="state-title" className="mb-3 text-base font-semibold">
                     Biggest states
                   </h2>
                   <DataTable
@@ -80,7 +80,7 @@ export default async function DeliveryPage(props: PageProps<"/operations/deliver
 
             {hasShipments && hasCod && (
               <section aria-labelledby="cod-title">
-                <h2 id="cod-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                <h2 id="cod-title" className="mb-3 text-base font-semibold">
                   Cash on delivery
                 </h2>
                 <KpiGrid compareLabel={comparedWith(filters.compare.preset, scope.compare)} items={[data.tiles.cod_collected, data.tiles.cod_remitted, data.tiles.cod_pending]} />

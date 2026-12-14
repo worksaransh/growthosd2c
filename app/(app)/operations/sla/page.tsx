@@ -48,7 +48,7 @@ export default async function SlaPage(props: PageProps<"/operations/sla">) {
           { id: "zone", title: "By zone", rows: zones, label: "Zone" },
         ].map((s) => (
           <section key={s.id} aria-labelledby={`${s.id}-title`}>
-            <h2 id={`${s.id}-title`} className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">{s.title}</h2>
+            <h2 id={`${s.id}-title`} className="mb-3 text-base font-semibold">{s.title}</h2>
             <DataTable
               caption={`Delivery promise ${s.title.toLowerCase()}`}
               rows={s.rows}
@@ -66,7 +66,7 @@ export default async function SlaPage(props: PageProps<"/operations/sla">) {
         ))}
 
         <section aria-labelledby="stuck-title">
-          <h2 id="stuck-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Late and still on the way (oldest first)</h2>
+          <h2 id="stuck-title" className="mb-3 text-base font-semibold">Late and still on the way (oldest first)</h2>
           <DataTable
             caption="Parcels past their promised days that have not been delivered"
             rows={stuck}

@@ -65,7 +65,7 @@ export default async function AccessOverviewPage() {
       <TwoStepPolicy required={twoStepRequired} withTwoStep={accounts.withTwoStep} active={accounts.active} canChange={isOwner(user.roles)} />
 
       <section aria-labelledby="recent-activity" className="mt-8">
-        <h2 id="recent-activity" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+        <h2 id="recent-activity" className="mb-3 text-base font-semibold">
           Recent activity
         </h2>
         {activity.length === 0 ? (

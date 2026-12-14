@@ -72,7 +72,7 @@ export default async function TransactionsPage(props: PageProps<"/payments/trans
                 </div>
 
                 <section aria-labelledby="recent-title">
-                  <h2 id="recent-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="recent-title" className="mb-3 text-base font-semibold">
                     Latest {Math.min(RECENT, c.attempts)} of {formatInteger(c.attempts)} attempts
                   </h2>
                   <DataTable

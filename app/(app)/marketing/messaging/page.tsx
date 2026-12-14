@@ -35,7 +35,7 @@ export default async function MessagingPage(props: PageProps<"/marketing/messagi
           <KpiCard label="Share of attributed orders" unit="percent" polarity="neutral" status="calculated" value={q.attributed ? total / q.attributed : null} reason="No attributed orders" noComparison />
         </section>
         <section aria-labelledby="ch-title">
-          <h2 id="ch-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By messaging channel (last visit)</h2>
+          <h2 id="ch-title" className="mb-3 text-base font-semibold">By messaging channel (last visit)</h2>
           <DataTable
             caption="Orders by messaging channel"
             rows={m.rows}
@@ -56,7 +56,7 @@ export default async function MessagingPage(props: PageProps<"/marketing/messagi
           <p className="mt-2 text-xs text-muted">&ldquo;First visit here&rdquo; counts orders where this channel started the buyer&apos;s journey; &ldquo;closed elsewhere&rdquo; are those another channel finished. Message cost isn&apos;t loaded, so there is no ROAS for messaging yet.</p>
         </section>
         <section aria-labelledby="cp-title">
-          <h2 id="cp-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Message flows and campaigns</h2>
+          <h2 id="cp-title" className="mb-3 text-base font-semibold">Message flows and campaigns</h2>
           <DataTable
             caption="Campaigns behind messaging orders"
             rows={campaigns}
@@ -71,7 +71,7 @@ export default async function MessagingPage(props: PageProps<"/marketing/messagi
           />
         </section>
         <section aria-labelledby="rc-title">
-          <h2 id="rc-title" className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Cart recovery: carts abandoned against orders finished</h2>
+          <h2 id="rc-title" className="mb-1 text-base font-semibold">Cart recovery: carts abandoned against orders finished</h2>
           <p className="mb-3 text-xs text-muted">From GoKwik&apos;s abandoned-cart report and Shopify&apos;s last visit, by channel.</p>
           <DataTable
             caption="Carts and orders by channel"

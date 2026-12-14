@@ -69,7 +69,7 @@ export default async function ChannelPerformancePage(props: PageProps<"/marketin
         {hasSpend && (
           <>
             <section aria-labelledby="channels-title">
-              <h2 id="channels-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="channels-title" className="mb-3 text-base font-semibold">
                 By channel
               </h2>
               <DataTable
@@ -113,7 +113,7 @@ export default async function ChannelPerformancePage(props: PageProps<"/marketin
             </section>
 
             <section aria-labelledby="trend-title">
-              <h2 id="trend-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="trend-title" className="mb-3 text-base font-semibold">
                 Ad spend by day, both channels
               </h2>
               <div className="rounded-lg border border-line bg-surface p-4">

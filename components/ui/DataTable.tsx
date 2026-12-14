@@ -23,13 +23,13 @@ type Props<Row> = {
 /** A plain table. It scrolls sideways inside its own box rather than pushing the page wider. */
 export function DataTable<Row>({ caption, columns, rows, rowKey, footer, empty = "Nothing to show for this period." }: Props<Row>) {
   return (
-    <div role="region" aria-label={caption} tabIndex={0} className="relative overflow-x-auto rounded-lg border border-line bg-surface">
+    <div role="region" aria-label={caption} tabIndex={0} className={`relative overflow-x-auto rounded-lg border border-line bg-surface ${rows.length > 12 ? "max-h-[34rem] overflow-y-auto" : ""}`}>
       <table className="w-full min-w-max border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-line text-xs text-muted">
+          <tr className="border-b border-line text-xs text-ink-2">
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={`px-3 py-2.5 font-medium ${column.align === "right" ? "text-right" : ""} ${column.hideOnNarrow ? "hidden sm:table-cell" : ""}`}>
+              <th key={column.key} scope="col" className={`sticky top-0 z-10 bg-wash px-3 py-2.5 font-medium ${column.align === "right" ? "text-right" : ""} ${column.hideOnNarrow ? "hidden sm:table-cell" : ""}`}>
                 {column.header}
               </th>
             ))}
@@ -44,9 +44,9 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, footer, empty =
             </tr>
           ) : (
             rows.map((row) => (
-              <tr key={rowKey(row)} className="border-b border-line last:border-b-0">
+              <tr key={rowKey(row)} className="border-b border-line last:border-b-0 hover:bg-wash">
                 {columns.map((column) => (
-                  <td key={column.key} className={`px-3 py-2 ${column.align === "right" ? "text-right tabular-nums" : ""} ${column.hideOnNarrow ? "hidden sm:table-cell" : ""}`}>
+                  <td key={column.key} className={`px-3 py-2.5 ${column.align === "right" ? "text-right tabular-nums" : ""} ${column.hideOnNarrow ? "hidden sm:table-cell" : ""}`}>
                     {column.render(row)}
                   </td>
                 ))}

@@ -37,7 +37,7 @@ export default async function CouponsPage(props: PageProps<"/marketing/coupons">
           <KpiCard label="Average order, no code" unit="inr" polarity="neutral" status="actual" value={s.aovWithout} reason="No uncoded orders" noComparison />
         </section>
         <section aria-labelledby="code-title">
-          <h2 id="code-title" className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Codes by orders</h2>
+          <h2 id="code-title" className="mb-1 text-base font-semibold">Codes by orders</h2>
           <p className="mb-3 text-xs text-muted">An order with two codes counts under both, and its discount is split evenly between them. Automatic discounts (no code) are not listed.</p>
           <DataTable
             caption="Discount codes with their orders, revenue and discount given"

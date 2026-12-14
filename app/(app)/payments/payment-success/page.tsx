@@ -54,7 +54,7 @@ export default async function PaymentSuccessPage(props: PageProps<"/payments/pay
               <>
                 {points.length > 1 && (
                   <section aria-labelledby="trend-title">
-                    <h2 id="trend-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                    <h2 id="trend-title" className="mb-3 text-base font-semibold">
                       Payment success rate by day
                     </h2>
                     <div className="rounded-lg border border-line bg-surface p-4">
@@ -64,7 +64,7 @@ export default async function PaymentSuccessPage(props: PageProps<"/payments/pay
                 )}
 
                 <section aria-labelledby="mode-title">
-                  <h2 id="mode-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="mode-title" className="mb-3 text-base font-semibold">
                     By payment mode
                   </h2>
                   <DataTable
@@ -83,7 +83,7 @@ export default async function PaymentSuccessPage(props: PageProps<"/payments/pay
 
                 <div className="grid gap-6 md:grid-cols-2">
                   <section aria-labelledby="bank-title">
-                    <h2 id="bank-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                    <h2 id="bank-title" className="mb-3 text-base font-semibold">
                       By bank (the ten with the most attempts)
                     </h2>
                     <DataTable

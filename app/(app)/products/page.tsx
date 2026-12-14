@@ -67,7 +67,7 @@ export default async function ProductsPage(props: PageProps<"/products">) {
             </div>
 
             <section aria-labelledby="all-title">
-              <h2 id="all-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="all-title" className="mb-3 text-base font-semibold">
                 All products sold ({formatInteger(products.length)})
               </h2>
               <DataTable

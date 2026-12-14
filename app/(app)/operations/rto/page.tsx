@@ -55,7 +55,7 @@ export default async function RtoPage(props: PageProps<"/operations/rto">) {
                 )}
 
                 <section aria-labelledby="courier-title">
-                  <h2 id="courier-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="courier-title" className="mb-3 text-base font-semibold">
                     By courier
                   </h2>
                   <DataTable
@@ -73,7 +73,7 @@ export default async function RtoPage(props: PageProps<"/operations/rto">) {
                 </section>
 
                 <section aria-labelledby="state-title">
-                  <h2 id="state-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="state-title" className="mb-3 text-base font-semibold">
                     By state
                   </h2>
                   <DataTable

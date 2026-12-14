@@ -58,7 +58,7 @@ export default async function ShippingPage(props: PageProps<"/operations/shippin
             {hasShipments && (
               <>
                 <section aria-labelledby="by-day-title">
-                  <h2 id="by-day-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="by-day-title" className="mb-3 text-base font-semibold">
                     Parcels picked up by day
                   </h2>
                   <div className="rounded-lg border border-line bg-surface p-4">
@@ -97,7 +97,7 @@ export default async function ShippingPage(props: PageProps<"/operations/shippin
                 </div>
 
                 <section aria-labelledby="courier-title">
-                  <h2 id="courier-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="courier-title" className="mb-3 text-base font-semibold">
                     By courier
                   </h2>
                   <DataTable
@@ -116,7 +116,7 @@ export default async function ShippingPage(props: PageProps<"/operations/shippin
                 </section>
 
                 <section aria-labelledby="state-title">
-                  <h2 id="state-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="state-title" className="mb-3 text-base font-semibold">
                     Biggest states
                   </h2>
                   <DataTable

@@ -68,7 +68,7 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
         {covered !== "none" && (
           <>
             <section aria-labelledby="orders-trend">
-              <h2 id="orders-trend" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="orders-trend" className="mb-3 text-base font-semibold">
                 Orders by day
               </h2>
               <div className="rounded-lg border border-line bg-surface p-4">
@@ -96,7 +96,7 @@ export default async function OrdersPage(props: PageProps<"/orders">) {
             </div>
 
             <section aria-labelledby="recent-title">
-              <h2 id="recent-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="recent-title" className="mb-3 text-base font-semibold">
                 Latest {formatInteger(Math.min(RECENT, sales.current.orders))} of {formatInteger(sales.current.orders)} orders
               </h2>
               <DataTable

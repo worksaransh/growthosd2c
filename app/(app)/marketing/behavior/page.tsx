@@ -73,7 +73,7 @@ export default async function BehaviorPage(props: PageProps<"/marketing/behavior
         )}
 
         <section aria-labelledby="days-title">
-          <h2 id="days-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Sessions by day</h2>
+          <h2 id="days-title" className="mb-3 text-base font-semibold">Sessions by day</h2>
           <DataTable
             caption="Clarity sessions by day"
             rows={days}
@@ -88,7 +88,7 @@ export default async function BehaviorPage(props: PageProps<"/marketing/behavior
         </section>
 
         <section aria-labelledby="pages-title">
-          <h2 id="pages-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Pages with the most friction</h2>
+          <h2 id="pages-title" className="mb-3 text-base font-semibold">Pages with the most friction</h2>
           {columns.length === 0 ? (
             <Notice tone="info" title="No behavior counts read yet">Clarity&apos;s behavior metrics (dead clicks, rage clicks and so on) were not found in what it returned for this period.</Notice>
           ) : (

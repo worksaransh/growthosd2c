@@ -47,7 +47,7 @@ export default async function CodCashPage(props: PageProps<"/payments/cod-cash">
         <p className="-mt-4 text-xs text-muted">COD parcels that came back (RTO) collected nothing: {formatInteger(c.rtoParcels)} in this period.</p>
 
         <section aria-labelledby="age-title">
-          <h2 id="age-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Waiting cash by days since delivery</h2>
+          <h2 id="age-title" className="mb-3 text-base font-semibold">Waiting cash by days since delivery</h2>
           <DataTable
             caption="Delivered COD cash with no remittance date, by age"
             rows={ageing}
@@ -62,7 +62,7 @@ export default async function CodCashPage(props: PageProps<"/payments/cod-cash">
         </section>
 
         <section aria-labelledby="courier-title">
-          <h2 id="courier-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By courier</h2>
+          <h2 id="courier-title" className="mb-3 text-base font-semibold">By courier</h2>
           <DataTable
             caption="Waiting COD cash by courier"
             rows={couriers}
@@ -79,7 +79,7 @@ export default async function CodCashPage(props: PageProps<"/payments/cod-cash">
         </section>
 
         <section aria-labelledby="oldest-title">
-          <h2 id="oldest-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Oldest unpaid parcels (take these to the courier)</h2>
+          <h2 id="oldest-title" className="mb-3 text-base font-semibold">Oldest unpaid parcels (take these to the courier)</h2>
           <DataTable
             caption="Oldest delivered COD parcels with no remittance date"
             rows={oldest}

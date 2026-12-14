@@ -173,12 +173,12 @@ export default async function AbandonedCartsPage(props: PageProps<"/marketing/ab
         </section>
 
         <section aria-labelledby="stage-title">
-          <h2 id="stage-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Where buyers left</h2>
+          <h2 id="stage-title" className="mb-3 text-base font-semibold">Where buyers left</h2>
           {slices("Abandoned carts by the checkout step they left at", "Step", stages, summary.carts)}
         </section>
 
         <section aria-labelledby="completion-title">
-          <h2 id="completion-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Checkouts that finished, by channel</h2>
+          <h2 id="completion-title" className="mb-3 text-base font-semibold">Checkouts that finished, by channel</h2>
           <DataTable
             caption="Orders placed and carts abandoned by the channel the buyer came through, and the share that finished"
             rows={completion}
@@ -194,12 +194,12 @@ export default async function AbandonedCartsPage(props: PageProps<"/marketing/ab
         </section>
 
         <section aria-labelledby="channel-title">
-          <h2 id="channel-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Abandoned carts by channel</h2>
+          <h2 id="channel-title" className="mb-3 text-base font-semibold">Abandoned carts by channel</h2>
           {slices("Abandoned carts by channel", "Channel", channels, summary.carts)}
         </section>
 
         <section aria-labelledby="product-title">
-          <h2 id="product-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Products left behind most</h2>
+          <h2 id="product-title" className="mb-3 text-base font-semibold">Products left behind most</h2>
           {slices("Abandoned carts by product", "Product", products, summary.carts)}
         </section>
       </div>

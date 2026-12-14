@@ -78,11 +78,11 @@ export default async function NdrPage(props: PageProps<"/operations/ndr">) {
             {byCourier.length > 0 && (
               <div className="grid gap-6 lg:grid-cols-2">
                 <section aria-labelledby="cut-courier-title">
-                  <h2 id="cut-courier-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By courier</h2>
+                  <h2 id="cut-courier-title" className="mb-3 text-base font-semibold">By courier</h2>
                   {cutTable("Failed deliveries by courier company", "Courier", byCourier)}
                 </section>
                 <section aria-labelledby="cut-pay-title">
-                  <h2 id="cut-pay-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Cash on delivery or prepaid</h2>
+                  <h2 id="cut-pay-title" className="mb-3 text-base font-semibold">Cash on delivery or prepaid</h2>
                   {cutTable("Failed deliveries by payment type", "Payment", byPayment)}
                 </section>
               </div>
@@ -90,14 +90,14 @@ export default async function NdrPage(props: PageProps<"/operations/ndr">) {
 
             {byState.length > 0 && (
               <section aria-labelledby="cut-state-title">
-                <h2 id="cut-state-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Where it fails most (states with 5+ parcels)</h2>
+                <h2 id="cut-state-title" className="mb-3 text-base font-semibold">Where it fails most (states with 5+ parcels)</h2>
                 {cutTable("Failed deliveries by state", "State", byState)}
               </section>
             )}
 
             {queue.length > 0 && (
               <section aria-labelledby="queue-title">
-                <h2 id="queue-title" className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Chase today: failed and still open</h2>
+                <h2 id="queue-title" className="mb-1 text-base font-semibold">Chase today: failed and still open</h2>
                 <p className="mb-3 text-xs text-muted">Parcels with a failed attempt that are still moving, most attempts first. Call the buyer or ask the courier to re-attempt before they go back.</p>
                 <DataTable
                   caption="Open parcels with failed delivery attempts"
@@ -128,7 +128,7 @@ export default async function NdrPage(props: PageProps<"/operations/ndr">) {
                 )}
 
                 <section aria-labelledby="reasons-title">
-                  <h2 id="reasons-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+                  <h2 id="reasons-title" className="mb-3 text-base font-semibold">
                     How each reason ended
                   </h2>
                   <DataTable

@@ -69,7 +69,7 @@ export default async function AttributionPage(props: PageProps<"/marketing/attri
         </Notice>
 
         <section aria-labelledby="claims-title">
-          <h2 id="claims-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+          <h2 id="claims-title" className="mb-3 text-base font-semibold">
             Claimed revenue next to actual revenue
           </h2>
           <DataTable

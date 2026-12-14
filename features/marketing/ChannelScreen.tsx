@@ -83,7 +83,7 @@ export async function ChannelScreen({ ctx, channel, path }: Props) {
         {hasFigures && (
           <>
             <section aria-labelledby="spend-title">
-              <h2 id="spend-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="spend-title" className="mb-3 text-base font-semibold">
                 Ad spend by day
               </h2>
               <div className="rounded-lg border border-line bg-surface p-4">
@@ -92,7 +92,7 @@ export async function ChannelScreen({ ctx, channel, path }: Props) {
             </section>
 
             <section aria-labelledby="campaigns-title">
-              <h2 id="campaigns-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="campaigns-title" className="mb-3 text-base font-semibold">
                 Campaigns ({formatInteger(campaigns.length)})
               </h2>
               <DataTable

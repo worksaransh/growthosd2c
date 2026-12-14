@@ -119,7 +119,7 @@ export default async function CustomersPage(props: PageProps<"/customers">) {
             </div>
 
             <section aria-labelledby="top-title">
-              <h2 id="top-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+              <h2 id="top-title" className="mb-3 text-base font-semibold">
                 Biggest customers in the period
               </h2>
               <DataTable

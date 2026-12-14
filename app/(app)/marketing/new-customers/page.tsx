@@ -38,7 +38,7 @@ export default async function NewCustomersPage(props: PageProps<"/marketing/new-
           <KpiCard label="Blended ROAS (all revenue)" unit="ratio" polarity="higher_is_better" status="calculated" value={div(t.revenue, spend)} reason="Needs ad spend" noComparison />
         </section>
         <section aria-labelledby="ch-title">
-          <h2 id="ch-title" className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">New customers by the channel of their last visit</h2>
+          <h2 id="ch-title" className="mb-1 text-base font-semibold">New customers by the channel of their last visit</h2>
           <p className="mb-3 text-xs text-muted">Last-visit channel is Shopify&apos;s record. &ldquo;Not attributed&rdquo; are orders it has no visit for (often GoKwik checkouts): they are shown, never dropped.</p>
           <DataTable
             caption="Orders and new customers by channel"
@@ -55,7 +55,7 @@ export default async function NewCustomersPage(props: PageProps<"/marketing/new-
           />
         </section>
         <section aria-labelledby="plat-title">
-          <h2 id="plat-title" className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Each ad platform against the customers its last visits won</h2>
+          <h2 id="plat-title" className="mb-1 text-base font-semibold">Each ad platform against the customers its last visits won</h2>
           <p className="mb-3 text-xs text-muted">A platform&apos;s own spend ÷ new customers whose last visit was that platform. It overstates the cost where a buyer was shown ads on both, or first met the brand somewhere else.</p>
           <DataTable
             caption="Platform spend against new customers won"

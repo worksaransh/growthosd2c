@@ -70,15 +70,15 @@ export default async function FulfilmentPage(props: PageProps<"/operations/fulfi
               </Notice>
             )}
             <section aria-labelledby="wh-title">
-              <h2 id="wh-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By warehouse</h2>
+              <h2 id="wh-title" className="mb-3 text-base font-semibold">By warehouse</h2>
               {table("Shipments by warehouse", "Warehouse", warehouses)}
             </section>
             <section aria-labelledby="co-title">
-              <h2 id="co-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By courier company</h2>
+              <h2 id="co-title" className="mb-3 text-base font-semibold">By courier company</h2>
               {table("Shipments by courier company", "Courier", companies)}
             </section>
             <section aria-labelledby="mode-title">
-              <h2 id="mode-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Air or surface</h2>
+              <h2 id="mode-title" className="mb-3 text-base font-semibold">Air or surface</h2>
               {table("Shipments by air or surface", "Mode", modes)}
             </section>
           </>

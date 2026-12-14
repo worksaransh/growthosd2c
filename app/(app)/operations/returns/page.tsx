@@ -55,7 +55,7 @@ export default async function ReturnsPage(props: PageProps<"/operations/returns"
         {shipments.coverage && <PeriodNotice range={scope.range} coverage={shipments.coverage} what="shipments" />}
 
         <section aria-labelledby="refunds-title">
-          <h2 id="refunds-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+          <h2 id="refunds-title" className="mb-3 text-base font-semibold">
             Refunds on Shopify orders
           </h2>
           <KpiGrid compareLabel={comparedWith(filters.compare.preset, scope.compare)} items={refundItems} />
@@ -66,7 +66,7 @@ export default async function ReturnsPage(props: PageProps<"/operations/returns"
         </section>
 
         <section aria-labelledby="rto-title">
-          <h2 id="rto-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">
+          <h2 id="rto-title" className="mb-3 text-base font-semibold">
             Parcels that came back (RTO)
           </h2>
           {shipments.coverage ? (

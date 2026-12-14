@@ -75,7 +75,7 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
 
         {conversion.length > 0 && (
           <section aria-labelledby="conv-title">
-            <h2 id="conv-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Conversion rate by channel</h2>
+            <h2 id="conv-title" className="mb-3 text-base font-semibold">Conversion rate by channel</h2>
             <DataTable
               caption="Shopify orders over Google Analytics sessions, by channel"
               rows={conversion}
@@ -97,7 +97,7 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
         )}
 
         <section aria-labelledby="gap-title">
-          <h2 id="gap-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Google Analytics revenue next to Shopify</h2>
+          <h2 id="gap-title" className="mb-3 text-base font-semibold">Google Analytics revenue next to Shopify</h2>
           <DataTable
             caption="Revenue Google Analytics reports against Shopify's net revenue"
             rows={[
@@ -114,7 +114,7 @@ export default async function TrafficPage(props: PageProps<"/marketing/traffic">
         </section>
 
         <section aria-labelledby="channels-title">
-          <h2 id="channels-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">By channel</h2>
+          <h2 id="channels-title" className="mb-3 text-base font-semibold">By channel</h2>
           <DataTable
             caption="Website traffic by channel"
             rows={channels}

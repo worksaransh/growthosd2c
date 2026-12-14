@@ -71,16 +71,16 @@ export default async function OrderSourcesPage(props: PageProps<"/marketing/orde
         )}
 
         <section aria-labelledby="first-title">
-          <h2 id="first-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">First visit: what brought the buyer in</h2>
+          <h2 id="first-title" className="mb-3 text-base font-semibold">First visit: what brought the buyer in</h2>
           {table("Orders and value by the channel of the buyer's first visit", first)}
         </section>
         <section aria-labelledby="last-title">
-          <h2 id="last-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">Last visit: what the buyer came from just before buying</h2>
+          <h2 id="last-title" className="mb-3 text-base font-semibold">Last visit: what the buyer came from just before buying</h2>
           {table("Orders and value by the channel of the buyer's last visit", last)}
         </section>
 
         <section aria-labelledby="claims-title">
-          <h2 id="claims-title" className="mb-3 text-xs font-medium uppercase tracking-wide text-muted">What the ad platforms claim next to what Shopify recorded</h2>
+          <h2 id="claims-title" className="mb-3 text-base font-semibold">What the ad platforms claim next to what Shopify recorded</h2>
           <DataTable
             caption="Purchase value each ad platform reports against order value Shopify credits to that platform's ads by last visit"
             rows={claims}
