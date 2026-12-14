@@ -751,3 +751,16 @@ export function childBlocks(group: NavGroup): NavBlock[] {
   if (rest.length > 0) blocks.push({ label: blocks.length > 0 ? "Other" : undefined, children: rest });
   return blocks;
 }
+
+/** When the page belongs to a labelled cluster of two or more screens, that cluster for a tab strip; otherwise null. */
+export function siblingTabs(nav: NavItem[], pathname: string): { label: string; items: AppModule[] } | null {
+  for (const item of nav) {
+    if (!isGroup(item)) continue;
+    for (const block of childBlocks(item)) {
+      if (!block.label || block.label === "Other") continue;
+      const items = block.children.filter((child) => !child.soon);
+      if (items.length >= 2 && items.some((child) => child.path === pathname)) return { label: block.label, items };
+    }
+  }
+  return null;
+}

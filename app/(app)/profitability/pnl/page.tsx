@@ -1,5 +1,6 @@
 import { DataStatusBadge } from "@/components/ui/DataStatusBadge";
 import { DataTable } from "@/components/ui/DataTable";
+import { CaveatBar } from "@/components/ui/CaveatBar";
 import { Notice } from "@/components/ui/Notice";
 import { AccessDenied } from "@/features/access/AccessDenied";
 import { KpiGrid } from "@/features/dashboard/KpiGrid";
@@ -59,12 +60,16 @@ export default async function PnlPage(props: PageProps<"/profitability/pnl">) {
               items={[data.tiles.operating_profit, data.tiles.contribution, data.tiles.margin, data.tiles.kept_revenue, data.tiles.before_marketing]}
             />
 
-            {data.expenses.length === 0 && (
-              <Notice tone="warning" title="Operating profit can't be worked out yet">
-                No expenses are entered in Cost Master. Until rent, salaries and the rest are, this page stops at contribution, and contribution is not profit.
-              </Notice>
+            {(data.expenses.length === 0 || statement.notIncluded.length > 0 || statement.partial.length > 0 || statement.estimated.length > 0 || !data.shipmentsImported) && (
+            <CaveatBar headline={data.expenses.length === 0 ? "Operating profit can't be worked out yet, and some costs may be left out" : "Some costs may be left out or estimated"}>
+              {data.expenses.length === 0 && (
+                <Notice tone="warning" title="Operating profit can't be worked out yet">
+                  No expenses are entered in Cost Master. Until rent, salaries and the rest are, this page stops at contribution, and contribution is not profit.
+                </Notice>
+              )}
+              <ProfitNotices statement={statement} shipmentsImported={data.shipmentsImported} of="operating profit" />
+            </CaveatBar>
             )}
-            <ProfitNotices statement={statement} shipmentsImported={data.shipmentsImported} of="operating profit" />
 
             <section aria-labelledby="pnl-title" className="flex flex-col gap-3">
               <div>

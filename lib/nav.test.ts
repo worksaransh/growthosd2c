@@ -80,3 +80,14 @@ describe("how the sidebar presents the navigation", () => {
     expect(childBlocks(marketing).map((block) => block.label)).toEqual(["Paid ads", "Sources and customers", "Messaging and offers", "Website"]);
   });
 });
+
+describe("module tab strips", () => {
+  it("offer the Paid ads screens together, and nothing on a screen with no cluster", async () => {
+    const { siblingTabs } = await import("./nav");
+    const tabs = siblingTabs(NAV, "/marketing/meta-ads");
+    expect(tabs?.label).toBe("Paid ads");
+    expect(tabs?.items.map((item) => item.path)).toContain("/marketing/google-ads");
+    expect(siblingTabs(NAV, "/revenue")).toBeNull();
+    expect(siblingTabs(NAV, "/nowhere")).toBeNull();
+  });
+});

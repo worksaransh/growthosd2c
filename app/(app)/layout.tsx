@@ -1,6 +1,7 @@
 import { FilterNavigationProvider, MainRegion } from "@/components/shell/FilterNavigation";
 import { FreshnessBar } from "@/components/shell/FreshnessBar";
 import { Header } from "@/components/shell/Header";
+import { ModuleTabs } from "@/components/shell/ModuleTabs";
 import { SidebarContent } from "@/components/shell/Sidebar";
 import { TwoStepNudge } from "@/features/access/TwoStepNudge";
 import { SampleBanner } from "@/features/dashboard/SampleBanner";
@@ -53,6 +54,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <FreshnessBar businessId={user.businessId} extra={!user.twoStepEnabled ? <TwoStepNudge /> : undefined} />
           <MainRegion>
             <SampleBanner businessId={user.businessId} />
+            <ModuleTabs permissions={user.permissions} />
             {children}
           </MainRegion>
         </div>
