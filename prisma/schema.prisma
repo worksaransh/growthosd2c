@@ -61,6 +61,7 @@ model Business {
   webhookEndpoints  WebhookEndpoint[]
   webhookEvents     WebhookEvent[]
   abandonedCarts    AbandonedCart[]
+  cartLeads         CartLead[]
   draftOrders       DraftOrder[]
 
   @@map("businesses")
@@ -97,6 +98,8 @@ model User {
   business      Business       @relation(fields: [businessId], references: [id])
   memberships   Membership[]
   roles         UserRole[]
+  leadsAssigned CartLead[]     @relation("LeadAssignee")
+  leadActivity  LeadActivity[] @relation("LeadActivityUser")
   auditLogs     AuditLog[]
   imports       Import[]
   recoveryCodes RecoveryCode[]
@@ -1331,6 +1334,52 @@ model AbandonedCart {
   @@index([businessId, emailKey])
   @@index([businessId, createdAt])
   @@map("abandoned_carts")
+}
+
+/// One person who left a cart, as a lead for the sales team to call: their name and contact (from the GoKwik cart report, the only table that keeps them), where the call stands and who
+/// is on it. One row per buyer (by the phone or email fingerprint), however many carts they left. Whether they have since ordered is read from the orders, never typed in.
+model CartLead {
+  id              String    @id @default(cuid())
+  businessId      String    @map("business_id")
+  /// The buyer's fingerprint (phoneKey, else emailKey): what ties the lead to its carts and to orders.
+  buyerKey        String    @map("buyer_key")
+  name            String?
+  /// Ten digits, no country code.
+  phone           String?
+  email           String?
+  /// new, no_answer, callback, interested, not_interested, wrong_number. "Ordered" is not a status: it is worked out from the orders.
+  status          String    @default("new")
+  assignedToId    String?   @map("assigned_to_id")
+  nextFollowUpAt  DateTime? @map("next_follow_up_at")
+  lastContactedAt DateTime? @map("last_contacted_at")
+  attempts        Int       @default(0)
+  note            String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  business   Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  assignedTo User?          @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  activities LeadActivity[]
+
+  @@unique([businessId, buyerKey])
+  @@index([businessId, status])
+  @@map("cart_leads")
+}
+
+/// Each call or message the team logged on a lead: what they set it to, what they wrote, who, when.
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String   @map("lead_id")
+  userId    String?  @map("user_id")
+  status    String
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  lead CartLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User?    @relation("LeadActivityUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
 }
 
 /// A Shopify draft order (an order a person made by hand for a buyer, often for a phone or WhatsApp sale): when it was made, what it was worth, and whether it

@@ -10,6 +10,7 @@ const ACCESS_RULES: readonly { prefix: string; access: Access }[] = [
   { prefix: "/orders", access: "view.orders" },
   { prefix: "/customers", access: "view.customers" },
   { prefix: "/products", access: "view.products" },
+  { prefix: "/sales", access: "work.leads" },
   { prefix: "/marketing", access: "view.marketing" },
   { prefix: "/profitability", access: "view.profitability" },
   { prefix: "/operations", access: "view.operations" },

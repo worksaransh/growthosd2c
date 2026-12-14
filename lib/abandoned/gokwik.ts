@@ -1,8 +1,9 @@
 // GoKwik's abandoned-cart report: checkouts a buyer started and did not finish. Kept per brand with the step they left at, what they were buying, the value and the
-// campaign link they came through. The buyer's name, address and the cart link are read past and never stored; the phone and email are kept only as a salted one-way fingerprint (buyer-key.ts) so a cart can be matched to orders. Safe to read again: a cart is
+// campaign link they came through. The cart row keeps no buyer details, only a salted one-way fingerprint of the phone and email (buyer-key.ts). The name, phone and email go to the sales team's call list (cart_leads) and nowhere else; the address and cart link are never stored. Safe to read again: a cart is
 // matched by GoKwik's id, so the same report changes nothing and a later read refreshes what changed.
 import { parse } from "csv-parse/sync";
 import { channelOf } from "@/lib/attribution/channel";
+import { syncLeads } from "@/lib/leads/leads";
 import { emailKey, phoneKey } from "./buyer-key";
 import { parseGokwikTime } from "@/lib/payments/gokwik";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -26,6 +27,10 @@ export type AbandonedCartRow = {
   customerType: string | null;
   phoneKey: string | null;
   emailKey: string | null;
+  /** Read only to make the buyer a lead for the sales team (lib/leads/leads.ts); never written to the cart row itself. */
+  buyerName: string | null;
+  buyerPhone: string | null;
+  buyerEmail: string | null;
 };
 
 const text = (v: string | undefined, max = 200): string | null => {
@@ -69,12 +74,15 @@ export function parseAbandonedCarts(csvText: string): { rows: AbandonedCartRow[]
       customerType: text(r["Customer Type - Gokwik"], 20),
       phoneKey: phoneKey(r["Phone Number"]),
       emailKey: emailKey(r["Email ID"]),
+      buyerName: text(r["Customer Name"], 120),
+      buyerPhone: text(r["Phone Number"], 40),
+      buyerEmail: text(r["Email ID"], 120),
     });
   }
   return { rows, skipped };
 }
 
-export async function saveAbandonedCarts(db: PrismaClient, businessId: string, rows: readonly AbandonedCartRow[]): Promise<{ created: number; updated: number }> {
+export async function saveAbandonedCarts(db: PrismaClient, businessId: string, rows: readonly AbandonedCartRow[]): Promise<{ created: number; updated: number; leads: number }> {
   const existing = new Set((await db.abandonedCart.findMany({ where: { businessId, gokwikId: { in: rows.map((r) => r.id) } }, select: { gokwikId: true } })).map((r) => r.gokwikId));
   const data = (r: AbandonedCartRow) => ({
     createdAt: r.createdAt,
@@ -99,5 +107,6 @@ export async function saveAbandonedCarts(db: PrismaClient, businessId: string, r
     await db.$transaction(rows.slice(i, i + 300).map((r) => db.abandonedCart.upsert({ where: { businessId_gokwikId: { businessId, gokwikId: r.id } }, create: { businessId, gokwikId: r.id, ...data(r) }, update: data(r) })));
   }
   const updated = rows.filter((r) => existing.has(r.id)).length;
-  return { created: rows.length - updated, updated };
+  const leads = await syncLeads(db, businessId, rows);
+  return { created: rows.length - updated, updated, leads };
 }

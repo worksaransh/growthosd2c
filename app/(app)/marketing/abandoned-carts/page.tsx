@@ -58,7 +58,7 @@ export default async function AbandonedCartsPage(props: PageProps<"/marketing/ab
       <>
         {header}
         <Notice tone="info" title="No abandoned carts yet">
-          Download GoKwik&apos;s Abandoned Cart report (Admin, Reports) and read it in with <code>npm run import-gokwik-carts</code>. Each brand has its own report. The buyer&apos;s name, address and contact details are not kept; the phone and email are kept only as a one-way fingerprint, to match a cart to an order.
+          Download GoKwik&apos;s Abandoned Cart report (Admin, Reports) and read it in with <code>npm run import-gokwik-carts</code>. Each brand has its own report. The cart rows keep no buyer details; the name and phone go to the <Link className="underline" href="/sales/calls">Sales calls</Link> list only.
         </Notice>
       </>
     );

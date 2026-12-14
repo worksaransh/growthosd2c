@@ -2,6 +2,7 @@
 // phone number within ONE brand. Erasing blanks the person's identity on the customer and their orders' delivery
 // place (the orders and their money stay, so revenue and profit are unchanged) and empties any uploaded raw row
 // that mentions them. It is recorded in the activity log without the person's details.
+import { emailKey, phoneKey } from "@/lib/abandoned/buyer-key";
 import { recordAudit } from "@/lib/audit";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
@@ -36,6 +37,15 @@ export async function exportCustomerData(db: PrismaClient, businessId: string, i
   };
 }
 
+/** The buyer fingerprints of these phones/emails; none when the app has no secret to make them with (then no lead could have been made either). */
+function fingerprints(needles: readonly string[]): string[] {
+  try {
+    return [...new Set(needles.flatMap((n) => [phoneKey(n), emailKey(n)]).filter((k): k is string => !!k))];
+  } catch {
+    return [];
+  }
+}
+
 export type ErasureResult = { customers: number; orders: number; rawRows: number };
 
 export async function eraseCustomer(db: PrismaClient, businessId: string, identifier: string, userId: string | null): Promise<ErasureResult> {
@@ -54,7 +64,11 @@ export async function eraseCustomer(db: PrismaClient, businessId: string, identi
       UPDATE raw_records SET raw_json = '{}'::jsonb
       WHERE import_id IN (SELECT id FROM imports WHERE business_id = ${businessId})
         AND raw_json::text ILIKE ANY (${patterns}::text[])`;
-    await recordAudit(tx, { businessId, userId, action: "customer.erase", entity: "customer", entityId: ids[0], after: { customers: ids.length, orders: orders.count, rawRows } });
+    // The sales team's call list and the cart fingerprints hold the same person by their phone/email: take them out too.
+    const keys = fingerprints(needles);
+    const leads = keys.length ? (await tx.cartLead.deleteMany({ where: { businessId, buyerKey: { in: keys } } })).count : 0;
+    if (keys.length) await tx.abandonedCart.updateMany({ where: { businessId, OR: [{ phoneKey: { in: keys } }, { emailKey: { in: keys } }] }, data: { phoneKey: null, emailKey: null } });
+    await recordAudit(tx, { businessId, userId, action: "customer.erase", entity: "customer", entityId: ids[0], after: { customers: ids.length, orders: orders.count, rawRows, leads } });
     return { customers: ids.length, orders: orders.count, rawRows };
   });
 }

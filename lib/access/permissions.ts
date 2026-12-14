@@ -60,6 +60,12 @@ export const PERMISSIONS = [
     description: "Upload, confirm and roll back files from any other source, and see their history.",
   },
   {
+    key: "work.leads",
+    label: "Sales calls",
+    group: "Dashboards",
+    description: "The call list of people who left a cart: their names and phone numbers, and logging each call. Nothing else about the business.",
+  },
+  {
     key: "manage.alerts",
     label: "Alert thresholds",
     group: "Dashboards",
@@ -155,6 +161,11 @@ export const BUILT_IN_ROLES: readonly BuiltInRole[] = [
     name: "Finance",
     description: "Revenue, orders, payments, profitability, reports and data quality. Edits costs and expenses. Imports PayU files.",
     permissions: ["view.revenue", "view.orders", "view.payments", "view.profitability", "view.reports", "view.data_quality", "import.payu", "manage.costs"],
+  },
+  {
+    name: "Sales",
+    description: "The Sales calls list only: people who left a cart, to call and convert. Sees no revenue, costs or other dashboards.",
+    permissions: ["work.leads"],
   },
   {
     name: "Analyst",

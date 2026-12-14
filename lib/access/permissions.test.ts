@@ -38,8 +38,8 @@ describe("the permission catalog", () => {
 });
 
 describe("built-in roles", () => {
-  it("are the seven the database is seeded with", () => {
-    expect(BUILT_IN_ROLES.map((role) => role.name)).toEqual(["Owner", "Admin", "Marketing", "Operations", "Warehouse", "Finance", "Analyst"]);
+  it("are the eight the database is seeded with", () => {
+    expect(BUILT_IN_ROLES.map((role) => role.name)).toEqual(["Owner", "Admin", "Marketing", "Operations", "Warehouse", "Finance", "Sales", "Analyst"]);
   });
 
   it("only grant real permissions", () => {

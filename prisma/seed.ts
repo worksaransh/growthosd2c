@@ -6,7 +6,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { db } from "../lib/db";
 
-const ROLES = ["Owner", "Admin", "Marketing", "Operations", "Warehouse", "Finance", "Analyst"];
+const ROLES = ["Owner", "Admin", "Marketing", "Operations", "Warehouse", "Finance", "Sales", "Analyst"];
 
 const DATA_SOURCES = [
   { type: "shopify", displayName: "Shopify" },

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { ScopeSummary } from "@/components/shell/ScopeSummary";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { Notice } from "@/components/ui/Notice";
@@ -45,6 +46,8 @@ export default async function OverviewPage(props: PageProps<"/">) {
   // The Overview is open to everyone signed in, so there is always a context.
   if (!ctx) return null;
   const { user, granted, business, filters, scope, query } = ctx;
+  // A person who can only work the call list has nothing to look at here: take them to it.
+  if (user.permissions.length === 1 && user.permissions[0] === "work.leads") redirect("/sales/calls");
   const coverage = await getCoverage(user.businessId);
 
   // Each tile links to a screen, so a role only sees the tiles for screens it can open.
