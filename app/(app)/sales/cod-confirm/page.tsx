@@ -67,7 +67,7 @@ export default async function CodConfirmPage(props: PageProps<"/sales/cod-confir
         <nav aria-label="Lists" className="flex flex-wrap items-center gap-2">
           {TABS.map((t) => (
             <Link key={t.key} href={href(t.key, days)} aria-current={t.key === tab ? "page" : undefined} className={`rounded-full border px-3 py-1 text-sm ${t.key === tab ? "border-ink bg-ink text-page" : "border-line hover:bg-wash"}`}>
-              {t.label} <span className="tabular-nums opacity-70">{formatInteger(board.counts[t.key])}</span>
+              {t.label} <span className={`tabular-nums ${t.key === tab ? "" : "opacity-70"}`}>{formatInteger(board.counts[t.key])}</span>
             </Link>
           ))}
           <span className="ml-auto flex items-center gap-1 text-xs text-ink-2">

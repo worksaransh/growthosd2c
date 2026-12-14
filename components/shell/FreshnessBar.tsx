@@ -26,7 +26,7 @@ export async function FreshnessBar({ businessId, extra }: { businessId: string; 
       <details className="group min-w-0 flex-1">
         <summary className="flex cursor-pointer list-none items-center gap-2 rounded py-1 text-ink-2 marker:hidden hover:text-ink [&::-webkit-details-marker]:hidden">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${stale.length > 0 ? DOT.stale : loaded === 0 ? DOT.none : DOT.fresh}`} />
-          <span className={stale.length > 0 ? "font-medium text-amber-700" : ""}>{summary}</span>
+          <span className={stale.length > 0 ? "font-medium text-amber-700 dark:text-amber-400" : ""}>{summary}</span>
           <span className="text-muted group-open:hidden">· Details</span>
           <span className="hidden text-muted group-open:inline">· Hide</span>
         </summary>
@@ -34,7 +34,7 @@ export async function FreshnessBar({ businessId, extra }: { businessId: string; 
           {levels.map(({ item, level }) => (
             <li key={item.key} className="inline-flex items-center gap-1.5" title={level === "stale" ? `${item.label} hasn't had new data for more than ${item.staleAfterDays} days` : undefined}>
               <span aria-hidden className={`size-1.5 rounded-full ${DOT[level]}`} />
-              {item.label}: <span className={level === "stale" ? "font-medium text-amber-700" : "text-ink-2"}>{item.latest ? formatDate(item.latest) : "none yet"}</span>
+              {item.label}: <span className={level === "stale" ? "font-medium text-amber-700 dark:text-amber-400" : "text-ink-2"}>{item.latest ? formatDate(item.latest) : "none yet"}</span>
               {level === "stale" && <span className="sr-only"> (may be behind: refresh the report or connection)</span>}
             </li>
           ))}

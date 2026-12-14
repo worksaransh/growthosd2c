@@ -38,6 +38,8 @@
     --accent: #8b93ff;
     --on-accent: #0e0f16;
     --good-ink: #0ca30c;
+    /* The light-mode red is 3.6:1 on the dark surface; this one is about 6:1. */
+    --critical: #f0716b;
     --card-shadow: none;
   }
 }
