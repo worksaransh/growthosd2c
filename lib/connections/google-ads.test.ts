@@ -72,6 +72,14 @@ describe("Google Ads connector", () => {
     expect(JSON.stringify(result)).not.toContain("csecret-xyz");
   });
 
+  it("names the exact Google error: a wrong secret is invalid_client", async () => {
+    const { http } = fakeHttp(() => ({ status: 401, body: { error: "invalid_client", error_description: "csecret-xyz" } }));
+    const result = await createGoogleAdsConnector(http).verify(keys, "1234567890", { allowLocal: false });
+    expect(result).toMatchObject({ ok: false });
+    expect(JSON.stringify(result)).toContain("invalid_client");
+    expect(JSON.stringify(result)).not.toContain("csecret-xyz");
+  });
+
   it("verify names the account", async () => {
     const { http } = fakeHttp((call) => (call.url.includes("oauth2") ? { body: { access_token: "t" } } : { body: { results: [{ customer: { descriptiveName: "Parker Ads", currencyCode: "INR" } }] } }));
     const result = await createGoogleAdsConnector(http).verify(keys, "1234567890", { allowLocal: false });

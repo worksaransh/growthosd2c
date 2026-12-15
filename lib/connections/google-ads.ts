@@ -50,15 +50,25 @@ export function createGoogleAdsConnector(http: Http = realHttp): Connector {
   /** A short-lived access token from the refresh token. It is never stored. */
   async function accessToken(keys: Record<string, string>): Promise<string> {
     const body = new URLSearchParams({ client_id: keys.clientId ?? "", client_secret: keys.clientSecret ?? "", refresh_token: keys.refreshToken ?? "", grant_type: "refresh_token" }).toString();
-    let reply: { access_token?: string };
+    let response: Response;
     try {
-      reply = (await requestJson(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body }, http, keys, "Google sign-in")) as { access_token?: string };
-    } catch (error) {
-      // Google answers a revoked or wrong refresh token with 400 "invalid_grant", which needs a person.
-      if (error instanceof ConnectorError && /invalid_grant|invalid_client|unauthorized_client/.test(error.message)) {
-        throw new ConnectorError("Google refused the OAuth keys (they may be wrong, revoked, or the refresh token expired). Make a new refresh token and replace the keys on this screen.", true);
-      }
-      throw error;
+      response = await http.fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+    } catch {
+      throw new ConnectorError("Google sign-in couldn't be reached. Check the internet connection and try again.");
+    }
+    let reply: { access_token?: string; error?: string } = {};
+    try {
+      reply = (await response.json()) as typeof reply;
+    } catch {
+      /* not JSON */
+    }
+    if (!response.ok) {
+      // Only Google's short error code is shown, never anything that could carry a key.
+      const code = typeof reply.error === "string" ? reply.error.replace(/[^a-z_]/g, "") : "";
+      if (code === "invalid_client") throw new ConnectorError("Google doesn't recognise the OAuth client ID and secret together (error invalid_client). The secret is probably wrong or was filled in by the browser's saved password. Paste the secret from Google Cloud (Add secret if you don't have it).", true);
+      if (code === "invalid_grant") throw new ConnectorError("Google refused the refresh token (error invalid_grant). It was made with a different client ID/secret, was revoked, or expired. Make a new one in the OAuth Playground using this same client ID and secret.", true);
+      if (code === "unauthorized_client") throw new ConnectorError("This OAuth client isn't allowed to use the Google Ads scope (error unauthorized_client). Make the refresh token again with the scope https://www.googleapis.com/auth/adwords.", true);
+      throw new ConnectorError(`Google sign-in refused the keys (HTTP ${response.status}${code ? `, ${code}` : ""}).`, response.status < 500);
     }
     if (!reply.access_token) throw new ConnectorError("Google didn't give an access token. Check the OAuth client ID, secret and refresh token.", true);
     return reply.access_token;
