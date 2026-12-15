@@ -10,7 +10,11 @@ export const nextAfterSuccess = (now: Date, intervalMinutes: number): Date => ne
  * After a failed sync: wait longer each time it fails (the interval, doubled for each failure in a row), but never more than six hours, so a
  * platform that is down or a key that was revoked isn't hammered, and a fixed problem is noticed the same day.
  */
-export function nextAfterFailure(now: Date, intervalMinutes: number, failures: number): Date {
+/** Platforms with a small daily allowance (Clarity: 10 requests a day) are not tried again before the next day, however the failure went. */
+export const DAILY_QUOTA_SOURCES: readonly string[] = ["clarity"];
+
+export function nextAfterFailure(now: Date, intervalMinutes: number, failures: number, source?: string): Date {
+  if (source && DAILY_QUOTA_SOURCES.includes(source)) return new Date(now.getTime() + Math.max(intervalMinutes, 1440) * MINUTE);
   const wait = Math.min(intervalMinutes * 2 ** Math.max(0, failures - 1), MAX_BACKOFF_MINUTES);
   return new Date(now.getTime() + wait * MINUTE);
 }

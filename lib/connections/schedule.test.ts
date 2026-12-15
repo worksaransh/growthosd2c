@@ -36,3 +36,11 @@ describe("when a connection is read next", () => {
     expect(describeWait(new Date("2026-11-14T13:00:00Z"), NOW)).toBe("in 3 hours");
   });
 });
+
+describe("platforms with a daily allowance", () => {
+  it("are not tried again before tomorrow after a failure", () => {
+    const now = new Date("2026-12-15T05:00:00Z");
+    expect(nextAfterFailure(now, 1440, 3, "clarity").toISOString()).toBe("2026-12-16T05:00:00.000Z");
+    expect(nextAfterFailure(now, 60, 1, "shopify").toISOString()).toBe("2026-12-15T06:00:00.000Z");
+  });
+});

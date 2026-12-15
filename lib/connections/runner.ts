@@ -198,7 +198,7 @@ export async function runConnection(id: string, trigger: Trigger, deps: RunDeps 
       lastError: failed ? `${attention ? "Needs attention: " : ""}${problems[0]}` : null,
       status: failed ? "failing" : "ok",
       failures,
-      nextRunAt: failed ? nextAfterFailure(finished, conn.intervalMinutes, failures) : nextAfterSuccess(finished, conn.intervalMinutes),
+      nextRunAt: failed ? nextAfterFailure(finished, conn.intervalMinutes, failures, conn.source) : nextAfterSuccess(finished, conn.intervalMinutes),
       runningSince: null,
     },
   });

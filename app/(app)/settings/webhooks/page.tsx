@@ -4,7 +4,7 @@ import { WebhooksPanel } from "@/features/webhooks/WebhooksPanel";
 import { can } from "@/lib/access/current-user";
 import { findModule } from "@/lib/nav";
 import { requireUser } from "@/lib/session";
-import { KEEP_DAYS, listEndpoints, listEvents } from "@/lib/webhooks/service";
+import { KEEP_DAYS, WEBHOOK_SOURCES, listEndpoints, listEvents } from "@/lib/webhooks/service";
 
 // Read again on every visit: calls arrive at any time.
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export default async function WebhooksPage() {
   return (
     <>
       <PageHeader title="Webhooks" description={appModule?.description} />
-      <WebhooksPanel endpoints={endpoints} events={events} publicBase={publicBase} keepDays={KEEP_DAYS} />
+      <WebhooksPanel endpoints={endpoints} events={events} publicBase={publicBase} keepDays={KEEP_DAYS} sources={WEBHOOK_SOURCES} />
     </>
   );
 }

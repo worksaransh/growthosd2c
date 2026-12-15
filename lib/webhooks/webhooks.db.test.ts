@@ -1,16 +1,17 @@
 // Webhooks against the real database: only a current, active address is accepted, every other call gets the same "not found", a payload is kept as it arrived
 // (its header names but not their values), old ones are removed, one brand never sees another's, and only people who manage accounts can touch any of it.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "@/app/api/webhooks/[source]/[token]/route";
 import { AccessError } from "@/lib/access/errors";
 import { db } from "@/lib/db";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { createTenant, type Tenant } from "@/tests/db/harness";
-import { KEEP_DAYS, MAX_BODY_BYTES, clearEvents, createEndpoint, listEndpoints, listEvents, receive, setEndpointActive, type WebhookActor } from "./service";
+import { KEEP_DAYS, MAX_BODY_BYTES, clearEvents, createEndpoints, deleteEndpoint, listEndpoints, listEvents, receive, rotateEndpoint, setEndpointActive, type WebhookActor } from "./service";
 
 process.env.AUTH_SECRET ||= "a-test-auth-secret-that-is-long-enough";
 
 let a: Tenant, b: Tenant;
+const createEndpoint = async (actor: WebhookActor, source: string) => (await createEndpoints(actor, [{ source, name: "t" }]))[0];
 let owner: WebhookActor, ownerB: WebhookActor, analyst: WebhookActor;
 const call = (token: string, body = '{"awb":"AWB1","status":"DELIVERED"}', source = "prozo") => receive({ source, token, contentType: "application/json", userAgent: "Prozo/1.0", headerNames: ["content-type", "x-signature"], body });
 
@@ -20,6 +21,9 @@ beforeAll(async () => {
   owner = { id: a.userId, businessId: a.businessId, permissions: ["admin.users"] } as WebhookActor;
   ownerB = { id: b.userId, businessId: b.businessId, permissions: ["admin.users"] } as WebhookActor;
   analyst = { id: a.userId, businessId: a.businessId, permissions: ["view.revenue"] } as unknown as WebhookActor;
+});
+beforeEach(async () => {
+  await db.webhookEndpoint.deleteMany({ where: { businessId: a.businessId } });
 });
 afterAll(async () => {
   await a.dispose();
@@ -43,6 +47,39 @@ describe("webhook addresses", () => {
   });
 });
 
+describe("several addresses", () => {
+  it("makes up to ten at once, each named, of any kind, and refuses more or unknown kinds", async () => {
+    const made = await createEndpoints(owner, [{ source: "prozo", name: "Parker warehouse" }, { source: "prozo", name: "Crayola warehouse" }, { source: "gokwik", name: "" }, { source: "custom", name: "Zapier" }]);
+    expect(made.map((m) => m.name)).toEqual(["Parker warehouse", "Crayola warehouse", "GoKwik", "Zapier"]);
+    expect(new Set(made.map((m) => m.token)).size).toBe(4);
+    expect((await listEndpoints(owner)).map((e) => e.name).sort()).toEqual(["Crayola warehouse", "GoKwik", "Parker warehouse", "Zapier"]);
+    await expect(createEndpoints(owner, Array.from({ length: 11 }, () => ({ source: "custom", name: "x" })))).rejects.toBeInstanceOf(AccessError);
+    await expect(createEndpoints(owner, [{ source: "shiprocket", name: "x" }])).rejects.toBeInstanceOf(AccessError);
+    await expect(createEndpoints(owner, [])).rejects.toBeInstanceOf(AccessError);
+  });
+
+  it("keep each one's calls apart, and renew, pause and delete one without touching the others", async () => {
+    const [x, y] = await createEndpoints(owner, [{ source: "custom", name: "X" }, { source: "custom", name: "Y" }]);
+    await call(x.token, "to x", "custom");
+    await call(y.token, "to y", "custom");
+    expect((await listEvents(owner)).map((e) => `${e.endpointName}:${e.body}`).sort()).toEqual(["X:to x", "Y:to y"]);
+    await setEndpointActive(owner, x.id, false);
+    expect(await call(x.token, "p", "custom")).toMatchObject({ ok: false, status: 404 });
+    expect(await call(y.token, "still", "custom")).toEqual({ ok: true });
+    await deleteEndpoint(owner, x.id);
+    expect((await listEndpoints(owner)).map((e) => e.name)).toEqual(["Y"]);
+  });
+
+  it("are never reachable through another brand's actor, and a stored-only kind doesn't touch parcels", async () => {
+    const [m] = await createEndpoints(owner, [{ source: "custom", name: "Mine" }]);
+    await expect(rotateEndpoint(ownerB, m.id)).rejects.toMatchObject({ status: 404 });
+    await expect(deleteEndpoint(ownerB, m.id)).rejects.toMatchObject({ status: 404 });
+    await expect(setEndpointActive(ownerB, m.id, false)).rejects.toMatchObject({ status: 404 });
+    expect(await call(m.token, '{"awb":"AWB9","status":"DELIVERED"}', "custom")).toEqual({ ok: true });
+    expect(await db.shipment.count({ where: { businessId: a.businessId, awb: "AWB9" } })).toBe(0);
+  });
+});
+
 describe("receiving a call", () => {
   it("keeps the payload exactly as sent, with header names but never their values", async () => {
     const { token } = await createEndpoint(owner, "prozo");
@@ -58,17 +95,18 @@ describe("receiving a call", () => {
   });
 
   it("stops the old address the moment a new one is made", async () => {
-    const first = (await createEndpoint(owner, "prozo")).token;
-    const second = (await createEndpoint(owner, "prozo")).token;
+    const made = await createEndpoint(owner, "prozo");
+    const first = made.token;
+    const second = (await rotateEndpoint(owner, made.id)).token;
     expect(await call(first)).toMatchObject({ ok: false, status: 404 });
     expect(await call(second)).toEqual({ ok: true });
   });
 
   it("ignores calls while paused, and listens again on resume", async () => {
-    const { token } = await createEndpoint(owner, "prozo");
-    await setEndpointActive(owner, "prozo", false);
+    const { token, id: endpointId } = await createEndpoint(owner, "prozo");
+    await setEndpointActive(owner, endpointId, false);
     expect(await call(token)).toMatchObject({ ok: false, status: 404 });
-    await setEndpointActive(owner, "prozo", true);
+    await setEndpointActive(owner, endpointId, true);
     expect(await call(token)).toEqual({ ok: true });
   });
 
@@ -97,6 +135,7 @@ describe("receiving a call", () => {
   });
 
   it("clears a brand's stored calls on request, and only that brand's", async () => {
+    await call((await createEndpoint(owner, "prozo")).token);
     expect(await clearEvents(owner)).toBeGreaterThan(0);
     expect(await listEvents(owner)).toEqual([]);
     expect((await listEvents(ownerB)).length).toBe(1);

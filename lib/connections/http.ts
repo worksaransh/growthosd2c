@@ -15,15 +15,15 @@ const RETRIES = 4;
  * A request that returns the platform's JSON. 429 and 5xx are retried with a growing wait (and the platform's own Retry-After when it gives one);
  * a refused key or a missing permission is not retried, and is flagged as needing a person.
  */
-export async function requestJson(url: string, init: RequestInit, http: Http, keys: Record<string, string>, name: string): Promise<unknown> {
+export async function requestJson(url: string, init: RequestInit, http: Http, keys: Record<string, string>, name: string, retries: number = RETRIES): Promise<unknown> {
   let last = `${name} didn't answer.`;
-  for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
     let response: Response;
     try {
       response = await http.fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (error) {
       last = `Couldn't reach ${name}: ${scrub(error instanceof Error ? error.message : String(error), keys)}`;
-      if (attempt < RETRIES) await http.wait(1000 * 2 ** attempt);
+      if (attempt < retries) await http.wait(1000 * 2 ** attempt);
       continue;
     }
     if (response.status === 401 || response.status === 403) {
@@ -33,7 +33,7 @@ export async function requestJson(url: string, init: RequestInit, http: Http, ke
     if (response.status === 429 || response.status >= 500) {
       last = `${name} is busy or having trouble (${response.status}).`;
       const asked = Number(response.headers.get("retry-after"));
-      if (attempt < RETRIES) await http.wait(Number.isFinite(asked) && asked > 0 ? Math.min(asked, 60) * 1000 : 1000 * 2 ** attempt);
+      if (attempt < retries) await http.wait(Number.isFinite(asked) && asked > 0 ? Math.min(asked, 60) * 1000 : 1000 * 2 ** attempt);
       continue;
     }
     const text = await response.text();

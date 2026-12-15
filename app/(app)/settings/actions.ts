@@ -9,7 +9,7 @@ import type { CurrentUser } from "@/lib/access/current-user";
 import { AccessError } from "@/lib/access/errors";
 import { createRole, deleteRole, updateRole } from "@/lib/access/roles";
 import { createTeam } from "@/lib/access/team";
-import { clearEvents, createEndpoint, setEndpointActive } from "@/lib/webhooks/service";
+import { clearEvents, createEndpoints, deleteEndpoint, rotateEndpoint, setEndpointActive, type NewAddress } from "@/lib/webhooks/service";
 import { updateBusiness } from "@/lib/settings/business";
 import { MAX_TEAM_BATCH, type TeamPerson } from "@/lib/access/team-batch";
 import type { ActionResult, CreatedAccount, TeamResult } from "@/lib/access/types";
@@ -170,14 +170,25 @@ export async function removeConnectionAction(id: unknown): Promise<ActionResult<
   });
 }
 
-// Webhooks: the address a platform calls. The new address comes back once, here, and is never readable again.
-export async function createWebhookEndpointAction(source: unknown): Promise<ActionResult<{ token: string }>> {
-  return run((actor) => createEndpoint(actor, source));
+// Webhooks: the addresses a platform calls. A new address comes back once, here, and is never readable again.
+export async function createWebhookEndpointsAction(items: unknown): Promise<ActionResult<{ made: NewAddress[] }>> {
+  return run(async (actor) => ({ made: await createEndpoints(actor, items) }));
 }
 
-export async function setWebhookActiveAction(source: unknown, active: unknown): Promise<ActionResult<null>> {
+export async function rotateWebhookEndpointAction(id: unknown): Promise<ActionResult<{ token: string }>> {
+  return run((actor) => rotateEndpoint(actor, id));
+}
+
+export async function setWebhookActiveAction(id: unknown, active: unknown): Promise<ActionResult<null>> {
   return run(async (actor) => {
-    await setEndpointActive(actor, source, active === true);
+    await setEndpointActive(actor, id, active === true);
+    return null;
+  });
+}
+
+export async function deleteWebhookEndpointAction(id: unknown): Promise<ActionResult<null>> {
+  return run(async (actor) => {
+    await deleteEndpoint(actor, id);
     return null;
   });
 }

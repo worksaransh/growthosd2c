@@ -34,7 +34,7 @@ const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
 export function createClarityConnector(http: Http = realHttp): Connector {
   const get = (breakdown: Breakdown, keys: Record<string, string>) =>
-    requestJson(`${BASE}?numOfDays=1&dimension1=${DIMENSION[breakdown]}`, { headers: { Authorization: `Bearer ${keys.apiToken}`, "Content-Type": "application/json" } }, http, keys, "Clarity");
+    requestJson(`${BASE}?numOfDays=1&dimension1=${DIMENSION[breakdown]}`, { headers: { Authorization: `Bearer ${keys.apiToken}`, "Content-Type": "application/json" } }, http, keys, "Clarity", 0 /* its 10 requests a day are all there is: never spend them on retries */);
 
   return {
     source: "clarity",
