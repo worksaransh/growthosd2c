@@ -95,6 +95,7 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
       { key: "clientId", label: "OAuth client ID", secret: false },
       { key: "clientSecret", label: "OAuth client secret", secret: true },
       { key: "refreshToken", label: "Refresh token", secret: true },
+      { key: "developerToken", label: "Developer token", secret: true, optional: true, placeholder: "if Google asks for one" },
       { key: "loginCustomerId", label: "Manager account ID", secret: false, optional: true, placeholder: "if you use one" },
     ],
     steps: [
@@ -102,11 +103,11 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
       "OAuth client: in Google Cloud Console (console.cloud.google.com) create a project, enable the Google Ads API, set up the OAuth consent screen, then create an OAuth client ID of type Web application with the redirect address https://developers.google.com/oauthplayground. Copy the Client ID and Client secret.",
       "Refresh token: open developers.google.com/oauthplayground, click the gear, tick Use your own OAuth credentials and paste the Client ID and secret. Enter the scope https://www.googleapis.com/auth/adwords, press Authorize APIs, sign in with the login that can open the ad account, then press Exchange authorization code for tokens and copy the Refresh token.",
       "Customer ID: the 10-digit number at the top right of Google Ads, next to the account name. Each brand has its own. If the account sits under a manager account, also enter that account's 10-digit number as the Manager account ID.",
-      "Paste them here, never into a chat. Until Google Ads can be read automatically, download its campaign report instead (Campaigns, Segment, Time, Day, then Download as CSV) and import it: the full steps are in docs/google-ads-setup.md.",
+      "Paste them here, never into a chat. If you would rather not set this up, download the campaign report instead (Campaigns, Segment, Time, Day, then Download as CSV) and import it: the full steps are in docs/google-ads-setup.md.",
     ],
-    syncs: false,
+    syncs: true,
     reads: ["Campaign cost, clicks and conversions, for every day"],
-    caution: "Saved keys are kept safely but Google Ads isn't read automatically yet. Until it is, import its campaign report as a file.",
+    caution: "Read-only (campaign cost, clicks and conversions by day). Built from Google's documentation and not yet tried with a real account: use Test key first. Google retires old API versions, so if reads start failing with a version error, set GOOGLE_ADS_API_VERSION in .env.",
   },
   payu: {
     source: "payu",

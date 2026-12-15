@@ -19,7 +19,7 @@ export type SyncJob = {
   /** Which report: "orders", "products", "inventory", "campaigns". */
   report: string;
   /** What to import it as. */
-  source: "shopify" | "meta_ads" | "ga4" | "clarity" | "shiprocket" | "delhivery";
+  source: "shopify" | "meta_ads" | "google_ads" | "ga4" | "clarity" | "shiprocket" | "delhivery";
   reportType: string;
   /** For the file's name in Import History. */
   label: string;
