@@ -13,6 +13,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { DateRange } from "@/lib/date-range";
 import { db } from "@/lib/db";
 import { gapsWithin, type ImportCoverage } from "./coverage";
+import { COURIER_SOURCES } from "@/lib/couriers";
 import { importedSpans } from "./import-spans";
 import { eachDay, type Window } from "./period";
 
@@ -25,7 +26,7 @@ export async function shipmentCoverage(businessId: string, timeZone: string): Pr
            to_char((MAX(shipped_at) AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone})::date, 'YYYY-MM-DD') AS "to"
     FROM shipments WHERE business_id = ${businessId} AND shipped_at IS NOT NULL`);
   if (!row?.from || !row.to) return null;
-  return { from: row.from, to: row.to, gaps: gapsWithin(await importedSpans(businessId, ["prozo"], ["shipments"]), row.from, row.to) };
+  return { from: row.from, to: row.to, gaps: gapsWithin(await importedSpans(businessId, COURIER_SOURCES, ["shipments"]), row.from, row.to) };
 }
 
 // The shipments of the period, with the order's payment mode, state and value filled in where the report left them out, and

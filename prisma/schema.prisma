@@ -208,6 +208,8 @@ enum DataSourceType {
   meta_ads
   google_ads
   prozo
+  shiprocket
+  delhivery
   payu
   custom
 }

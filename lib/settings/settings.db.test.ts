@@ -208,7 +208,7 @@ describe("the integrations status", () => {
     const tenant = await createTenant("integrations");
     try {
       const blank = await integrationStatus(tenant.businessId);
-      expect(blank.map((entry) => entry.source.key)).toEqual(["shopify", "meta_ads", "google_ads", "prozo", "payu"]);
+      expect(blank.map((entry) => entry.source.key)).toEqual(["shopify", "meta_ads", "google_ads", "prozo", "shiprocket", "delhivery", "payu"]);
       expect(blank.every((entry) => entry.imports === 0 && entry.last === null)).toBe(true);
 
       await importFile(tenant, { source: "shopify", reportType: "orders", fileName: "SAMPLE-shopify-orders.csv", content: shopifyCsv(generateOrders().orders.slice(0, 30)) });

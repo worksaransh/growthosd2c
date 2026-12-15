@@ -43,9 +43,9 @@ export const PERMISSIONS = [
   },
   {
     key: "import.prozo",
-    label: "Prozo files",
+    label: "Courier files (Prozo, Shiprocket, Delhivery)",
     group: "Data imports",
-    description: "Upload, confirm and roll back Prozo imports, and see their history.",
+    description: "Upload, confirm and roll back shipment imports from Prozo, Shiprocket or Delhivery, and see their history.",
   },
   {
     key: "import.payu",
@@ -224,6 +224,9 @@ const IMPORT_PERMISSION: Record<string, PermissionKey> = {
   meta_ads: "import.meta_ads",
   google_ads: "import.google_ads",
   prozo: "import.prozo",
+  // Every courier's parcels are one kind of file, so one permission covers them all.
+  shiprocket: "import.prozo",
+  delhivery: "import.prozo",
   payu: "import.payu",
   custom: "import.other",
 };

@@ -1,7 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
+import type { CourierSource } from "@/lib/couriers";
 import type { SourceKey } from "@/lib/nav";
 
-export type ImportSource = SourceKey | "custom";
+export type ImportSource = SourceKey | CourierSource | "custom";
 
 /** The types a target field can have. */
 export type FieldType =

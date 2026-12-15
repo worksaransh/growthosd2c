@@ -15,6 +15,7 @@ import { resolveStoredPath, storedPathFor } from "@/lib/imports/storage";
 import type { ImportSummary } from "@/lib/imports/types";
 import { SPECS, type ConnectionSource } from "./catalog";
 import { CONNECTORS, SYNCABLE_SOURCES, allowLocalConnectors } from "./connectors";
+import { waybillsToTrack } from "./waybills";
 import { STUCK_AFTER_MINUTES, nextAfterFailure, nextAfterSuccess } from "./schedule";
 import { ConnectorError, type Connector, type SyncJob } from "./types";
 import { openKeys, scrub } from "./vault";
@@ -133,7 +134,8 @@ export async function runConnection(id: string, trigger: Trigger, deps: RunDeps 
 
     let jobs: SyncJob[] = [];
     try {
-      jobs = await connector.collect({ keys, account: conn.accountRef, cursor, now, latestOrderAt: latest, allowLocal: deps.allowLocal });
+      const waybills = conn.source === "delhivery" ? await waybillsToTrack(db, conn.businessId, "delhivery") : undefined;
+      jobs = await connector.collect({ keys, account: conn.accountRef, cursor, now, latestOrderAt: latest, waybills, allowLocal: deps.allowLocal });
     } catch (error) {
       await fail("connection", error);
     }

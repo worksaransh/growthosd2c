@@ -33,7 +33,7 @@ describe("catalog", () => {
     expect(getSource("meta_ads")?.reportTypes.map((t) => t.key)).toContain("ad_set_performance");
     expect(getSource("google_ads")?.reportTypes.map((t) => t.key)).toContain("search_terms");
     expect(getSource("payu")?.reportTypes.map((t) => t.key)).toContain("settlement");
-    expect(SOURCES.map((s) => s.key)).toEqual(["shopify", "meta_ads", "google_ads", "prozo", "payu", "custom"]);
+    expect(SOURCES.map((s) => s.key)).toEqual(["shopify", "meta_ads", "google_ads", "prozo", "shiprocket", "delhivery", "payu", "custom"]);
   });
 
   it("validates report types per source, and accepts any slug for custom sources", () => {

@@ -1,7 +1,7 @@
 // What each platform needs to be connected, in words a person can follow, and what the app does with it. Pure and browser-safe: the Connections
 // screen is drawn from it and the server checks every value again.
 
-export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo", "gokwik", "ga4", "clarity"] as const;
+export const CONNECTION_SOURCES = ["shopify", "meta_ads", "google_ads", "payu", "prozo", "shiprocket", "delhivery", "gokwik", "ga4", "clarity"] as const;
 export type ConnectionSource = (typeof CONNECTION_SOURCES)[number];
 
 export const isConnectionSource = (value: unknown): value is ConnectionSource => typeof value === "string" && (CONNECTION_SOURCES as readonly string[]).includes(value);
@@ -136,6 +136,37 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     reads: ["Shipments and their status", "Stock"],
     caution: "Saved keys are kept safely but Prozo isn't read automatically yet (we need their documentation first). Until then, import its reports as files.",
   },
+  shiprocket: {
+    source: "shiprocket",
+    label: "Shiprocket",
+    accountLabel: "API user's email",
+    accountPlaceholder: "api-user@yourbrand.com",
+    keys: [{ key: "password", label: "API user's password", secret: true }],
+    steps: [
+      "Shiprocket's API signs in with an email and password (it hands back a token that lasts about 10 days; the app signs in again on every read, so nothing is kept).",
+      "Use a separate API user rather than your own login: in the Shiprocket panel open Settings, then API, and add an API user with its own email address and password. Shiprocket's API documentation is at apidocs.shiprocket.in.",
+      "Enter that email as the API user's email and its password in the box. Each brand uses the Shiprocket account it ships from. Enter them here, never into a chat.",
+    ],
+    syncs: true,
+    reads: ["Every order's parcels (AWB, courier, status, pickup, delivery and return dates, payment mode)", "Parcels in NDR with the reason and delivery address"],
+    caution: "Built from Shiprocket's documentation and not yet tried with a real account. Shiprocket's order list doesn't carry freight or COD charges, so those stay empty: import its billing report for them. It re-reads the last 60 days each time, because a parcel's status keeps changing.",
+  },
+  delhivery: {
+    source: "delhivery",
+    label: "Delhivery",
+    accountLabel: "A name for this account",
+    accountPlaceholder: "parker-delhivery",
+    keys: [{ key: "apiToken", label: "API token", secret: true }],
+    steps: [
+      "Delhivery gives its API token to the client's business or customer-success manager: ask them for the production API token (12 to 16 characters). They also give a separate test token; use the production one.",
+      "The account name box is only your own label for this connection (no spaces), because Delhivery's tracking calls need nothing else.",
+      "Delhivery can only be asked about one parcel at a time, so the app asks about the open parcels it already knows and the tracking numbers on the brand's Shopify orders. Parcels booked outside Shopify arrive by importing a Delhivery report.",
+      "Paste the token here, never into a chat.",
+    ],
+    syncs: true,
+    reads: ["Status, pickup, delivery and return dates, payment mode, COD amount and delivery city, state and pincode, for each tracked parcel"],
+    caution: "Built from Delhivery's documentation and not yet tried with a real token. Delhivery's tracking doesn't carry freight charges or failed-attempt counts, so those stay empty until you import a report. Delhivery can also push each scan to the app, but that has to be set up with their team and isn't built yet.",
+  },
   gokwik: {
     source: "gokwik",
     label: "GoKwik",
@@ -190,7 +221,7 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
 
 /** How often a connection may be read, in minutes. Shopify and Meta both allow far more; an hour is plenty for a dashboard. */
 export const INTERVAL_CHOICES = [15, 30, 60, 180, 360, 720, 1440] as const;
-export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60, gokwik: 60, ga4: 360, clarity: 1440 };
+export const DEFAULT_INTERVAL_MINUTES: Record<ConnectionSource, number> = { shopify: 30, meta_ads: 60, google_ads: 60, payu: 360, prozo: 60, shiprocket: 180, delhivery: 180, gokwik: 60, ga4: 360, clarity: 1440 };
 
 export const intervalLabel = (minutes: number): string =>
   minutes < 60 ? `every ${minutes} minutes` : minutes === 60 ? "every hour" : minutes < 1440 ? `every ${minutes / 60} hours` : "once a day";
