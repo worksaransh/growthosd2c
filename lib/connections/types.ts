@@ -19,7 +19,7 @@ export type SyncJob = {
   /** Which report: "orders", "products", "inventory", "campaigns". */
   report: string;
   /** What to import it as. */
-  source: "shopify" | "meta_ads" | "ga4" | "clarity";
+  source: "shopify" | "meta_ads" | "ga4" | "clarity" | "shiprocket" | "delhivery";
   reportType: string;
   /** For the file's name in Import History. */
   label: string;
@@ -47,6 +47,8 @@ export type CollectContext = {
   now: Date;
   /** The newest order already in this brand, which tells the first sync where to start. */
   latestOrderAt: Date | null;
+  /** The parcels a courier that can only be asked about one parcel at a time should be asked about (Delhivery): the brand's open parcels and the tracking numbers on its recent orders. */
+  waybills?: string[];
   /** Reaching a platform on this computer instead of the internet, for the tests only. */
   allowLocal: boolean;
 };

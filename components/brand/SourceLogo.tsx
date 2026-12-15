@@ -17,8 +17,10 @@ const MARKS: Record<string, Mark> = {
   kwikengage: { kind: "img", src: "/logos/gokwik.svg", title: "KwikEngage" },
   prozo: { kind: "img", src: "/logos/prozo.png", title: "Prozo" },
   payu: { kind: "img", src: "/logos/payu.svg", title: "PayU" },
-  clarity: { kind: "letter", letter: "C", title: "Microsoft Clarity" },
-  proship: { kind: "letter", letter: "P", title: "Proship" },
+  shiprocket: { kind: "img", src: "/logos/shiprocket.jpg", title: "Shiprocket" },
+  delhivery: { kind: "img", src: "/logos/delhivery.png", title: "Delhivery" },
+  clarity: { kind: "img", src: "/logos/clarity.png", title: "Microsoft Clarity" },
+  proship: { kind: "img", src: "/logos/proship.png", title: "Proship" },
 };
 
 export function sourceKey(name: string): string {
@@ -32,6 +34,8 @@ export function sourceKey(name: string): string {
   if (n.includes("gokwik")) return "gokwik";
   if (n.includes("prozo")) return "prozo";
   if (n.includes("proship")) return "proship";
+  if (n.includes("shiprocket")) return "shiprocket";
+  if (n.includes("delhivery")) return "delhivery";
   if (n.includes("payu")) return "payu";
   if (n.includes("whatsapp")) return "whatsapp";
   return n;

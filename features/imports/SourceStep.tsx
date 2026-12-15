@@ -19,6 +19,8 @@ const ICONS: Record<ImportSource, LucideIcon> = {
   meta_ads: Megaphone,
   google_ads: Search,
   prozo: Truck,
+  shiprocket: Truck,
+  delhivery: Truck,
   payu: CreditCard,
   custom: FileSpreadsheet,
 };

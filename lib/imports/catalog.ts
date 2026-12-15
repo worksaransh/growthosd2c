@@ -62,6 +62,18 @@ export const SOURCES: SourceInfo[] = [
     ],
   },
   {
+    key: "shiprocket",
+    label: "Shiprocket",
+    blurb: "Shipments, delivery status, NDR and RTO",
+    reportTypes: [{ key: "shipments", label: "Shipments" }],
+  },
+  {
+    key: "delhivery",
+    label: "Delhivery",
+    blurb: "Shipments, delivery status, NDR and RTO",
+    reportTypes: [{ key: "shipments", label: "Shipments" }],
+  },
+  {
     key: "payu",
     label: "PayU",
     blurb: "Transactions, refunds, settlements",
