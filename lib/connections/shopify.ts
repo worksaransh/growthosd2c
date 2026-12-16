@@ -1,6 +1,7 @@
 // Shopify, read through its Admin GraphQL API with the store's own read-only key. What it says is written as the files Shopify's own exports are
 // (Orders, Products with Cost per item, Inventory), so the importer that already reads those reads this too.
 // The three queries were checked against Shopify's Admin schema for this store.
+import type { CatalogProduct } from "@/lib/catalog/store";
 import type { JourneyRow } from "@/lib/attribution/store";
 import { createHash } from "node:crypto";
 import { exportMoment, numericId, toCsv } from "./csv";
@@ -118,6 +119,31 @@ const STOCK_QUERY = `query SyncStock($query: String, $after: String) {
     }
   }
 }`;
+
+const CATALOG_QUERY = `query SyncCatalog($after: String) {
+  products(first: 10, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id title handle status productType vendor
+      featuredImage { url }
+      variants(first: 50) { pageInfo { hasNextPage } nodes { id sku title price compareAtPrice } }
+    }
+  }
+}`;
+
+type CatalogNode = {
+  id: string; title: string; handle: string | null; status: string | null; productType: string | null; vendor: string | null; featuredImage: { url: string } | null;
+  variants: { pageInfo: { hasNextPage: boolean }; nodes: { id: string; sku: string | null; title: string | null; price: string | null; compareAtPrice: string | null }[] };
+};
+
+/** Pure: Shopify's products as catalog rows. */
+export function catalogRows(nodes: readonly CatalogNode[]): CatalogProduct[] {
+  const num = (v: string | null) => (v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+  return nodes.map((n) => ({
+    id: numericId(n.id), title: n.title, handle: n.handle, status: n.status, productType: n.productType || null, vendor: n.vendor || null, imageUrl: n.featuredImage?.url ?? null,
+    variants: n.variants.nodes.map((v) => ({ id: numericId(v.id), sku: v.sku?.trim() || null, title: v.title && v.title !== "Default Title" ? v.title : null, price: num(v.price) ?? 0, compareAtPrice: num(v.compareAtPrice) })),
+  }));
+}
 
 const PROBE_QUERY = `query Probe { shop { name currencyCode ianaTimezone } currentAppInstallation { accessScopes { handle } } }`;
 
@@ -458,6 +484,15 @@ export function createShopifyConnector(http: Http = realHttp): Connector {
         const variants = await pages<VariantNode>(async (after) => (await run<{ productVariants: Page<VariantNode> }>(COSTS_QUERY, { query: null, after })).productVariants, 400);
         const costs = costsCsv(variants.nodes);
         jobs.push({ report: "products", source: "shopify", reportType: "products", label: "product costs", csv: costs.csv, rows: costs.rows, cursor: now.toISOString() });
+      }
+      if (due("catalog", COSTS_EVERY_MS)) {
+        try {
+          const read = await pages<CatalogNode>(async (after) => (await run<{ products: Page<CatalogNode> }>(CATALOG_QUERY, { after })).products, 100);
+          const rows = catalogRows(read.nodes);
+          if (rows.length > 0 || !read.complete) jobs.push({ report: "catalog", source: "shopify", reportType: "catalog", label: "product catalog", csv: "", rows: rows.length, cursor: read.complete ? now.toISOString() : (cursor.catalog ?? ""), catalog: rows });
+        } catch (error) {
+          jobs.push({ report: "catalog", source: "shopify", reportType: "catalog", label: "product catalog", csv: "", rows: 0, cursor: cursor.catalog ?? "", problem: `The product catalog couldn't be read: ${error instanceof Error ? error.message : "Shopify didn't answer."} Orders were still read.` });
+        }
       }
       return jobs;
     },

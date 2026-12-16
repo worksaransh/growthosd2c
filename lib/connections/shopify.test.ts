@@ -176,14 +176,16 @@ describe("the Shopify connector", () => {
           ? { body: { data: { orders: page([order({ id: "gid://shopify/Order/1", updatedAt: "2026-11-12T01:00:00Z" })], "c1") } } }
           : { body: { data: { orders: page([order({ id: "gid://shopify/Order/2", name: "#1002", updatedAt: "2026-11-13T09:30:00Z" })]) } } };
       }
+      if (query.includes("SyncCatalog")) return { body: { data: { products: page([{ id: "gid://shopify/Product/5", title: "Vector", handle: "vector", status: "ACTIVE", productType: "Pens", vendor: "Parker", featuredImage: null, variants: { pageInfo: { hasNextPage: false }, nodes: [{ id: "gid://shopify/ProductVariant/50", sku: "PEN-1", title: "Default Title", price: "500.00", compareAtPrice: null }] } }]) } } };
       return { body: { data: { productVariants: page([variant()]) } } };
     });
     const jobs = await createShopifyConnector(http).collect(context({ latestOrderAt: new Date("2026-11-10T00:00:00Z") }));
 
-    expect(core(jobs).map((job) => job.report)).toEqual(["orders", "inventory", "products"]);
+    expect(core(jobs).map((job) => job.report)).toEqual(["orders", "inventory", "products", "catalog"]);
     expect(jobs[0]).toMatchObject({ source: "shopify", reportType: "orders", rows: 2, cursor: "2026-11-13T09:30:00Z" });
     expect(core(jobs)[1]).toMatchObject({ reportType: "inventory", rows: 1, cursor: NOW.toISOString() });
     expect(core(jobs)[2]).toMatchObject({ reportType: "products", rows: 1, cursor: NOW.toISOString() });
+    expect(core(jobs)[3]).toMatchObject({ reportType: "catalog", rows: 1 });
 
     const orderCalls = calls.filter((call) => queryOf(call).includes("SyncOrders"));
     expect(orderCalls).toHaveLength(2);
@@ -201,7 +203,7 @@ describe("the Shopify connector", () => {
 
   it("later reads only ask for what changed since the last one, a little earlier, and leave slow data alone", async () => {
     const { http, calls } = fakeHttp(() => ({ body: { data: { orders: page([]) } } }));
-    const cursor = { orders: "2026-11-14T09:00:00.000Z", inventory: "2026-11-14T08:00:00.000Z", products: "2026-11-14T08:00:00.000Z" };
+    const cursor = { orders: "2026-11-14T09:00:00.000Z", inventory: "2026-11-14T08:00:00.000Z", products: "2026-11-14T08:00:00.000Z", catalog: "2026-11-14T08:00:00.000Z" };
     const jobs = await createShopifyConnector(http).collect(context({ cursor }));
     const orderCalls = calls.filter((call) => queryOf(call).includes("SyncOrders"));
     expect(orderCalls).toHaveLength(1);
@@ -232,7 +234,7 @@ describe("the Shopify connector", () => {
 
   it("reads costs on their own when only they are due", async () => {
     const { http, calls } = fakeHttp((call) => (queryOf(call).includes("SyncOrders") ? { body: { data: { orders: page([]) } } } : { body: { data: { productVariants: page([variant()]) } } }));
-    const cursor = { orders: "2026-11-14T09:00:00.000Z", inventory: "2026-11-14T08:00:00.000Z", products: "2026-11-13T08:00:00.000Z" };
+    const cursor = { orders: "2026-11-14T09:00:00.000Z", inventory: "2026-11-14T08:00:00.000Z", products: "2026-11-13T08:00:00.000Z", catalog: "2026-11-14T08:00:00.000Z" };
     const jobs = await createShopifyConnector(http).collect(context({ cursor }));
     expect(core(jobs).map((job) => job.report)).toEqual(["orders", "products"]);
     expect(calls.some((call) => queryOf(call).includes("SyncCosts"))).toBe(true);

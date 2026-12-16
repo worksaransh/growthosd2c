@@ -27,6 +27,8 @@ export type SyncJob = {
   /** Each order's first and last visit, kept as rows (see lib/attribution/store.ts). */
   drafts?: import("@/lib/drafts/store").DraftRow[];
   journeys?: import("@/lib/attribution/store").JourneyRow[];
+  /** Shopify's product catalog, kept as rows (see lib/catalog/store.ts). */
+  catalog?: import("@/lib/catalog/store").CatalogProduct[];
   /** This report couldn't be read. The others in the same sync still go through; this one is recorded as failed with this message. */
   problem?: string;
   /** GoKwik's settlement rows, read into the payment tables (see lib/payments/gokwik.ts). */

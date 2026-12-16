@@ -7,6 +7,7 @@ import path from "node:path";
 import { db } from "@/lib/db";
 import { saveDrafts } from "@/lib/drafts/store";
 import { saveJourneys } from "@/lib/attribution/store";
+import { saveCatalog } from "@/lib/catalog/store";
 import { saveClarity } from "@/lib/clarity/store";
 import { applyGokwikPayments, refundsFromSettlements } from "@/lib/payments/gokwik";
 import { cleanTraffic, saveTraffic } from "@/lib/traffic/store";
@@ -150,6 +151,12 @@ export async function runConnection(id: string, trigger: Trigger, deps: RunDeps 
           const written = await saveDrafts(db, conn.businessId, job.drafts ?? []);
           cursor[job.report] = job.cursor;
           await db.syncRun.update({ where: { id: run.id }, data: { status: written === 0 ? "nothing_new" : "ok", rowsFetched: job.rows, message: `${words(written, "draft order", "draft orders")} saved`, finishedAt: deps.now() } });
+          continue;
+        }
+        if (job.report === "catalog") {
+          const written = await saveCatalog(db, conn.businessId, job.catalog ?? []);
+          cursor[job.report] = job.cursor;
+          await db.syncRun.update({ where: { id: run.id }, data: { status: written === 0 ? "nothing_new" : "ok", rowsFetched: job.rows, message: `${words(written, "product", "products")} saved`, finishedAt: deps.now() } });
           continue;
         }
         if (job.report === "journeys") {

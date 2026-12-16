@@ -471,6 +471,10 @@ model Product {
   category         String?
   subcategory      String?
   vendor           String?
+  /// Shopify's own status: ACTIVE, DRAFT or ARCHIVED.
+  status           String?
+  handle           String?
+  imageUrl         String? @map("image_url")
 
   business Business  @relation(fields: [businessId], references: [id])
   variants Variant[]
@@ -486,6 +490,8 @@ model Variant {
   shopifyVariantId String  @map("shopify_variant_id")
   sku              String? // display/cross-system key — NOT unique, see design notes
   price            Decimal @db.Decimal(14, 2)
+  title            String?
+  compareAtPrice   Decimal? @map("compare_at_price") @db.Decimal(14, 2)
 
   product           Product             @relation(fields: [productId], references: [id])
   orderItems        OrderItem[]
