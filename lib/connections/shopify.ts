@@ -121,12 +121,12 @@ const STOCK_QUERY = `query SyncStock($query: String, $after: String) {
 }`;
 
 const CATALOG_QUERY = `query SyncCatalog($after: String) {
-  products(first: 10, after: $after) {
+  products(first: 25, after: $after) {
     pageInfo { hasNextPage endCursor }
     nodes {
       id title handle status productType vendor
       featuredImage { url }
-      variants(first: 50) { pageInfo { hasNextPage } nodes { id sku title price compareAtPrice } }
+      variants(first: 30) { pageInfo { hasNextPage } nodes { id sku title price compareAtPrice } }
     }
   }
 }`;
@@ -487,7 +487,7 @@ export function createShopifyConnector(http: Http = realHttp): Connector {
       }
       if (due("catalog", COSTS_EVERY_MS)) {
         try {
-          const read = await pages<CatalogNode>(async (after) => (await run<{ products: Page<CatalogNode> }>(CATALOG_QUERY, { after })).products, 100);
+          const read = await pages<CatalogNode>(async (after) => (await run<{ products: Page<CatalogNode> }>(CATALOG_QUERY, { after })).products, 400);
           const rows = catalogRows(read.nodes);
           if (rows.length > 0 || !read.complete) jobs.push({ report: "catalog", source: "shopify", reportType: "catalog", label: "product catalog", csv: "", rows: rows.length, cursor: read.complete ? now.toISOString() : (cursor.catalog ?? ""), catalog: rows });
         } catch (error) {
