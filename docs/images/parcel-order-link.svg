@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 330" role="img" aria-labelledby="t d" font-family="Segoe UI, Arial, sans-serif">
+  <title id="t">How a courier parcel is tied to its Shopify order</title>
+  <desc id="d">Prozo's own order reference does not match the Shopify order number. Shopify keeps the tracking number on each shipped order, and the parcel's AWB is that number, so the app links them by AWB.</desc>
+  <rect width="1000" height="330" rx="14" fill="#f4f5fa"/>
+  <text x="500" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#14151f">Tying parcels to orders</text>
+
+  <rect x="30" y="64" width="270" height="150" rx="10" fill="#fff" stroke="#cfd1de"/>
+  <text x="165" y="92" text-anchor="middle" font-size="14" font-weight="700" fill="#14151f">Prozo / Proship parcel</text>
+  <g font-size="13" fill="#14151f">
+    <text x="50" y="122">AWB: <tspan font-weight="700">AWB100</tspan></text>
+    <text x="50" y="146">Courier: Xpressbees_FWD_AIR_REG</text>
+    <text x="50" y="170">Order reference:</text>
+    <text x="50" y="190" fill="#d03b3b">170609062026_1784549221363</text>
+  </g>
+
+  <rect x="700" y="64" width="270" height="150" rx="10" fill="#fff" stroke="#cfd1de"/>
+  <text x="835" y="92" text-anchor="middle" font-size="14" font-weight="700" fill="#14151f">Shopify order</text>
+  <g font-size="13" fill="#14151f">
+    <text x="720" y="122">Order: <tspan font-weight="700">#3063</tspan></text>
+    <text x="720" y="146">Fulfilment tracking numbers:</text>
+    <text x="720" y="170" font-weight="700">AWB100  AWB101</text>
+    <text x="720" y="190" fill="#666880">read by the Shopify connector</text>
+  </g>
+
+  <path d="M300 139H398" stroke="#d03b3b" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+  <path d="M602 139H698" stroke="#d03b3b" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
+  <rect x="400" y="100" width="200" height="78" rx="10" fill="#fff" stroke="#d03b3b" stroke-dasharray="6 5"/>
+  <text x="500" y="128" text-anchor="middle" font-size="13" font-weight="700" fill="#d03b3b">Order reference</text>
+  <text x="500" y="148" text-anchor="middle" font-size="13" fill="#d03b3b">does not match the order</text>
+  <text x="500" y="166" text-anchor="middle" font-size="13" fill="#d03b3b">(0 of 1,320 parcels)</text>
+
+  <path d="M165 214V262H500" stroke="#0ca30c" stroke-width="3" fill="none"/>
+  <path d="M835 214V262H500" stroke="#0ca30c" stroke-width="3" fill="none"/>
+  <rect x="330" y="240" width="340" height="62" rx="12" fill="#e9f7e9" stroke="#0ca30c" stroke-width="2"/>
+  <text x="500" y="266" text-anchor="middle" font-size="14" font-weight="700" fill="#006300">Link by AWB: parcel AWB = a tracking number on the order</text>
+  <text x="500" y="288" text-anchor="middle" font-size="13" fill="#14151f">916 of 1,320 brand-a parcels linked; the rest shipped before Shopify's 60-day window</text>
+</svg>

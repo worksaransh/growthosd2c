@@ -1,0 +1,53 @@
+# The checks every change has to pass. Runs on every push and pull request, and can be started by hand.
+# It is the same gate as `npm run check -- --db --build` on a computer (scripts/check.mjs).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: d2c_growth
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway values: this database exists only for the run. The database tests use `d2c_growth_test` beside it and create it themselves.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/d2c_growth
+      AUTH_SECRET: ci-only-secret-that-protects-nothing-0123456789
+      AUTH_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npx eslint
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Unit tests
+        run: npx vitest run
+      - name: Database tests
+        run: npx vitest run --config vitest.db.config.mts
+      - name: Production build
+        run: npx next build

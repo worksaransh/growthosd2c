@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/* Design tokens. Light is the base; dark is its own selected set of values (not an inversion)
+   and follows the OS setting. Status colors are fixed and never double as series colors; they
+   always ship with an icon and a label. */
+:root {
+  color-scheme: light;
+  --page: #f4f5fa;
+  --surface: #ffffff;
+  --ink: #14151f;
+  --ink-2: #4a4c5e;
+  /* 5.2:1 on the surface: used for 12px helper text, which needs 4.5:1. */
+  --muted: #666880;
+  --line: #e6e7ef;
+  --line-strong: #cfd1de;
+  --wash: rgba(67, 56, 202, 0.06);
+  --accent: #4338ca;
+  --on-accent: #ffffff;
+  --good: #0ca30c;
+  --good-ink: #006300;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --critical: #d03b3b;
+  --card-shadow: 0 1px 2px rgba(20, 21, 31, 0.04), 0 4px 14px rgba(20, 21, 31, 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0e0f16;
+    --surface: #181925;
+    --ink: #f5f5fa;
+    --ink-2: #c4c6d6;
+    --muted: #9395aa;
+    --line: #2a2c3c;
+    --line-strong: #3a3d52;
+    --wash: rgba(139, 147, 255, 0.1);
+    --accent: #8b93ff;
+    --on-accent: #0e0f16;
+    --good-ink: #0ca30c;
+    /* The light-mode red is 3.6:1 on the dark surface; this one is about 6:1. */
+    --critical: #f0716b;
+    --card-shadow: none;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-wash: var(--wash);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-warning: var(--warning);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Form fields are 16px on a phone. Below that, iOS Safari zooms the page in when a field is focused and leaves it zoomed. Written outside the
+   utility layer on purpose so it wins over the `text-sm` the fields carry on a larger screen. */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* One look for the whole app. Primary controls (the ink-filled ones) take the accent colour; cards are white, rounded and softly lifted off the tinted page. */
+.bg-ink.text-page {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+[class~="bg-surface"][class~="rounded-lg"][class~="border"] {
+  box-shadow: var(--card-shadow);
+}
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}

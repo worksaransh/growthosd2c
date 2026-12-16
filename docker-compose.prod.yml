@@ -1,0 +1,39 @@
+# Runs the whole app on a server: Postgres, the web app and the background worker.
+#   1. Copy .env.example to .env and fill in the secrets (DATABASE_URL is set below, so leave it out of .env).
+#   2. docker compose -f docker-compose.prod.yml up -d --build
+# Put a reverse proxy with HTTPS (Caddy, nginx or Cloudflare Tunnel) in front of port 3000 and set PUBLIC_BASE_URL in .env to its address.
+# NOT yet run by the author: test it on a spare machine first.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: d2c
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: d2c_growth
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on: [db]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://d2c:${POSTGRES_PASSWORD}@db:5432/d2c_growth
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads:/app/uploads
+  worker:
+    build: .
+    restart: unless-stopped
+    depends_on: [db]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://d2c:${POSTGRES_PASSWORD}@db:5432/d2c_growth
+    command: ["npm", "run", "worker"]
+    volumes:
+      - uploads:/app/uploads
+volumes:
+  dbdata:
+  uploads:
