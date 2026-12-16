@@ -59,20 +59,34 @@ export const deliveredRoas = (kept: number, spend: number): number | null => (sp
 
 type Row = { paymentType: string | null; netRevenue: number; outcome: Outcome };
 
-/** Each order that stood in the window, with what its parcels say (tied the way Data, Reconciliation ties them: by the order number or Shopify id the shipment file names, or by tracking number); the return rates come from every delivered and returned parcel of the brand. */
-export async function loadDeliveredRevenue(businessId: string, w: Window): Promise<DeliveredRevenue | null> {
+/** What each order's parcels say: returned if any parcel came back, else delivered if any was delivered, else open. Tied by the order number or Shopify id the shipment file names, or by tracking number. Joins an `o` from ORDERS(). */
+export const PARCEL_OUTCOME = (businessId: string) => ({
+  join: Prisma.sql`LEFT JOIN shipments s ON s.business_id = ${businessId} AND (
+      lower(regexp_replace(o.order_number, '^#+', '')) = lower(s.order_ref) OR o.shopify_order_id = s.order_ref OR o.shopify_order_id = s.linked_order_id)`,
+  outcome: Prisma.sql`CASE WHEN bool_or(s.status = 'rto') THEN 'returned' WHEN bool_or(s.status = 'delivered') THEN 'delivered' ELSE 'open' END`,
+});
+
+/** The share of finished parcels that came back, by payment type, from every delivered and returned parcel of the brand. Null when no parcel was ever imported. */
+export async function loadReturnRates(businessId: string): Promise<ReturnRates | null> {
   const parcels = await loadParcels(businessId);
   if (parcels.length === 0) return null;
   const model = fit(parcels);
   const rate = (tally: { n: number; rto: number } | undefined) => (tally && tally.n > 0 ? tally.rto / tally.n : null);
-  const rates: ReturnRates = { cod: rate(model.byType.get("cod")), prepaid: rate(model.byType.get("prepaid")), overall: rate(model.overall) };
+  return { cod: rate(model.byType.get("cod")), prepaid: rate(model.byType.get("prepaid")), overall: rate(model.overall) };
+}
+
+export const paymentTypeOf = (type: string | null): OrderOutcome["paymentType"] => (type === "cod" || type === "prepaid" ? type : null);
+
+/** Each order that stood in the window, with what its parcels say; the return rates come from every delivered and returned parcel of the brand. */
+export async function loadDeliveredRevenue(businessId: string, w: Window): Promise<DeliveredRevenue | null> {
+  const rates = await loadReturnRates(businessId);
+  if (!rates) return null;
+  const parcel = PARCEL_OUTCOME(businessId);
   const rows = await db.$queryRaw<Row[]>(Prisma.sql`
     WITH ${ORDERS(businessId, w)}
-    SELECT o.payment_type AS "paymentType", o.net_revenue::float8 AS "netRevenue",
-      CASE WHEN bool_or(s.status = 'rto') THEN 'returned' WHEN bool_or(s.status = 'delivered') THEN 'delivered' ELSE 'open' END AS outcome
-    FROM o LEFT JOIN shipments s ON s.business_id = ${businessId} AND (
-      lower(regexp_replace(o.order_number, '^#+', '')) = lower(s.order_ref) OR o.shopify_order_id = s.order_ref OR o.shopify_order_id = s.linked_order_id)
+    SELECT o.payment_type AS "paymentType", o.net_revenue::float8 AS "netRevenue", ${parcel.outcome} AS outcome
+    FROM o ${parcel.join}
     WHERE o.cancelled_at IS NULL
     GROUP BY o.id, o.payment_type, o.net_revenue`);
-  return deliveredRevenue(rows.map((r) => ({ paymentType: r.paymentType === "cod" || r.paymentType === "prepaid" ? r.paymentType : null, netRevenue: Number(r.netRevenue), outcome: r.outcome })), rates);
+  return deliveredRevenue(rows.map((r) => ({ paymentType: paymentTypeOf(r.paymentType), netRevenue: Number(r.netRevenue), outcome: r.outcome })), rates);
 }
