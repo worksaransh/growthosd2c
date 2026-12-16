@@ -1,4 +1,5 @@
 import { DataTable } from "@/components/ui/DataTable";
+import { DataStatusBadge } from "@/components/ui/DataStatusBadge";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { Notice } from "@/components/ui/Notice";
 import { AccessDenied } from "@/features/access/AccessDenied";
@@ -24,9 +25,10 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
       </>
     );
   }
-  const r = await campaignPayback(user.businessId, windowOf(scope.range, timeZone));
+  const r = await campaignPayback(user.businessId, windowOf(scope.range, timeZone), scope.range);
   const matchedShare = r.taggedOrders ? r.matchedOrders / r.taggedOrders : null;
   const matchedRevenue = r.rows.reduce((a, x) => a + x.revenue, 0);
+  const matchedKept = r.shipmentsImported ? r.rows.reduce((a, x) => a + (x.keptRevenue ?? 0), 0) : null;
 
   return (
     <>
@@ -36,13 +38,14 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
           {r.unmatched.orders > 0
             ? `${formatInteger(r.unmatched.orders)} of ${formatInteger(r.taggedOrders)} Meta-tagged orders (${formatInr(r.unmatched.revenue)}) carry a tag that is not a campaign name, such as an ad-set name, a slug or a numeric id, so they cannot be credited to a campaign below. `
             : "Every Meta-tagged order matched a campaign. "}
-          To fix it going forward, tag each ad&apos;s link with <code>utm_campaign={"{{campaign.name}}"}</code> in Meta. Revenue here is what the buyer paid less refunds; it is the buyer&apos;s last visit, not Meta&apos;s own claim.
+          To fix it going forward, tag each ad&apos;s link with <code>utm_campaign={"{{campaign.name}}"}</code> in Meta. Revenue here is Shopify&apos;s net revenue (the figure the P&amp;L uses) on the buyer&apos;s last visit, not Meta&apos;s own claim. Revenue kept takes out orders whose parcel came back; parcels still on their way, or with no courier report yet, count at your own return rate for that payment type, so those rows are Estimated.
         </Notice>
 
-        <section aria-label="Campaign payback totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label="Campaign payback totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <KpiCard label="Meta spend (campaigns)" unit="inr" polarity="neutral" status="actual" value={r.spend} noComparison />
           <KpiCard label="Matched orders" unit="integer" polarity="higher_is_better" status="actual" value={r.matchedOrders} noComparison />
-          <KpiCard label="Matched revenue" unit="inr" polarity="higher_is_better" status="actual" value={matchedRevenue} noComparison />
+          <KpiCard label="Matched revenue" unit="inr" polarity="higher_is_better" status="calculated" value={matchedRevenue} noComparison />
+          <KpiCard label="Matched revenue kept after RTO" unit="inr" polarity="higher_is_better" status={r.rows.some((x) => x.openOrders > 0) ? "estimated" : "calculated"} value={matchedKept} reason="No courier report is imported, so returns can't be taken out" noComparison />
           <KpiCard label="Orders matched to a campaign" unit="percent" polarity="higher_is_better" status="actual" value={matchedShare} reason="No Meta-tagged orders" noComparison />
         </section>
 
@@ -56,9 +59,33 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
               { key: "c", header: "Campaign", render: (x) => <span className="font-medium">{x.campaign}</span> },
               { key: "s", header: "Spend", align: "right", render: (x) => formatInr(x.spend) },
               { key: "o", header: "Orders", align: "right", render: (x) => formatInteger(x.orders) },
-              { key: "rev", header: "Revenue", align: "right", hideOnNarrow: true, render: (x) => formatInr(x.revenue) },
-              { key: "cpo", header: "Cost per order", align: "right", render: (x) => (x.costPerOrder === null ? dash : formatInr(x.costPerOrder)) },
-              { key: "roas", header: "Return on spend", align: "right", render: (x) => (x.roas === null ? dash : `${formatRatio(x.roas)}x`) },
+              { key: "rev", header: "Net revenue", align: "right", hideOnNarrow: true, render: (x) => formatInr(x.revenue) },
+              { key: "kept", header: "Revenue kept after RTO", align: "right", render: (x) => (x.keptRevenue === null || x.orders === 0 ? dash : formatInr(x.keptRevenue)) },
+              { key: "cpo", header: "Cost per order", align: "right", hideOnNarrow: true, render: (x) => (x.costPerOrder === null ? dash : formatInr(x.costPerOrder)) },
+              { key: "roas", header: "Shopify ROAS", align: "right", hideOnNarrow: true, render: (x) => (x.roas === null ? dash : formatRatio(x.roas)) },
+              {
+                key: "droas",
+                header: "Delivered ROAS",
+                align: "right",
+                render: (x) => (
+                  <span className="inline-flex flex-col items-end gap-0.5">
+                    <span>{x.deliveredRoas === null ? dash : formatRatio(x.deliveredRoas)}</span>
+                    <DataStatusBadge status={x.deliveredStatus} />
+                  </span>
+                ),
+              },
+              {
+                key: "proas",
+                header: "Meta's ROAS",
+                align: "right",
+                hideOnNarrow: true,
+                render: (x) => (
+                  <span className="inline-flex flex-col items-end gap-0.5">
+                    <span>{x.platformRoas === null ? dash : formatRatio(x.platformRoas)}</span>
+                    <DataStatusBadge status={x.platformStatus} />
+                  </span>
+                ),
+              },
             ]}
           />
         </section>

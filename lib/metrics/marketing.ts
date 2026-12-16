@@ -11,7 +11,7 @@
 import { Prisma, type DataSourceType } from "@/generated/prisma/client";
 import type { DateRange } from "@/lib/date-range";
 import { db } from "@/lib/db";
-import { gapsWithin, intersectCoverage, type ImportCoverage } from "./coverage";
+import { gapsWithin, intersectCoverage, rangeCoverage, type ImportCoverage, type PeriodCoverage } from "./coverage";
 import { importedSpans } from "./import-spans";
 import { eachDay } from "./period";
 
@@ -41,6 +41,12 @@ async function channelCoverage(businessId: string, channel: AdChannelKey): Promi
  */
 export async function adCoverage(businessId: string, channels: readonly AdChannelKey[] = AD_CHANNELS): Promise<AdCoverage> {
   return intersectCoverage(await Promise.all(channels.map((channel) => channelCoverage(businessId, channel))));
+}
+
+/** Each channel's own coverage, for the lines that show Meta and Google spend apart. */
+export async function adChannelCoverage(businessId: string): Promise<Record<AdChannelKey, AdCoverage>> {
+  const [meta, google] = await Promise.all([channelCoverage(businessId, "meta"), channelCoverage(businessId, "google")]);
+  return { meta, google };
 }
 
 // The rows of the period at the depth that is used. The one place that decides what counts; every query starts here.
@@ -146,4 +152,16 @@ export async function adsByCampaign(businessId: string, range: DateRange, channe
 export async function adsByChannel(businessId: string, range: DateRange): Promise<Record<AdChannelKey, AdsSummary>> {
   const entries = await Promise.all(AD_CHANNELS.map(async (channel) => [channel, await adsSummary(businessId, range, [channel])] as const));
   return Object.fromEntries(entries) as Record<AdChannelKey, AdsSummary>;
+}
+
+export type ChannelSpend = { spend: number; covered: PeriodCoverage };
+export type AdSplit = Record<AdChannelKey, ChannelSpend>;
+
+/** Spend per channel for the period, each with how much of the period that channel's own reports cover (so a channel with nothing imported is Missing, not zero). */
+export async function adSplit(businessId: string, range: DateRange, coverage: Record<AdChannelKey, AdCoverage>): Promise<AdSplit> {
+  const by = await adsByChannel(businessId, range);
+  return {
+    meta: { spend: by.meta.spend, covered: rangeCoverage(range, coverage.meta) },
+    google: { spend: by.google.spend, covered: rangeCoverage(range, coverage.google) },
+  };
 }

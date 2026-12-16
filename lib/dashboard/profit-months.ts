@@ -2,7 +2,7 @@ import { expensesInRange } from "@/lib/costs/expenses";
 import type { ExpenseRow } from "@/lib/costs/types";
 import { addMonths, endOfMonth, startOfMonth, type DateRange } from "@/lib/date-range";
 import { periodCoverage } from "@/lib/metrics/kpis";
-import { adsSummary, type AdCoverage } from "@/lib/metrics/marketing";
+import { adChannelCoverage, adSplit, adsSummary, type AdCoverage } from "@/lib/metrics/marketing";
 import { buildStatement, type Statement } from "@/lib/metrics/profit-statement";
 import { EMPTY_PROFIT, profitSummary, type ProfitSummary } from "@/lib/metrics/profitability";
 import { windowOf } from "@/lib/metrics/period";
@@ -43,18 +43,20 @@ export async function profitByMonth(inputs: MonthInputs): Promise<MonthStatement
     months.push({ month: cursor.slice(0, 7), range: { from, to }, partial: from !== cursor || to !== last });
   }
   const shown = months.slice(-MAX_MONTHS);
+  const channelCoverage = await adChannelCoverage(businessId);
   return Promise.all(
     shown.map(async (entry) => {
       const covered = periodCoverage(entry.range, orders);
-      const [profit, spend] = await Promise.all([
+      const [profit, spend, split] = await Promise.all([
         covered === "none" ? Promise.resolve(EMPTY_PROFIT) : profitSummary(businessId, windowOf(entry.range, timeZone), timeZone),
         adsSummary(businessId, entry.range),
+        adSplit(businessId, entry.range, channelCoverage),
       ]);
       const statement = buildStatement({
         profit,
         ordersCovered: covered,
         shipmentsImported,
-        ads: { spend: spend.spend, covered: periodCoverage(entry.range, ads) },
+        ads: { spend: spend.spend, covered: periodCoverage(entry.range, ads), split },
         expenses: expenses.length === 0 ? null : expensesInRange(expenses, entry.range),
       });
       return { ...entry, profit, statement };

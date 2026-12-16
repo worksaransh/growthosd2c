@@ -78,7 +78,7 @@ export const PROFIT_DEFINITIONS: [label: string, definition: string][] = [
   ["Shipping", "What the courier charged for the order's parcels (the report's total for each), else the Shipping estimate from Cost Master (plus the COD fee estimate for a cash-on-delivery order). An order with neither is left out and counted, never taken as free."],
   ["Cost of orders that came back", "The same for orders whose parcel came back to you: the charges going out and coming back, else the estimates (plus the return-shipping estimate)."],
   ["Payment gateway fees", "The gateway's fee and the GST on it for the order's payment, else the payment-fee estimate for an order paid online. A cash-on-delivery order has none: the courier's COD fee is in its charge."],
-  ["Marketing spend", "All ad spend over the days of the period, from the Meta and Google reports. It is not shared among orders: product contribution is shown before it."],
+  ["Marketing spend", "All ad spend over the days of the period, from the Meta and Google reports. It is shown apart as Meta Ads and Google Ads under the total; a channel with no spend imported for the period is Missing, not zero, and the total then holds the other channel only. It is not shared among orders: product contribution is shown before it."],
   ["Contribution before marketing", "Revenue kept less product cost, packaging, warehouse and other costs, shipping, the cost of orders that came back and payment fees."],
   ["Contribution", "Contribution before marketing less marketing spend. It is not profit: fixed expenses haven't been taken off."],
   ["Contribution margin", "Contribution ÷ revenue kept."],

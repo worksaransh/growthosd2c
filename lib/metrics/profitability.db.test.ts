@@ -16,7 +16,7 @@ import { generateOrders, shopifyCsv } from "@/lib/samples/shopify";
 import { SAMPLE_EXPENSES, SAMPLE_RULES, ordersTruth, productsTruth, summarizeTruth, type SampleReports } from "@/lib/samples/costs";
 import { createTenant, importFile, type Tenant } from "@/tests/db/harness";
 import { expectWorkbookToAgree } from "@/tests/export-workbook";
-import { adCoverage } from "./marketing";
+import { adChannelCoverage, adCoverage, adSplit } from "./marketing";
 import { shipmentCoverage } from "./operations";
 import { paymentCoverage } from "./payments";
 import { windowOf } from "./period";
@@ -235,6 +235,19 @@ describe("profitability, against the database and the sample's own logic", () =>
       expect(got.lines.map((line) => line.status)).toEqual(want.lines.map((line) => line.status));
     });
 
+    it("reads Meta and Google spend apart for a period, each with its own coverage, adding up to the total", async () => {
+      const range = { from: "2026-10-01", to: "2026-10-31" };
+      const split = await adSplit(tenant.businessId, range, await adChannelCoverage(tenant.businessId));
+      expect(split.meta.spend).toBeCloseTo(adsTruth(metaCampaigns, range.from, range.to).spend, 1);
+      expect(split.google.spend).toBeCloseTo(adsTruth(google, range.from, range.to).spend, 1);
+      expect(split.meta.covered).toBe("complete");
+      expect(split.google.covered).toBe("complete");
+      // A period after both reports end is not covered by either channel: Missing, not a zero.
+      const after = await adSplit(tenant.businessId, { from: "2027-03-01", to: "2027-03-31" }, await adChannelCoverage(tenant.businessId));
+      expect(after.meta.covered).toBe("none");
+      expect(after.google.covered).toBe("none");
+    });
+
     it("takes the sample expenses off contribution: monthly amounts by day, a one-off on its date", () => {
       const october = expensesInRange(EXPENSE_ROWS, { from: "2026-10-01", to: "2026-10-31" });
       // Rent and salaries for the whole month, software for the 20 days it ran, and the photoshoot on its day.
@@ -255,6 +268,9 @@ describe("profitability, against the database and the sample's own logic", () =>
       expect(total(document, "cogs")).toBeCloseTo(truth.cogs.actual + truth.cogs.estimated, 1);
       expect(total(document, "before")).toBeCloseTo(statement.contributionBeforeMarketing, 1);
       expect(total(document, "marketing")).toBeCloseTo(spendTruth("2026-10-01", "2026-10-31"), 1);
+      expect(total(document, "marketingMeta")).toBeCloseTo(adsTruth(metaCampaigns, "2026-10-01", "2026-10-31").spend, 1);
+      expect(total(document, "marketingGoogle")).toBeCloseTo(adsTruth(google, "2026-10-01", "2026-10-31").spend, 1);
+      expect(total(document, "marketingMeta") + total(document, "marketingGoogle")).toBeCloseTo(total(document, "marketing"), 1);
       expect(total(document, "contribution")).toBeCloseTo(statement.contribution, 1);
       expect(total(document, "margin")).toBeCloseTo(statement.contribution / truth.keptRevenue, 4);
     });

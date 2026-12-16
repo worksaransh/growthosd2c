@@ -61,7 +61,7 @@ export default async function ContributionMarginPage(props: PageProps<"/profitab
                 </h2>
                 <p className="text-sm text-ink-2">Every cost taken off revenue, with how far to trust it. A cost that couldn&apos;t be known is shown as a dash and listed above, never counted as nothing.</p>
               </div>
-              <StatementTable caption="From revenue to contribution" statement={statement} hide={["fixed_expenses", "other_expenses", "operating_profit"]} />
+              <StatementTable caption="From revenue to contribution" statement={statement} hide={["fixed_expenses", "other_expenses", "operating_profit"]} query={ctx.query} />
               <p className="text-xs text-muted">Rounded to the rupee here; the exports carry the paise. Shopify&apos;s net revenue includes GST: see the last line.</p>
             </section>
 
