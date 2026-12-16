@@ -116,12 +116,13 @@ export const SPECS: Record<ConnectionSource, SourceSpec> = {
     accountPlaceholder: "your merchant key",
     keys: [{ key: "salt", label: "Merchant salt", secret: true }],
     steps: [
-      "In the PayU merchant dashboard find the merchant key and salt (the API credentials).",
-      "They are powerful. The app only uses them to read transactions, refunds and settlements.",
+      "PayU merchant dashboard, Developer, API Keys, View Details (it asks for your password or a code). It shows the Merchant key and the Salt.",
+      "Each PayU merchant ID (MID) has its own key and salt, so each brand needs its own connection with its own MID's key.",
+      "Paste the key into Merchant key and the salt into Merchant salt here, never into a chat. The salt only signs the request in the app; it is never sent to PayU.",
     ],
-    syncs: false,
-    reads: ["Transactions", "Refunds", "Settlements (payouts)"],
-    caution: "Saved keys are kept safely but PayU isn't read automatically yet. Until it is, import its reports as files.",
+    syncs: true,
+    reads: ["Payments: amount, status, mode and bank, by day"],
+    caution: "Reads payments only, not tried yet on a real merchant: use Test key first. Settlements (fees, payouts) and refunds are still imported from PayU's reports as files.",
   },
   prozo: {
     source: "prozo",
