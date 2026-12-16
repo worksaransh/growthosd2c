@@ -8,13 +8,15 @@ import { formatInr, formatInteger, formatPercent } from "@/lib/format";
 import { ratio } from "@/lib/metrics/formulas";
 import { hasOrderSources, sourceCoverage } from "@/lib/metrics/order-sources";
 import { windowOf } from "@/lib/metrics/period";
-import { NOT_SET, ordersByUtm, utmLabel, type UtmDimension, type UtmModel } from "@/lib/metrics/utm-report";
+import { NOT_SET, utmLabel, utmReport, type UtmDimension, type UtmModel } from "@/lib/metrics/utm-report";
 
 const dash = "—";
 const DIMENSIONS: { key: UtmDimension; label: string }[] = [
   { key: "source", label: "utm_source" },
   { key: "medium", label: "utm_medium" },
   { key: "campaign", label: "utm_campaign" },
+  { key: "content", label: "utm_content" },
+  { key: "term", label: "utm_term" },
   { key: "combo", label: "Source / medium / campaign" },
 ];
 const MODELS: { key: UtmModel; label: string }[] = [
@@ -53,10 +55,12 @@ export default async function UtmPage(props: PageProps<"/marketing/utm">) {
   };
 
   const w = windowOf(scope.range, timeZone);
-  const [rows, coverage] = await Promise.all([ordersByUtm(user.businessId, w, model, dimension), sourceCoverage(user.businessId, w)]);
+  const [report, coverage] = await Promise.all([utmReport(user.businessId, w, scope.range, model, dimension), sourceCoverage(user.businessId, w)]);
+  const { rows } = report;
   const totalOrders = rows.reduce((s, r) => s + r.orders, 0);
   const totalRevenue = rows.reduce((s, r) => s + r.revenue, 0);
   const untagged = rows.filter((r) => (dimension === "combo" ? !r.source && !r.medium && !r.campaign : utmLabel(r, dimension) === NOT_SET)).reduce((s, r) => s + r.orders, 0);
+  const showSpend = dimension === "campaign";
 
   const pill = (active: boolean) => `rounded-full border px-3 py-1 text-sm ${active ? "border-transparent bg-accent text-white" : "border-border hover:bg-surface-2"}`;
   return (
@@ -82,8 +86,7 @@ export default async function UtmPage(props: PageProps<"/marketing/utm">) {
 
         <Notice tone="info" title="How the tags are read">
           Ad links are tagged by hand, so one thing is often written several ways. Source and medium are compared in lower case with dashes and spaces as underscores (&quot;Facebook&quot; and &quot;facebook&quot;, &quot;paid-social&quot; and
-          &quot;paid_social&quot; are one row); a campaign is compared in lower case. Orders with no tag are kept as &quot;{NOT_SET}&quot; so the rows always add up to every order. Revenue is what the buyer paid less refunds; cancelled orders
-          are left out.
+          &quot;paid_social&quot; are one row); campaign, content and term are compared in lower case. Orders with no tag are kept as &quot;{NOT_SET}&quot; so the rows always add up to every order. Revenue is net revenue as everywhere else in the app (items less discounts and refunds; cancelled orders are left out). Kept is that revenue once orders whose parcel came back are taken out; open parcels use your own return rate, so it is partly an estimate.
           {untagged > 0 && ` ${formatInteger(untagged)} of ${formatInteger(totalOrders)} orders have no ${dimension === "combo" ? "tag at all" : dimensionLabel}.`}
         </Notice>
         {coverage.orders > coverage.attributed && (
@@ -92,6 +95,15 @@ export default async function UtmPage(props: PageProps<"/marketing/utm">) {
           </Notice>
         )}
 
+        {showSpend && report.spendTotal !== null && (
+          <Notice tone="info" title={`Spend is matched for ${formatInr(report.spendMatched)} of ${formatInr(report.spendTotal)} ad spend in this period`}>
+            Spend is shown only where the utm_campaign equals an ad campaign&apos;s name (Meta or Google, ignoring case and spacing). Tags that are an ad-set name, a slug or a numeric id show a dash: the unmatched part is the size of the tagging
+            problem, not hidden. Spend and ROAS are for the period selected, so they line up with the orders shown only on last visit.
+          </Notice>
+        )}
+        {report.rows.length > 0 && !report.shipmentsImported && (
+          <Notice tone="info" title="Kept after returns is missing">Import a courier report (Prozo or Proship) so returned orders can be taken out.</Notice>
+        )}
         <DataTable
           caption={`Orders and revenue by ${dimensionLabel}, ${model} visit`}
           rows={rows}
@@ -101,6 +113,14 @@ export default async function UtmPage(props: PageProps<"/marketing/utm">) {
             { key: "orders", header: "Orders", align: "right", render: (r) => formatInteger(r.orders) },
             { key: "revenue", header: "Revenue", align: "right", render: (r) => formatInr(r.revenue) },
             { key: "aov", header: "Avg order", align: "right", hideOnNarrow: true, render: (r) => (r.orders ? formatInr(r.revenue / r.orders) : dash) },
+            { key: "kept", header: "Kept after returns", align: "right", render: (r) => (r.keptRevenue === null ? dash : formatInr(r.keptRevenue)) },
+            ...(showSpend
+              ? [
+                  { key: "spend", header: "Ad spend", align: "right" as const, render: (r: (typeof rows)[number]) => (r.spend === null ? dash : formatInr(r.spend)) },
+                  { key: "roas", header: "ROAS", align: "right" as const, render: (r: (typeof rows)[number]) => (r.roas === null ? dash : `${r.roas.toFixed(2)}x`) },
+                  { key: "droas", header: "Delivered ROAS", align: "right" as const, render: (r: (typeof rows)[number]) => (r.deliveredRoas === null ? dash : `${r.deliveredRoas.toFixed(2)}x`) },
+                ]
+              : []),
             {
               key: "share",
               header: "Share of revenue",

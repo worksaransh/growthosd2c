@@ -3,7 +3,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { channelOf, type Visit } from "./channel";
 
-export type VisitRow = Visit & { campaign: string | null };
+export type VisitRow = Visit & { campaign: string | null; content?: string | null; term?: string | null };
 export type JourneyRow = { orderId: string; ready: boolean; daysToConversion: number | null; first: VisitRow | null; last: VisitRow | null };
 
 export async function saveJourneys(db: PrismaClient, businessId: string, incoming: readonly JourneyRow[]): Promise<number> {
@@ -24,10 +24,14 @@ export async function saveJourneys(db: PrismaClient, businessId: string, incomin
     firstSource: r.first?.utmSource ?? r.first?.source ?? null,
     firstMedium: r.first?.utmMedium ?? null,
     firstCampaign: r.first?.campaign ?? null,
+    firstContent: r.first?.content ?? null,
+    firstTerm: r.first?.term ?? null,
     lastChannel: r.last ? channelOf(r.last) : null,
     lastSource: r.last?.utmSource ?? r.last?.source ?? null,
     lastMedium: r.last?.utmMedium ?? null,
     lastCampaign: r.last?.campaign ?? null,
+    lastContent: r.last?.content ?? null,
+    lastTerm: r.last?.term ?? null,
   }));
   await db.$transaction(async (tx) => {
     await tx.orderAttribution.deleteMany({ where: { businessId, shopifyOrderId: { in: data.map((d) => d.shopifyOrderId) } } });

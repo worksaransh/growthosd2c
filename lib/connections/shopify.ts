@@ -74,17 +74,17 @@ const JOURNEY_QUERY = `query SyncJourneys($query: String!, $after: String) {
       id
       customerJourneySummary {
         ready daysToConversion
-        firstVisit { source sourceType utmParameters { source medium campaign } }
-        lastVisit { source sourceType utmParameters { source medium campaign } }
+        firstVisit { source sourceType utmParameters { source medium campaign content term } }
+        lastVisit { source sourceType utmParameters { source medium campaign content term } }
       }
     }
   }
 }`;
 
-type VisitNode = { source: string | null; sourceType: string | null; utmParameters: { source: string | null; medium: string | null; campaign: string | null } | null } | null;
+type VisitNode = { source: string | null; sourceType: string | null; utmParameters: { source: string | null; medium: string | null; campaign: string | null; content?: string | null; term?: string | null } | null } | null;
 type JourneyNode = { id: string; customerJourneySummary: { ready: boolean; daysToConversion: number | null; firstVisit: VisitNode; lastVisit: VisitNode } | null };
 
-const visitOf = (v: VisitNode) => (v ? { source: v.source, sourceType: v.sourceType, utmSource: v.utmParameters?.source ?? null, utmMedium: v.utmParameters?.medium ?? null, campaign: v.utmParameters?.campaign ?? null } : null);
+const visitOf = (v: VisitNode) => (v ? { source: v.source, sourceType: v.sourceType, utmSource: v.utmParameters?.source ?? null, utmMedium: v.utmParameters?.medium ?? null, campaign: v.utmParameters?.campaign ?? null, content: v.utmParameters?.content ?? null, term: v.utmParameters?.term ?? null } : null);
 
 /** Orders that have a journey summary, as rows (an order with none, such as a draft or a point-of-sale sale, is left out rather than stored empty). */
 export function journeyRows(nodes: readonly JourneyNode[]): JourneyRow[] {

@@ -7,7 +7,7 @@ import { channelOf } from "./channel";
 import { linkParcelsToOrders } from "@/lib/orders/link";
 import type { PrismaClient } from "@/generated/prisma/client";
 
-export type GokwikOrder = { orderName: string; utmSource: string | null; utmMedium: string | null; utmCampaign: string | null; awb: string | null };
+export type GokwikOrder = { orderName: string; utmSource: string | null; utmMedium: string | null; utmCampaign: string | null; utmContent?: string | null; utmTerm?: string | null; awb: string | null };
 
 const clean = (v: string | undefined): string | null => {
   const t = (v ?? "").trim();
@@ -27,7 +27,7 @@ export function parseGokwikOrders(csvText: string): { orders: GokwikOrder[]; ski
     }
     const orderName = name.startsWith("#") ? name : `#${name}`;
     if (seen.has(orderName)) continue;
-    seen.set(orderName, { orderName, utmSource: clean(r["Utm Source"]), utmMedium: clean(r["Utm Medium"]), utmCampaign: clean(r["Utm Campaign"]), awb: clean(r["AWB Number"])?.replace(/\s+/g, "") ?? null });
+    seen.set(orderName, { orderName, utmSource: clean(r["Utm Source"]), utmMedium: clean(r["Utm Medium"]), utmCampaign: clean(r["Utm Campaign"]), utmContent: clean(r["Utm Content"]), utmTerm: clean(r["Utm Term"]), awb: clean(r["AWB Number"])?.replace(/\s+/g, "") ?? null });
   }
   return { orders: [...seen.values()], skipped };
 }
@@ -51,10 +51,10 @@ export async function applyGokwikOrders(db: PrismaClient, businessId: string, or
       const existing = await db.orderAttribution.findUnique({ where: { businessId_shopifyOrderId: { businessId, shopifyOrderId: order.shopifyOrderId } } });
       // A visit Shopify recorded itself is better than a checkout tag, so it is never replaced.
       if (!existing) {
-        await db.orderAttribution.create({ data: { businessId, shopifyOrderId: order.shopifyOrderId, ready: true, lastChannel, lastSource: g.utmSource, lastMedium: g.utmMedium, lastCampaign: g.utmCampaign } });
+        await db.orderAttribution.create({ data: { businessId, shopifyOrderId: order.shopifyOrderId, ready: true, lastChannel, lastSource: g.utmSource, lastMedium: g.utmMedium, lastCampaign: g.utmCampaign, lastContent: g.utmContent ?? null, lastTerm: g.utmTerm ?? null } });
         result.attributed += 1;
       } else if (!existing.lastChannel) {
-        await db.orderAttribution.update({ where: { id: existing.id }, data: { ready: true, lastChannel, lastSource: g.utmSource, lastMedium: g.utmMedium, lastCampaign: g.utmCampaign } });
+        await db.orderAttribution.update({ where: { id: existing.id }, data: { ready: true, lastChannel, lastSource: g.utmSource, lastMedium: g.utmMedium, lastCampaign: g.utmCampaign, lastContent: g.utmContent ?? null, lastTerm: g.utmTerm ?? null } });
         result.attributed += 1;
       }
     }

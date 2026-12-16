@@ -30,8 +30,8 @@ describe("parseGokwikOrders", () => {
   it("keeps one row per order, adds the # to a bare name, turns NA and blanks into nothing, and skips rows with no order name", () => {
     const { orders, skipped } = parseGokwikOrders(csv("1,#1,facebook,paid_social,festive,AWB 1,Asha", "2,#1,facebook,paid_social,festive,AWB1,Asha", "3,2,google,NA,,,Ravi", "4,,direct,na,,,X"));
     expect(orders).toEqual([
-      { orderName: "#1", utmSource: "facebook", utmMedium: "paid_social", utmCampaign: "festive", awb: "AWB1" },
-      { orderName: "#2", utmSource: "google", utmMedium: null, utmCampaign: null, awb: null },
+      { orderName: "#1", utmSource: "facebook", utmMedium: "paid_social", utmCampaign: "festive", utmContent: null, utmTerm: null, awb: "AWB1" },
+      { orderName: "#2", utmSource: "google", utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: null, awb: null },
     ]);
     expect(skipped).toBe(1);
   });
