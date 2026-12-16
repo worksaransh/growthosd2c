@@ -41,7 +41,7 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
           To fix it going forward, tag each ad&apos;s link with <code>utm_campaign={"{{campaign.name}}"}</code> in Meta. Revenue here is Shopify&apos;s net revenue (the figure the P&amp;L uses) on the buyer&apos;s last visit, not Meta&apos;s own claim. Revenue kept takes out orders whose parcel came back; parcels still on their way, or with no courier report yet, count at your own return rate for that payment type, so those rows are Estimated.
         </Notice>
 
-        <section aria-label="Campaign payback totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <section aria-label="Campaign payback totals" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <KpiCard label="Meta spend (campaigns)" unit="inr" polarity="neutral" status="actual" value={r.spend} noComparison />
           <KpiCard label="Matched orders" unit="integer" polarity="higher_is_better" status="actual" value={r.matchedOrders} noComparison />
           <KpiCard label="Matched revenue" unit="inr" polarity="higher_is_better" status="calculated" value={matchedRevenue} noComparison />
@@ -62,14 +62,14 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
               { key: "rev", header: "Net revenue", align: "right", hideOnNarrow: true, render: (x) => formatInr(x.revenue) },
               { key: "kept", header: "Revenue kept after RTO", align: "right", render: (x) => (x.keptRevenue === null || x.orders === 0 ? dash : formatInr(x.keptRevenue)) },
               { key: "cpo", header: "Cost per order", align: "right", hideOnNarrow: true, render: (x) => (x.costPerOrder === null ? dash : formatInr(x.costPerOrder)) },
-              { key: "roas", header: "Shopify ROAS", align: "right", hideOnNarrow: true, render: (x) => (x.roas === null ? dash : `${formatRatio(x.roas)}x`) },
+              { key: "roas", header: "Shopify ROAS", align: "right", hideOnNarrow: true, render: (x) => (x.roas === null ? dash : formatRatio(x.roas)) },
               {
                 key: "droas",
                 header: "Delivered ROAS",
                 align: "right",
                 render: (x) => (
                   <span className="inline-flex flex-col items-end gap-0.5">
-                    <span>{x.deliveredRoas === null ? dash : `${formatRatio(x.deliveredRoas)}x`}</span>
+                    <span>{x.deliveredRoas === null ? dash : formatRatio(x.deliveredRoas)}</span>
                     <DataStatusBadge status={x.deliveredStatus} />
                   </span>
                 ),
@@ -81,7 +81,7 @@ export default async function CampaignOrdersPage(props: PageProps<"/marketing/ca
                 hideOnNarrow: true,
                 render: (x) => (
                   <span className="inline-flex flex-col items-end gap-0.5">
-                    <span>{x.platformRoas === null ? dash : `${formatRatio(x.platformRoas)}x`}</span>
+                    <span>{x.platformRoas === null ? dash : formatRatio(x.platformRoas)}</span>
                     <DataStatusBadge status={x.platformStatus} />
                   </span>
                 ),
