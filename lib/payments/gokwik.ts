@@ -91,6 +91,22 @@ export function parseSettlements(csv: string): { rows: GkSettlementRow[]; skippe
   return { rows, skipped };
 }
 
+/**
+ * The refund entries of a settlement feed (GoKwik's Settlement Details API lists refunds beside payments), as refunds. The feed names the refund by its own id,
+ * so a refund also read from the Refund report under that same id is one row, not two. The amount is what was debited, else the entry's amount.
+ */
+export function refundsFromSettlements(rows: readonly GkSettlementRow[]): GkRefund[] {
+  const out = new Map<string, GkRefund>();
+  for (const r of rows) {
+    if (!/refund/i.test(r.type)) continue;
+    const at = r.at ?? r.settledAt;
+    const amount = r.debit > 0 ? r.debit : r.amount;
+    if (!at || amount <= 0) continue;
+    out.set(r.paymentId, { refundId: r.paymentId, paymentId: null, orderRef: r.orderRef, amount, at, status: r.settledAt ? "Settled" : null, reason: null });
+  }
+  return [...out.values()];
+}
+
 export function parseRefunds(csv: string): { rows: GkRefund[]; skipped: number } {
   const rows: GkRefund[] = [];
   let skipped = 0;

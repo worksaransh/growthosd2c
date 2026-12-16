@@ -28,7 +28,7 @@ const entry = (id: string, type = "Payment") => ({
 });
 const { http } = fakeHttp((call): Reply => {
   const day = new URL(call.url).searchParams.get("from");
-  return { body: { items: day === "2026-12-12" ? [entry("KW-PAY-1")] : [] } };
+  return { body: { items: day === "2026-12-12" ? [entry("KW-PAY-1"), { ...entry("RKWIK-REF-1", "Refund"), amount: 300, credit: 0, debit: 300, fee: 0, tax: 0 }] : [] } };
 });
 const connectors = { gokwik: createGokwikConnector(http) };
 
@@ -52,6 +52,8 @@ describe("GoKwik settlements sync", () => {
     expect(Number(payment.amount)).toBe(1000);
     expect(Number(payment.gatewayFee)).toBe(20);
     expect(payment.settlementRef).toBe("UTR-1");
+    const refund = await db.paymentRefund.findFirstOrThrow({ where: { businessId: t.businessId, gateway: "gokwik", refundKey: "RKWIK-REF-1" } });
+    expect(Number(refund.amount)).toBe(300);
     expect(await db.paymentSettlement.count({ where: { businessId: t.businessId, gateway: "gokwik" } })).toBe(1);
     expect((await db.connection.findUniqueOrThrow({ where: { id: conn.id } })).cursor).toMatchObject({ settlements: "2026-12-13" });
   });
@@ -61,5 +63,6 @@ describe("GoKwik settlements sync", () => {
     await db.connection.update({ where: { id: conn.id }, data: { cursor: { settlements: "2026-12-11" } } });
     expect(await runConnection(conn.id, "manual", deps)).toBe("ok");
     expect(await db.transaction.count({ where: { businessId: t.businessId, gateway: "gokwik" } })).toBe(1);
+    expect(await db.paymentRefund.count({ where: { businessId: t.businessId, gateway: "gokwik" } })).toBe(1);
   });
 });
