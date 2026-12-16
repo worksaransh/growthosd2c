@@ -63,11 +63,11 @@ export function StatementTable({ caption, statement, compare, hide = [], detail 
             const share = line.amount !== null && statement.keptRevenue > 0 && line.kind !== "memo" ? line.amount / statement.keptRevenue : null;
             const previous = before(line.key);
             const rowClass =
-              line.kind === "subtotal" ? "border-t border-line-strong bg-wash font-semibold" : line.kind === "memo" ? "text-ink-2" : "";
+              line.kind === "subtotal" ? "border-t border-line-strong bg-wash font-semibold" : line.kind === "memo" || line.kind === "part" ? "text-ink-2" : "";
             return (
               <tr key={line.key} className={`border-b border-line align-top last:border-b-0 ${rowClass}`}>
-                <th scope="row" className="px-3 py-2.5 text-left font-[inherit]">
-                  <span className={line.kind === "subtotal" ? "" : "font-medium"}>{line.label}</span>
+                <th scope="row" className={`px-3 py-2.5 text-left font-[inherit] ${line.kind === "part" ? "pl-8" : ""}`}>
+                  <span className={line.kind === "subtotal" || line.kind === "part" ? "" : "font-medium"}>{line.label}</span>
                   <span className="mt-0.5 block max-w-xl text-xs font-normal text-ink-2">{line.basis}</span>
                   {detail?.[line.key]?.map((entry) => (
                     <span key={entry.label} className="mt-0.5 flex max-w-xl justify-between gap-4 text-xs font-normal text-ink-2">

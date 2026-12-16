@@ -18,12 +18,13 @@ export type StatementInputs = {
   /** Whether any shipments report has been imported at all (without one, no order can be known to have come back). */
   shipmentsImported: boolean;
   /** Ad spend over the period, and how much of the period the ad reports cover. */
-  ads: { spend: number; covered: Coverage };
+  ads: { spend: number; covered: Coverage; /** Meta and Google apart, each with the coverage of its own reports; when given, the statement shows them under the marketing total. */ split?: { meta: { spend: number; covered: Coverage }; google: { spend: number; covered: Coverage } } };
   /** Expenses over the period; null when none have been entered at all. */
   expenses: ExpenseTotals | null;
 };
 
-export type LineKind = "revenue" | "cost" | "subtotal" | "expense" | "memo";
+/** "part" is a share of the line above it (Meta and Google under the marketing total): shown indented, never added again. */
+export type LineKind = "revenue" | "cost" | "subtotal" | "expense" | "memo" | "part";
 
 export type StatementLine = {
   key: string;
@@ -162,6 +163,18 @@ export function buildStatement(inputs: StatementInputs): Statement {
       ? { amount: null, status: "missing", basis: "No ad spend is imported for this period." }
       : { amount: money(ads.spend), status: ads.covered === "complete" ? "actual" : "partial", basis: ads.covered === "complete" ? "Spend reported by Meta Ads and Google Ads for the period." : "The ad reports cover only part of this period, so spend is understated." };
 
+  const channel = (key: string, label: string, c: { spend: number; covered: Coverage }): StatementLine => ({
+    key,
+    label: `of which ${label}`,
+    kind: "part",
+    amount: c.covered === "none" ? null : money(c.spend),
+    status: c.covered === "none" ? "missing" : c.covered === "complete" ? "actual" : "partial",
+    basis: c.covered === "none" ? `No ${label} spend is imported for this period, so it is not in the total.` : c.covered === "complete" ? `Spend reported by ${label} for the period.` : `${label}'s reports cover only part of this period, so its spend is understated.`,
+  });
+  if (ads.split && ads.covered !== "none") {
+    const silent = [ads.split.meta.covered === "none" && "Meta Ads", ads.split.google.covered === "none" && "Google Ads"].filter(Boolean);
+    if (silent.length > 0) marketing.basis += ` ${silent.join(" and ")} has no spend imported, so the total is the other channel's only.`;
+  }
   const cost = (key: string, label: string, b: Basis, kind: LineKind = "cost"): StatementLine => ({ key, label, kind, amount: b.amount, status: b.status, basis: b.basis });
   const lines: StatementLine[] = [net, rto];
 
@@ -201,6 +214,7 @@ export function buildStatement(inputs: StatementInputs): Statement {
     basis: "Revenue kept less every cost above that is known.",
   });
   lines.push(cost("marketing", "Marketing spend", marketing));
+  if (ads.split) lines.push(channel("marketing_meta", "Meta Ads", ads.split.meta), channel("marketing_google", "Google Ads", ads.split.google));
   lines.push({
     key: "contribution",
     label: "Contribution",
@@ -249,7 +263,7 @@ export function buildStatement(inputs: StatementInputs): Statement {
     basis: "As printed on the orders. If your prices include GST, this part of revenue belongs to the government, so margins are better than they truly are by about this much. Shown apart, not taken off.",
   });
 
-  const labelled = lines.filter((line) => line.kind !== "memo" && line.kind !== "subtotal");
+  const labelled = lines.filter((line) => line.kind !== "memo" && line.kind !== "subtotal" && line.kind !== "part");
   return {
     lines,
     keptRevenue,

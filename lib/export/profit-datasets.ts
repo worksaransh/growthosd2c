@@ -11,7 +11,7 @@ import { addMonths, startOfMonth } from "@/lib/date-range";
 import { instantOf } from "@/lib/imports/date-time";
 import { PROFIT_DEFINITIONS } from "@/lib/metrics/definitions";
 import { periodCoverage } from "@/lib/metrics/kpis";
-import { adsByDay, adsSummary } from "@/lib/metrics/marketing";
+import { adChannelCoverage, adSplit, adsByDay, adsSummary } from "@/lib/metrics/marketing";
 import { buildStatement, type Statement } from "@/lib/metrics/profit-statement";
 import { EMPTY_PROFIT, profitByDay, profitByProduct, profitSummary, type ProfitSummary } from "@/lib/metrics/profitability";
 import { col, notes, type ExportContext } from "./datasets";
@@ -23,16 +23,17 @@ const definitions = (...labels: string[]): [string, string][] => PROFIT_DEFINITI
 /** The statement for the whole period, for the notes: what the figures include, estimate and leave out. */
 async function periodStatement(ctx: ExportContext): Promise<{ statement: Statement; profit: ProfitSummary; expensesEntered: boolean }> {
   const covered = periodCoverage(ctx.range, ctx.coverage);
-  const [profit, spend, expenses] = await Promise.all([
+  const [profit, spend, expenses, split] = await Promise.all([
     covered === "none" ? Promise.resolve(EMPTY_PROFIT) : profitSummary(ctx.businessId, ctx.window, ctx.timeZone),
     adsSummary(ctx.businessId, ctx.range),
     listExpenses(ctx.businessId),
+    adChannelCoverage(ctx.businessId).then((coverage) => adSplit(ctx.businessId, ctx.range, coverage)),
   ]);
   const statement = buildStatement({
     profit,
     ordersCovered: covered,
     shipmentsImported: ctx.shipmentCoverage !== null,
-    ads: { spend: spend.spend, covered: periodCoverage(ctx.range, ctx.adCoverage) },
+    ads: { spend: spend.spend, covered: periodCoverage(ctx.range, ctx.adCoverage), split },
     expenses: expenses.length === 0 ? null : expensesInRange(expenses, ctx.range),
   });
   return { statement, profit, expensesEntered: expenses.length > 0 };
@@ -60,12 +61,19 @@ const MARGIN = '=IF({kept}=0,"",{contribution}/{kept})';
 
 async function contributionDaily(ctx: ExportContext): Promise<ExportDocument> {
   const covered = periodCoverage(ctx.range, ctx.coverage);
-  const [days, ads, { statement }] = await Promise.all([
+  const [days, ads, metaDays, googleDays, { statement }] = await Promise.all([
     covered === "none" ? Promise.resolve([]) : profitByDay(ctx.businessId, ctx.window, ctx.range, ctx.timeZone),
     adsByDay(ctx.businessId, ctx.range),
+    adsByDay(ctx.businessId, ctx.range, ["meta"]),
+    adsByDay(ctx.businessId, ctx.range, ["google"]),
     periodStatement(ctx),
   ]);
   const spend = new Map(ads.map((day) => [day.day, day.spend]));
+  // A channel with no figures imported for the period is left blank (Missing), not filled with zeros.
+  const metaKnown = statement.lines.find((line) => line.key === "marketing_meta")?.amount !== null;
+  const googleKnown = statement.lines.find((line) => line.key === "marketing_google")?.amount !== null;
+  const metaSpend = new Map(metaDays.map((day) => [day.day, day.spend]));
+  const googleSpend = new Map(googleDays.map((day) => [day.day, day.spend]));
   const columns: ExportColumn[] = [
     col("day", "Date", "date"),
     col("orders", "Orders that stood", "integer", { total: "sum" }),
@@ -80,6 +88,8 @@ async function contributionDaily(ctx: ExportContext): Promise<ExportDocument> {
     col("fees", "Payment gateway fees (₹)", "money", { total: "sum" }),
     col("before", "Contribution before marketing (₹)", "money", { formula: BEFORE, total: "formula" }),
     col("marketing", "Marketing spend (₹)", "money", { total: "sum" }),
+    col("marketingMeta", "of which Meta Ads (₹)", "money", { total: "sum" }),
+    col("marketingGoogle", "of which Google Ads (₹)", "money", { total: "sum" }),
     col("contribution", "Contribution (₹)", "money", { formula: "={before}-{marketing}", total: "formula" }),
     col("margin", "Contribution margin", "percent", { formula: MARGIN, total: "formula" }),
   ];
@@ -107,6 +117,8 @@ async function contributionDaily(ctx: ExportContext): Promise<ExportDocument> {
       fees: Math.round(fees * 100) / 100,
       before,
       marketing,
+      marketingMeta: metaKnown ? (metaSpend.get(day.day) ?? 0) : null,
+      marketingGoogle: googleKnown ? (googleSpend.get(day.day) ?? 0) : null,
       contribution,
       margin: keptRevenue === 0 ? null : contribution / keptRevenue,
     };
@@ -202,6 +214,8 @@ async function pnl(ctx: ExportContext): Promise<ExportDocument> {
     col("fees", "Payment gateway fees (₹)", "money", { total: "sum" }),
     col("before", "Contribution before marketing (₹)", "money", { formula: BEFORE, total: "formula" }),
     col("marketing", "Marketing spend (₹)", "money", { total: "sum" }),
+    col("marketingMeta", "of which Meta Ads (₹)", "money", { total: "sum" }),
+    col("marketingGoogle", "of which Google Ads (₹)", "money", { total: "sum" }),
     col("contribution", "Contribution (₹)", "money", { formula: "={before}-{marketing}", total: "formula" }),
     col("margin", "Contribution margin", "percent", { formula: MARGIN, total: "formula" }),
     ...(hasExpenses
@@ -241,6 +255,8 @@ async function pnl(ctx: ExportContext): Promise<ExportDocument> {
       fees,
       before,
       marketing,
+      marketingMeta: s.lines.find((line) => line.key === "marketing_meta")?.amount ?? null,
+      marketingGoogle: s.lines.find((line) => line.key === "marketing_google")?.amount ?? null,
       contribution,
       margin: keptRevenue === 0 ? null : contribution / keptRevenue,
       fixed,

@@ -260,3 +260,36 @@ describe("how much of the period the orders cover", () => {
     expect(s.contribution).toBe(30870);
   });
 });
+
+describe("marketing spend split into Meta and Google", () => {
+  const split = (meta: { spend: number; covered: "complete" | "partial" | "none" }, google: { spend: number; covered: "complete" | "partial" | "none" }) => ({ spend: meta.spend + google.spend, covered: "complete" as const, split: { meta, google } });
+
+  it("shows each channel under the total without adding it again", () => {
+    const s = buildStatement(inputs({ ads: split({ spend: 8000, covered: "complete" }, { spend: 4000, covered: "complete" }) }));
+    const keys = s.lines.map((entry) => entry.key);
+    expect(keys.slice(keys.indexOf("marketing"), keys.indexOf("marketing") + 3)).toEqual(["marketing", "marketing_meta", "marketing_google"]);
+    expect(line(s, "marketing").amount).toBe(12000);
+    expect(line(s, "marketing_meta")).toMatchObject({ kind: "part", amount: 8000, status: "actual" });
+    expect(line(s, "marketing_google")).toMatchObject({ kind: "part", amount: 4000, status: "actual" });
+    expect(s.contribution).toBe(30870);
+    expect(s.notIncluded).toEqual([]);
+  });
+
+  it("marks a channel with no spend imported Missing (not zero) and says the total is the other channel's only", () => {
+    const s = buildStatement(inputs({ ads: split({ spend: 12000, covered: "complete" }, { spend: 0, covered: "none" }) }));
+    expect(line(s, "marketing_google")).toMatchObject({ amount: null, status: "missing" });
+    expect(line(s, "marketing_google").basis).toMatch(/not in the total/);
+    expect(line(s, "marketing").basis).toMatch(/Google Ads has no spend imported/);
+    expect(line(s, "marketing_meta").amount).toBe(12000);
+  });
+
+  it("marks a channel whose reports cover part of the period Partial", () => {
+    const s = buildStatement(inputs({ ads: split({ spend: 8000, covered: "partial" }, { spend: 4000, covered: "complete" }) }));
+    expect(line(s, "marketing_meta").status).toBe("partial");
+    expect(line(s, "marketing_meta").basis).toMatch(/only part of this period/);
+  });
+
+  it("adds no channel lines when no split is given", () => {
+    expect(buildStatement(inputs()).lines.some((entry) => entry.kind === "part")).toBe(false);
+  });
+});
