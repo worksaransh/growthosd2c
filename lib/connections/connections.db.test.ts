@@ -193,11 +193,11 @@ describe("connections, against the database", () => {
     });
 
     it("saves the keys of a platform that isn't read yet, without asking it anything and without ever making it due", async () => {
-      const saved = await saveConnection(ownerA, { source: "payu", account: "gtKFFx", keys: { salt: "a-long-merchant-salt" } }, serviceDeps);
+      const saved = await saveConnection(ownerA, { source: "prozo", account: "gtKFFx", keys: { apiKey: "a-long-merchant-salt" } }, serviceDeps);
       expect(saved.detail).toMatch(/isn't read automatically yet/);
-      const payu = await row(a.businessId, "payu");
+      const payu = await row(a.businessId, "prozo");
       expect(payu).toMatchObject({ syncRequestedAt: null, nextRunAt: null });
-      const shown = (await listConnections(a.businessId, BASE)).find((entry) => entry.source === "payu");
+      const shown = (await listConnections(a.businessId, BASE)).find((entry) => entry.source === "prozo");
       expect(shown).toMatchObject({ syncs: false, nextRun: "not read automatically yet" });
       await expect(requestSync(ownerA, payu.id)).rejects.toThrow(/isn't read automatically yet/);
       expect((await testConnection(ownerA, payu.id, serviceDeps)).message).toMatch(/nothing to try it on/);
@@ -382,7 +382,7 @@ describe("connections, against the database", () => {
     });
 
     it("says automatic reading isn't built for a platform it can't read, instead of crashing", async () => {
-      const payu = await row(a.businessId, "payu");
+      const payu = await row(a.businessId, "prozo");
       expect(await runConnection(payu.id, "manual", deps)).toBe("failing");
       expect((await db.connection.findUniqueOrThrow({ where: { id: payu.id } })).lastError).toMatch(/isn't built for this platform yet/);
     });
@@ -466,7 +466,7 @@ describe("connections, against the database", () => {
       const meta = await row(a.businessId, "meta_ads");
       await db.connection.update({ where: { id: meta.id }, data: { runningSince: new Date() } });
       expect(await requestSyncAll(ownerA)).toEqual({ queued: 1 });
-      expect((await row(a.businessId, "payu")).syncRequestedAt).toBeNull();
+      expect((await row(a.businessId, "prozo")).syncRequestedAt).toBeNull();
       await db.connection.updateMany({ where: { businessId: a.businessId }, data: { syncRequestedAt: null, runningSince: null } });
     });
 
