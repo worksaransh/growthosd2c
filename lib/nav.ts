@@ -210,6 +210,13 @@ export const NAV: NavItem[] = [
         unlocks: ["Orders and value by first-visit and last-visit channel", "Meta and Google claims next to what Shopify recorded"],
       },
       {
+        path: "/marketing/utm",
+        title: "UTM report",
+        description: "Orders and revenue by utm source, medium and campaign, for the buyer's first or last visit.",
+        alsoNeeds: ["Shopify connected in Settings, Connections, or GoKwik's order report imported"],
+        unlocks: ["Orders, revenue and average order by utm_source, utm_medium and utm_campaign", "Spellings of the same tag merged, untagged orders kept"],
+      },
+      {
         path: "/marketing/new-customers",
         title: "New customers: nCAC & nROAS",
         description: "What winning a first-time buyer costs, what each ad rupee brings back from them, and the repeat rate.",
@@ -720,7 +727,7 @@ export function sectionedNav(items: NavItem[]): NavSection[] {
 const SUBHEADINGS: Record<string, readonly { label: string; paths: readonly string[] }[]> = {
   Marketing: [
     { label: "Paid ads", paths: ["/marketing/meta-ads", "/marketing/google-ads", "/marketing/channel-performance", "/marketing/campaign-orders"] },
-    { label: "Sources and customers", paths: ["/marketing/attribution", "/marketing/order-sources", "/marketing/new-customers"] },
+    { label: "Sources and customers", paths: ["/marketing/attribution", "/marketing/order-sources", "/marketing/utm", "/marketing/new-customers"] },
     { label: "Messaging and offers", paths: ["/marketing/messaging", "/marketing/coupons"] },
     { label: "Website", paths: ["/marketing/abandoned-carts", "/marketing/traffic", "/marketing/behavior"] },
   ],
