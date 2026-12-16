@@ -2,6 +2,7 @@ import type { ConnectionSource } from "./catalog";
 import { clarityConnector } from "./clarity";
 import { delhiveryConnector } from "./delhivery";
 import { ga4Connector } from "./ga4";
+import { gokwikConnector } from "./gokwik";
 import { googleAdsConnector } from "./google-ads";
 import { metaConnector } from "./meta";
 import { shiprocketConnector } from "./shiprocket";
@@ -14,6 +15,7 @@ export const CONNECTORS: Partial<Record<ConnectionSource, Connector>> = {
   meta_ads: metaConnector,
   google_ads: googleAdsConnector,
   ga4: ga4Connector,
+  gokwik: gokwikConnector,
   clarity: clarityConnector,
   shiprocket: shiprocketConnector,
   delhivery: delhiveryConnector,

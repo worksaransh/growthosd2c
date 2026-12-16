@@ -19,7 +19,7 @@ export type SyncJob = {
   /** Which report: "orders", "products", "inventory", "campaigns". */
   report: string;
   /** What to import it as. */
-  source: "shopify" | "meta_ads" | "google_ads" | "ga4" | "clarity" | "shiprocket" | "delhivery";
+  source: "shopify" | "meta_ads" | "google_ads" | "gokwik" | "ga4" | "clarity" | "shiprocket" | "delhivery";
   reportType: string;
   /** For the file's name in Import History. */
   label: string;
@@ -29,6 +29,8 @@ export type SyncJob = {
   journeys?: import("@/lib/attribution/store").JourneyRow[];
   /** This report couldn't be read. The others in the same sync still go through; this one is recorded as failed with this message. */
   problem?: string;
+  /** GoKwik's settlement rows, read into the payment tables (see lib/payments/gokwik.ts). */
+  gokwik?: import("@/lib/payments/gokwik").GkSettlementRow[];
   /** Microsoft Clarity's rows, kept as received (see lib/clarity/store.ts). */
   clarity?: import("./clarity").ClarityRow[];
   /** For a platform whose answer is kept as rows rather than imported as a file (website traffic). */

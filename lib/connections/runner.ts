@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { saveDrafts } from "@/lib/drafts/store";
 import { saveJourneys } from "@/lib/attribution/store";
 import { saveClarity } from "@/lib/clarity/store";
+import { applyGokwikPayments } from "@/lib/payments/gokwik";
 import { cleanTraffic, saveTraffic } from "@/lib/traffic/store";
 import { buildPreview } from "@/lib/imports/preview";
 import { businessTimeZone, cancelImport, completeUpload, confirmImport, requestValidation, startImport } from "@/lib/imports/service";
@@ -166,6 +167,12 @@ export async function runConnection(id: string, trigger: Trigger, deps: RunDeps 
           const written = await saveClarity(db, conn.businessId, job.cursor, job.clarity ?? []);
           cursor[job.report] = job.cursor;
           await db.syncRun.update({ where: { id: run.id }, data: { status: "ok", rowsFetched: job.rows, message: `${words(written, "insight row", "insight rows")} saved`, finishedAt: deps.now() } });
+          continue;
+        }
+        if (job.source === "gokwik") {
+          const result = await applyGokwikPayments(db, conn.businessId, { settlements: job.gokwik ?? [] });
+          cursor[job.report] = job.cursor;
+          await db.syncRun.update({ where: { id: run.id }, data: { status: "ok", rowsFetched: job.rows, message: `${words(result.settledPayments, "payment", "payments")} with their fees, ${words(result.payouts, "payout", "payouts")}`, finishedAt: deps.now() } });
           continue;
         }
         if (job.source === "ga4") {
