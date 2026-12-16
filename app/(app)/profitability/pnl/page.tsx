@@ -94,6 +94,7 @@ export default async function PnlPage(props: PageProps<"/profitability/pnl">) {
                 statement={statement}
                 compare={{ statement: data.statement.previous, label: formatRange(scope.compare) }}
                 detail={detail}
+                query={ctx.query}
               />
               <p className="text-xs text-muted">The comparison is shown only when both periods are whole: nothing missing or partly known in either. Rounded to the rupee here; the exports carry the paise.</p>
             </section>

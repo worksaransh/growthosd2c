@@ -293,3 +293,17 @@ describe("marketing spend split into Meta and Google", () => {
     expect(buildStatement(inputs()).lines.some((entry) => entry.kind === "part")).toBe(false);
   });
 });
+
+describe("the RTO line and the orders with no parcel", () => {
+  it("links to the list of orders with no parcel, and says the loss is a minimum, when some orders have no parcel", () => {
+    const s = buildStatement(inputs({ profit: { ...COMPLETE, parcelOrders: COMPLETE.orders - 4 } }));
+    expect(line(s, "rto_revenue").status).toBe("partial");
+    expect(line(s, "rto_revenue").basis).toMatch(/4 orders have no parcel.*minimum/);
+    expect(line(s, "rto_revenue").link).toEqual({ href: "/operations/unmatched-orders", label: "See the orders with no parcel" });
+  });
+
+  it("has no link when every order has a parcel", () => {
+    const s = buildStatement(inputs({ profit: { ...COMPLETE, parcelOrders: COMPLETE.orders } }));
+    expect(line(s, "rto_revenue").link).toBeUndefined();
+  });
+});

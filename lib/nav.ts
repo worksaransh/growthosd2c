@@ -353,6 +353,13 @@ export const NAV: NavItem[] = [
         unlocks: ["RTO and lost parcel value", "Refunded orders", "Open draft orders"],
       },
       {
+        path: "/operations/unmatched-orders",
+        title: "Orders with no parcel",
+        description: "Orders that stood but have no parcel in any courier report, so the P&L can't know whether they came back.",
+        requires: ["shopify", "prozo"],
+        unlocks: ["How many orders and how much revenue the RTO figure can't see", "Age, payment mode and value of each", "What Shopify says about their shipping"],
+      },
+      {
         path: "/operations/geography",
         title: "Where it ships & fails",
         description: "Orders, failed deliveries and returns by state, and the pincodes returning the most parcels.",
@@ -723,7 +730,7 @@ const SUBHEADINGS: Record<string, readonly { label: string; paths: readonly stri
   ],
   Operations: [
     { label: "Shipping", paths: ["/operations/shipping", "/operations/fulfilment", "/operations/delivery", "/operations/sla"] },
-    { label: "Returns and RTO", paths: ["/operations/rto", "/operations/rto-risk", "/operations/ndr", "/operations/returns", "/operations/returns-losses"] },
+    { label: "Returns and RTO", paths: ["/operations/rto", "/operations/rto-risk", "/operations/ndr", "/operations/returns", "/operations/returns-losses", "/operations/unmatched-orders"] },
     { label: "Where and who", paths: ["/operations/geography", "/operations/duplicate-orders"] },
   ],
   Settings: [

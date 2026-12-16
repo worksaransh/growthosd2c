@@ -35,6 +35,8 @@ export type StatementLine = {
   status: DataStatus;
   /** Plain words on where the figure comes from and how much of it is real. */
   basis: string;
+  /** A screen that shows what is behind the line, when there is one worth opening. */
+  link?: { href: string; label: string };
 };
 
 export type Statement = {
@@ -60,6 +62,8 @@ export type Statement = {
   estimated: string[];
   partial: string[];
 };
+
+export const UNMATCHED_ORDERS_PATH = "/operations/unmatched-orders";
 
 const RANK: Record<DataStatus, number> = { verified: 0, actual: 0, calculated: 1, estimated: 2, partial: 3, mismatch: 3, missing: 4 };
 
@@ -139,7 +143,8 @@ export function buildStatement(inputs: StatementInputs): Statement {
       status: unmatched > 0 ? "partial" : "calculated",
       basis:
         `${count(p.rtoOrders, "order")} came back to you, and Shopify still counts ${p.rtoRevenue > 0 ? "their value as sales" : "no value for them"}. ` +
-        (unmatched > 0 ? `${count(unmatched, "order")} ${unmatched === 1 ? "has" : "have"} no parcel in the report yet, so can't be known to have come back.` : "Every order has a parcel in the report."),
+        (unmatched > 0 ? `${count(unmatched, "order")} ${unmatched === 1 ? "has" : "have"} no parcel in the report yet, so can't be known to have come back: this is a minimum.` : "Every order has a parcel in the report."),
+      link: unmatched > 0 ? { href: UNMATCHED_ORDERS_PATH, label: "See the orders with no parcel" } : undefined,
     };
   }
 

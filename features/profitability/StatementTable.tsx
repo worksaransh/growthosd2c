@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DataStatusBadge } from "@/components/ui/DataStatusBadge";
 import { formatInr, formatPercent } from "@/lib/format";
 import type { Statement, StatementLine } from "@/lib/metrics/profit-statement";
@@ -23,12 +24,14 @@ type Props = {
   hide?: readonly string[];
   /** Under the expense lines: each category in the period, so the P&L says what the fixed costs are. */
   detail?: Record<string, { label: string; amount: number }[]>;
+  /** The date filters as a query string, carried onto a line's link so the screen it opens covers the same days. */
+  query?: string;
 };
 
 const whole = (status: string) => status !== "partial" && status !== "missing";
 
 /** The walk from net revenue to contribution, one line at a time, each with how far to trust it and where it comes from. */
-export function StatementTable({ caption, statement, compare, hide = [], detail }: Props) {
+export function StatementTable({ caption, statement, compare, hide = [], detail, query }: Props) {
   const lines = statement.lines.filter((line) => !hide.includes(line.key));
   const comparable = compare && whole(statement.status) && whole(compare.statement.status);
   const before = (key: string) => compare?.statement.lines.find((line) => line.key === key);
@@ -69,6 +72,11 @@ export function StatementTable({ caption, statement, compare, hide = [], detail 
                 <th scope="row" className={`px-3 py-2.5 text-left font-[inherit] ${line.kind === "part" ? "pl-8" : ""}`}>
                   <span className={line.kind === "subtotal" || line.kind === "part" ? "" : "font-medium"}>{line.label}</span>
                   <span className="mt-0.5 block max-w-xl text-xs font-normal text-ink-2">{line.basis}</span>
+                  {line.link && (
+                    <Link href={query ? `${line.link.href}?${query}` : line.link.href} className="mt-0.5 block text-xs font-medium text-accent underline underline-offset-2">
+                      {line.link.label}
+                    </Link>
+                  )}
                   {detail?.[line.key]?.map((entry) => (
                     <span key={entry.label} className="mt-0.5 flex max-w-xl justify-between gap-4 text-xs font-normal text-ink-2">
                       <span>{entry.label}</span>
